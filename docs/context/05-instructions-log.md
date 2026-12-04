@@ -16,6 +16,8 @@ What the founder asked for, in order. Key words quoted.
 12. Build the long list of 30 asset owners. "Start with the GISD asset owners first."
 13. Research Allianz and Aviva next.
 14. Draft the UN DESA introduction request for the tier 1 five.
-15. Go-live items, "such as neonDB".
-16. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
-17. "do the migration to Neon now".
+15. Draft a direct note to Thallinger at Allianz.
+16. Go-live items, "such as neonDB".
+17. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
+18. "do the migration to Neon now".
+19. "merge it into production and test live".
