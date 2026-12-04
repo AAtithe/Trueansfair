@@ -8,6 +8,7 @@ import {
   MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
   workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
 } from './domain.js';
+import { registerNotion } from './notion-routes.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -116,7 +117,7 @@ function csvCell(v) {
 
 // ---------- API ----------
 
-export function createApi(db, { mailer = createMailer() } = {}) {
+export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   const routes = [];
   const route = (method, pattern, handler) => {
     const keys = [];
@@ -1457,6 +1458,8 @@ export function createApi(db, { mailer = createMailer() } = {}) {
   // ----- dispatcher -----
   // Who is signed in. Called by the server once a token is verified; null claims means sign-in is off.
   route('GET', '/api/session', () => ({ auth: Boolean(me()), user: me() && publicMember(me()) }));
+
+  registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {

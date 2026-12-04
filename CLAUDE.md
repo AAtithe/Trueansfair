@@ -21,6 +21,7 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
 | `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
 | `docs/drafts/` | Outbound drafts (letters, requests) with status. Loaded into the Pending messages screen through `npm run build:outreach` | A draft is written, changed or sent; rebuild `src/outreach-data.js` in the same commit |
+| `src/assistant-context.js` | The context files compiled for the in-app assistant | Any context file changes: run `npm run build:assistant` in the same commit |
 | `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
 | `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
 | `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |
@@ -39,8 +40,8 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 
 ## Technical notes
 
-- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm start`, `npm test`.
-- Schema version 7 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, `@anthropic-ai/sdk`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm run build:assistant`, `npm start`, `npm test`.
+- Schema version 8 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
 - SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
 - Previews share production's Neon database; `migrate` refuses to upgrade an existing database when `VERCEL_ENV=preview` unless `ALLOW_PREVIEW_MIGRATIONS=1`.
 - Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
@@ -50,4 +51,6 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 - Mail through Microsoft 365 in `src/mail.js` (Graph, application permissions). Off unless `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET` are set; setup in `docs/mail-setup.md`. Tests use a stand-in mailer (`test/mail.test.js`). `/api/mail/notify` and `/api/mail/cron` take no sign-in and check their own secrets.
 - Controls enforced in the API, with tests: a message with [bracketed] fields cannot be marked ready or sent; only a ready message can be sent from the app, from the signed-in member's own mailbox, never twice, and not without an attachment it mentions; "acted" needs evidence and a second verifier (the signed-in member, never the owner); milestones close only with evidence; legal status steps need their evidence; a regulator is put on notice only with a final opinion supporting a breach.
 - Work on branch `claude/jolly-fermat-ql8lsc`. No pull requests unless asked.
+- Assistant (`src/assistant.js`, `public/assistant.js`): Claude Opus 5.5 through `@anthropic-ai/sdk`, our own tool loop, streamed as plain text from `POST /api/assistant`. Tools: `crm_read`, `crm_write` (allowlisted, through `createApi` as the signed-in member), web search and fetch, the Notion library, and live Notion through the asking member's own link. Env: `ANTHROPIC_API_KEY` only.
+- Notion (`src/notion.js`, `src/notion-routes.js`, `#/notion`): members link their own Notion in the app (OAuth with client ID and secret saved by an admin in `app_settings`, or a pasted integration secret). Tokens live in `notion_links` and are never returned. Sync pulls pages into `notion_pages`. `/api/notion/callback` is the one open route besides health. No Notion settings in Vercel, by founder instruction. Tests use a stand-in client (`test/assistant.test.js`).
 - A weekly scheduled task (Mondays, 06:36 London) researches IFRS and IOSCO developments and updates `docs/watch-log.md` and dates and sources in `public/playbook.js`.

@@ -2,6 +2,28 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
+
+- New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
+- Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.
+- Sync now pulls every page the member's link can see into the team's Notion library, with database properties (status, dates, people) as text. Only new and changed pages are read, 25 per request, and the screen repeats until it is up to date. Syncing starts straight after linking.
+- The library is searchable on the screen and by the assistant for every member. Live Notion tools (search, read, create, append) use the asking member's own link, so pages are created in their name and only where they have access.
+- Tokens and the client secret never leave the server. OAuth uses a one-time state that expires after 15 minutes; expired OAuth tokens are refreshed when Notion provides a refresh token. Unlinking removes the token at once; pages already pulled in stay in the library.
+- Schema version 8: `app_settings`, `notion_links`, `notion_oauth_states`, `notion_pages`. Version 4 to 7 databases upgrade in place.
+- Fixed before release: the Notion screen failed when opened directly, because two helpers were defined after the app started.
+
+## 0.12.0 (4 December 2026): campaign assistant, research agent and Notion connector
+
+- A bar fixed to the bottom of every screen. Press Space anywhere outside a field to open it; Escape closes it; Enter sends, Shift+Enter for a new line. The conversation stays in that browser tab and Clear wipes it.
+- Two modes. Ask: quick answers, updates and drafts. Research: deeper work that searches and reads the web, checks names, dates, figures and quotes against sources, links each fact, and compares the findings with our context files.
+- It answers from the context files (`docs/context/01, 02, 03, 04, 06`), the playbook and a live CRM snapshot. `npm run build:assistant` rebuilds `src/assistant-context.js` from the context files; the test suite fails if the two drift.
+- Reads the CRM: any screen's data except exports and individual team records (they carry check-ins).
+- Writes the CRM, as the signed-in member, through the same API and controls as the screens: stakeholders, stage moves, contacts, engagement log, follow-ups, outreach drafts, jurisdictions. It cannot delete, send or mark sent, mark a message ready, move anyone to acted, change legal reviews or milestones, import, or change the team. Those stay with a person.
+- Notion connector: search, read, create pages and append to pages the integration has been shared with. Needs `NOTION_TOKEN`; `NOTION_PARENT_PAGE_ID` sets where new pages go by default. Without the token the Notion tools are switched off and the assistant says so.
+- Tool activity shows in the reply in [square brackets], so the member sees every read and write as it happens.
+- Runs on Claude Opus 5.5 through the Anthropic API (`ANTHROPIC_API_KEY`), with server-side fallback on a refused request. Without the key the bar shows and explains that an admin must set it.
+- `/api/health` now reports `assistant` and `notion`.
+
 ## 0.11.0 (4 December 2026): messaging in and out of the app
 
 - Merged into `main` through PR #1, after a clean-install test run (42 pass) and a production smoke test.

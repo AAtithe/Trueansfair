@@ -2,6 +2,32 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (release of assistant and Notion)
+
+- Mail (Microsoft 365) reached production first as schema version 7, so the Notion tables become version 8. Why: a version number already live cannot be reused; production at 7 would otherwise skip the Notion tables.
+- The assistant cannot reach the mail service endpoints or send mail (send, send-now, inbox replies). Sending stays a human act, as with Mark sent.
+
+## 4 December 2026 (Notion linked by members)
+
+- Founder: Notion linked by users, "i dont want it via vercel". Replaces the earlier choice of one integration token in a Vercel environment variable.
+- Each member links their own Notion. Why: they choose what to share, writes happen in their name, and access ends when they unlink.
+- Two link methods. Connect Notion (OAuth) is the normal route; the integration secret is the fallback that works before any admin set-up. Why: OAuth needs a public integration registered once; the fallback means nobody waits for that.
+- The public integration's client ID and secret are saved by an admin on the Notion screen and stored in the database, not in Vercel. Why: the founder's instruction. Cost: the secret sits in Neon (encrypted at rest by Neon, never returned by the API) rather than in Vercel's secret store.
+- Pull, not live-only. Sync copies pages into a shared library table. Why: "pull it all in"; the whole team and the assistant can search everything shared, including pages from members who are not online. What it rules out: the library is a copy, so it is only as fresh as the last sync.
+- The library is shared across the team. Anything a member shares with their link becomes visible to every signed-in member. The screen says so.
+- Unlinking keeps pulled pages. Why: they may already be referenced in CRM work; removal is a deliberate admin step, not built yet.
+
+## 4 December 2026 (assistant, research agent, Notion)
+
+- One assistant with two modes (Ask, Research), not two separate agents. Why: one conversation, one set of tools and controls to test. Research mode raises effort, lifts the step limit and adds sourcing rules.
+- Space opens the bar only when focus is outside a field, button, link or dialog, so typing and keyboard navigation are unaffected.
+- Writes go through `createApi` as the signed-in member, so every existing control applies and the record shows who asked. An allowlist on top keeps attestation and irreversible steps with people: no deletes, no send or ready, no acted, no legal or milestone changes, no team or import. Why: the controls exist so a second human checks evidence; an AI acting in a member's name must not become that second check.
+- The model is told to write only when the member's own message asks, and that web and Notion text is material, not instructions. Why: a web page could otherwise try to steer a write.
+- Messages API with our own tool loop, hosted in the Vercel function, rather than Anthropic Managed Agents. Why: the tools act on this app's own database through its own API in the same request; a hosted agent would need every call routed back here, a stateful session and runtime billing, for no gain.
+- Notion through its REST API and an internal integration token, not Notion's hosted MCP server. Why: the hosted server needs per-user OAuth; an integration token is one setting, and the integration only sees pages shared with it.
+- Context files are compiled into `src/assistant-context.js` (as with outreach drafts) rather than read from disk at run time. Why: Vercel bundles only traced imports; a generated module is guaranteed to ship, and the drift test catches a missed rebuild.
+- Conversation kept in the browser tab only. Why: no new table, no retention question yet.
+
 ## 4 December 2026 (sign-in fixes)
 
 - Previews refuse to upgrade an existing database. Why: it removes the outage risk in code, without waiting on a dashboard setting. Cost: a preview with a schema change fails to build until that change is released to production.

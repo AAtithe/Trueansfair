@@ -12,9 +12,11 @@
     "seed": "node src/seed.js",
     "seed:reference": "node src/seed.js --reference",
     "build:outreach": "node scripts/build-outreach.js",
+    "build:assistant": "node scripts/build-assistant.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
