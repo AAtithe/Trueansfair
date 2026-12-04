@@ -2,17 +2,17 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.12.0 (4 December 2026): members link their own Notion; pull it into the CRM
+## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
 
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
 - Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.
 - Sync now pulls every page the member's link can see into the team's Notion library, with database properties (status, dates, people) as text. Only new and changed pages are read, 25 per request, and the screen repeats until it is up to date. Syncing starts straight after linking.
 - The library is searchable on the screen and by the assistant for every member. Live Notion tools (search, read, create, append) use the asking member's own link, so pages are created in their name and only where they have access.
 - Tokens and the client secret never leave the server. OAuth uses a one-time state that expires after 15 minutes; expired OAuth tokens are refreshed when Notion provides a refresh token. Unlinking removes the token at once; pages already pulled in stay in the library.
-- Schema version 7: `app_settings`, `notion_links`, `notion_oauth_states`, `notion_pages`. Older databases upgrade in place.
+- Schema version 8: `app_settings`, `notion_links`, `notion_oauth_states`, `notion_pages`. Version 4 to 7 databases upgrade in place.
 - Fixed before release: the Notion screen failed when opened directly, because two helpers were defined after the app started.
 
-## 0.11.0 (4 December 2026): campaign assistant, research agent and Notion connector
+## 0.12.0 (4 December 2026): campaign assistant, research agent and Notion connector
 
 - A bar fixed to the bottom of every screen. Press Space anywhere outside a field to open it; Escape closes it; Enter sends, Shift+Enter for a new line. The conversation stays in that browser tab and Clear wipes it.
 - Two modes. Ask: quick answers, updates and drafts. Research: deeper work that searches and reads the web, checks names, dates, figures and quotes against sources, links each fact, and compares the findings with our context files.
@@ -24,7 +24,18 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Runs on Claude Opus 5.5 through the Anthropic API (`ANTHROPIC_API_KEY`), with server-side fallback on a refused request. Without the key the bar shows and explains that an admin must set it.
 - `/api/health` now reports `assistant` and `notion`.
 
-## 0.10.0 (4 December 2026): Pending messages
+## 0.11.0 (4 December 2026): messaging in and out of the app
+
+- Merged into `main` through PR #1, after a clean-install test run (42 pass) and a production smoke test.
+
+- Send now: a message marked ready goes from the signed-in member's own Microsoft 365 mailbox (Microsoft Graph). Follow-ups 1 and 2 go as replies on the original thread. On success the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted, carrying the address and attachments forward.
+- Each message has To, Cc and attachments. A message that says something is attached cannot be sent without one. Opted-out contacts are refused. A send is claimed first so it cannot go twice; a failure returns the message to ready with the reason.
+- Replies screen: replies are picked up from team inboxes daily, on demand, or within a minute with change notifications. Only campaign threads and known campaign addresses are kept. A real reply is logged as an inbound conversation and stops the follow-ups; out-of-office replies are marked automatic and change nothing. Each reply can be classified (interested moves to engaged, agreed to committed) and answered on the same thread.
+- Attachments library on the Pending messages screen: admins add the request and survey summary once (PDF, Office or image, 3 MB each).
+- Mark sent stays for letters, LinkedIn and anything sent outside the app.
+- Off until Microsoft 365 is connected: see `docs/mail-setup.md`. No new dependency.
+- Schema version 7: address, thread and attachment columns on messages; `documents`, `inbound_messages`, `mail_mailboxes`. Versions 4 to 6 upgrade in place.
+
 
 - New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.
 - Each message shows the bracketed fields still to fill. A message cannot be marked ready or sent while any remain.

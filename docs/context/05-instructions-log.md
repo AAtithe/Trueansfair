@@ -36,6 +36,9 @@ What the founder asked for, in order. Key words quoted.
 32. Signed in as admin. "push the preview guard to production".
 33. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
 34. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.
-35. "can you add in an AI chat bot now with a space bar opening in the bottom?" Built as the campaign assistant bar.
-36. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
-37. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
+35. "allowing messaging in and direct from the app". Built through Microsoft 365; off until connected (`docs/mail-setup.md`).
+36. "raise PR, test, then merge when all passes". PR #1 (already open) updated to 0.11.0, tested from a clean install (42 pass) and against production, merged into `main` on 4 December 2026.
+37. "can you add in an AI chat bot now with a space bar opening in the bottom?" Built as the campaign assistant bar.
+38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
+39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
+40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.

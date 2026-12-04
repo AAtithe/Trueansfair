@@ -2,6 +2,11 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (release of assistant and Notion)
+
+- Mail (Microsoft 365) reached production first as schema version 7, so the Notion tables become version 8. Why: a version number already live cannot be reused; production at 7 would otherwise skip the Notion tables.
+- The assistant cannot reach the mail service endpoints or send mail (send, send-now, inbox replies). Sending stays a human act, as with Mark sent.
+
 ## 4 December 2026 (Notion linked by members)
 
 - Founder: Notion linked by users, "i dont want it via vercel". Replaces the earlier choice of one integration token in a Vercel environment variable.
@@ -28,6 +33,15 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Previews refuse to upgrade an existing database. Why: it removes the outage risk in code, without waiting on a dashboard setting. Cost: a preview with a schema change fails to build until that change is released to production.
 - Not done: having the proxy send a localhost origin so Neon Auth accepts sign-in without the domain on its list. It works technically but defeats a security control the provider put there; the right fix is the trusted-domain entry.
 - Founder declined to give a Neon API key. The trusted domain stays a one-off console step.
+
+## 4 December 2026 (messaging in and out of the app)
+
+- Reverses "the CRM does not send email" from earlier today, on the founder's instruction. What made that decision right still holds and is kept: every message goes from a named person's own mailbox (Microsoft 365, not a bulk sending service), and a human reads it before it goes (only a message marked ready can be sent).
+- Microsoft 365 through Graph, not a sending service such as Postmark or Resend. Why: the firm already runs on Microsoft 365; mail from the member's own mailbox lands as a personal note, sits in their Sent Items, and replies come back to them. A sending service would need a new domain set up and would read as bulk mail to a chief executive's assistant.
+- Application permissions, limited by Exchange to the campaign mailboxes. Why: one admin consent instead of each member connecting their mailbox; the Exchange scope stops the app reaching anyone else's mail.
+- The app keeps only campaign mail from an inbox: messages on a thread it sent, or from an address already in the CRM. Why: reading a mailbox is a privacy risk; storing only what the campaign needs keeps it proportionate under UK GDPR.
+- A reply is logged as "conversation held" automatically, then a person records what it means. Why: the engagement is recorded at once and the follow-ups stop, but only a person can tell "interested" from a polite no.
+- Rules out: sending as another member, sending a draft without the ready step, and follow-ups after a reply.
 
 ## 4 December 2026 (Pending messages)
 

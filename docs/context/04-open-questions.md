@@ -3,6 +3,8 @@
 ## Needed from the founder
 
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
+- Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
 - Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
@@ -30,7 +32,7 @@
 - Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
 - Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
 - Assistant: founder confirmed `ANTHROPIC_API_KEY` is set (4 December 2026). Not yet exercised against the live API: the build sessions had no key, so the request shape is covered by tests with a stand-in client only. First live question should be a simple read.
-- The assistant and Notion work is on branch `claude/affectionate-ride-bru75w`, not the production branch. It brings schema version 7, so its preview build refuses to upgrade the shared database and fails until it is released to production (or Neon preview branches are on). Release by merging into the production branch.
+- The assistant and Notion work (schema version 8) goes to production through a pull request into `claude/jolly-fermat-ql8lsc`, the branch Vercel deploys to production (confirmed from Vercel's deployment list, 4 December 2026). `main` received PR #1 but is not what production deploys from; decide whether to keep it or retire it.
 - Connect Notion: an admin registers a public Notion integration (notion.so/profile/integrations, type Public), adds the redirect URI shown on the Notion screen (`https://trueandfair.vercel.app/api/notion/callback` in production), and saves the client ID and secret on the Notion screen. Until then members link with an integration secret. Not yet confirmed: whether Notion asks for company details or review before a public integration can be used by people outside the founder's workspace.
 - Not yet exercised against the live Notion API; covered by tests with a stand-in for Notion.
 - Assistant data flow: CRM records, the context files and questions go to Anthropic; Notion content goes to Notion and Anthropic. Add Anthropic and Notion to the data processing agreements and privacy notice. Team emails and check-ins are kept out of what the assistant reads.

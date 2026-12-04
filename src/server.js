@@ -48,8 +48,9 @@ async function readBody(req) {
 }
 
 // Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
-// The Notion callback is where Notion returns the browser after linking; a one-time state proves who started it.
-const OPEN = new Set(['/api/health', '/api/notion/callback']);
+// The mail service endpoints check their own secrets (src/api.js). The Notion callback is where Notion
+// returns the browser after linking; a one-time state proves who started it.
+const OPEN = new Set(['/api/health', '/api/mail/notify', '/api/mail/cron', '/api/notion/callback']);
 
 export function makeHandler(db, { auth = createAuth(), fetch, assistant = createAssistant({ fetch }) } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
@@ -86,8 +87,9 @@ export function makeHandler(db, { auth = createAuth(), fetch, assistant = create
           if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
           return await assistant.respond({ db: conn, api, user, body: await readBody(req), res, headers: SECURITY });
         }
-        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : undefined;
-        const out = await api(req.method, url.pathname, url.searchParams, body, user);
+        const validation = url.pathname === '/api/mail/notify' && url.searchParams.has('validationToken');
+        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) && !validation ? await readBody(req) : undefined;
+        const out = await api(req.method, url.pathname, url.searchParams, body, user, req.headers);
         if (out.status === 204) { res.writeHead(204, SECURITY); return res.end(); }
         if (out.raw !== undefined) {
           res.writeHead(out.status, { ...SECURITY, 'Content-Type': out.type, 'Cache-Control': 'no-store', ...out.headers });

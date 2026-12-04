@@ -87,9 +87,11 @@ export async function snapshot(db, user) {
 }
 
 // ----- CRM access rules -----
-// Reads: any GET except exports, the session and individual team records (they carry check-ins).
-const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/];
-// Writes: recording and drafting. Deletes, sending, team, import, legal and milestones stay with people.
+// Reads: any GET except exports, the session, individual team records (they carry check-ins) and the
+// mail service endpoints (a GET on the cron route runs a mailbox sweep).
+const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/, /^\/api\/mail\//];
+// Writes: recording and drafting. Deletes, sending (send, send-now, inbox replies), documents, team,
+// import, legal and milestones stay with people.
 const WRITES = [
   ['POST', /^\/api\/stakeholders$/],
   ['PATCH', /^\/api\/stakeholders\/\d+$/],
@@ -116,7 +118,7 @@ export function checkWrite(method, path, body) {
   if (u.search) throw new HttpError(400, 'Put fields in body, not the path');
   if (!WRITES.some(([m, re]) => m === method && re.test(u.pathname))) throw new HttpError(403, `The assistant cannot ${method} ${u.pathname}. A person must do that on its screen.`);
   if (/\/stage$/.test(u.pathname) && body?.to_stage === 'acted') throw new HttpError(403, 'Moving a stakeholder to acted needs evidence checked by a person. Use the stakeholder screen.');
-  if (/^\/api\/outreach/.test(u.pathname) && ['sent', 'ready'].includes(body?.status)) throw new HttpError(403, 'Only a person can mark a message ready or sent.');
+  if (/^\/api\/outreach/.test(u.pathname) && ['sent', 'ready', 'sending'].includes(body?.status)) throw new HttpError(403, 'Only a person can mark a message ready or sent.');
   return u;
 }
 

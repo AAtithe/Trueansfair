@@ -130,6 +130,9 @@ test('assistant cannot delete, verify acted, send, or touch the team; errors go 
   assert.throws(() => checkWrite('POST', '/api/stakeholders/1/stage', { to_stage: 'acted' }), /checked by a person/);
   assert.throws(() => checkWrite('PATCH', '/api/outreach/1', { status: 'sent' }), /Only a person/);
   assert.throws(() => checkWrite('PATCH', '/api/legal/1', {}), /cannot PATCH/);
+  assert.throws(() => checkWrite('POST', '/api/outreach/1/send-now', {}), /cannot POST/);
+  assert.throws(() => checkWrite('POST', '/api/inbox/1/reply', {}), /cannot POST/);
+  assert.throws(() => checkRead('/api/mail/cron'), /cannot read/);
   assert.throws(() => checkRead('/api/team/1'), /cannot read/);
   assert.throws(() => checkRead('/api/export/stakeholders.csv'), /cannot read/);
   assert.equal(checkRead('/api/tasks?open=1').searchParams.get('open'), '1');

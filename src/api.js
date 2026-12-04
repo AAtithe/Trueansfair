@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { timingSafeEqual } from 'node:crypto';
+import { createMailer } from './mail.js';
 import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
@@ -115,7 +117,7 @@ function csvCell(v) {
 
 // ---------- API ----------
 
-export function createApi(db, { fetch } = {}) {
+export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   const routes = [];
   const route = (method, pattern, handler) => {
     const keys = [];
@@ -198,7 +200,7 @@ export function createApi(db, { fetch } = {}) {
     stage_labels: STAGE_LABELS, support_stages: SUPPORT_STAGES, stances: STANCES, channels: CHANNELS,
     outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
     legal_body_types: LEGAL_BODY_TYPES, legal_status: LEGAL_STATUS, legal_conclusions: LEGAL_CONCLUSIONS,
-    message_status: MESSAGE_STATUS, message_kinds: MESSAGE_KINDS, message_channels: MESSAGE_CHANNELS,
+    message_status: MESSAGE_STATUS, message_kinds: MESSAGE_KINDS, message_channels: MESSAGE_CHANNELS, mail_enabled: mailer.enabled,
   }));
 
   // ----- team -----
@@ -492,18 +494,29 @@ export function createApi(db, { fetch } = {}) {
   });
 
   // ----- pending messages -----
-  // Drafted outreach waiting to be sent. Marking one sent logs the engagement, moves the stakeholder
-  // to contacted, sets a follow-up task and drafts the next contact in the follow-up sequence.
+  // Drafted outreach waiting to be sent. Sending (from the app through Microsoft 365, or elsewhere and
+  // marked sent) logs the engagement, moves the stakeholder to contacted, sets a follow-up task and
+  // drafts the next contact in the follow-up sequence.
   const MSG_SELECT = `SELECT o.*, s.name AS stakeholder_name, s.stage AS stakeholder_stage, m.name AS sent_by_name
                         FROM outreach_messages o LEFT JOIN stakeholders s ON s.id = o.stakeholder_id
                         LEFT JOIN team_members m ON m.id = o.sent_by`;
   const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const OPEN_MSG = ['draft', 'ready'];
+  const EMAIL = /^[^\s@<>(),;:"\[\]]+@[^\s@<>(),;:"\[\]]+\.[a-z]{2,}$/i;
+  const emailList = (v, field) => {
+    const list = String(v ?? '').split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean);
+    for (const e of list) if (!EMAIL.test(e)) fail(`${field} has an address that is not valid: ${e}`);
+    if (list.length > 10) fail(`${field}: ten addresses at most`);
+    return list.length ? list.join(', ') : null;
+  };
+  const ids = (v) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
   const decorateMsg = (o, today) => ({
     ...o,
     follow_up: o.follow_up ? JSON.parse(o.follow_up) : null,
-    status_label: MESSAGE_STATUS[o.status],
+    attachment_ids: o.attachment_ids ? JSON.parse(o.attachment_ids) : [],
+    status_label: MESSAGE_STATUS[o.status] ?? o.status,
     kind_label: MESSAGE_KINDS[o.kind] ?? o.kind,
-    due: ['draft', 'ready'].includes(o.status) && Boolean(o.send_from) && o.send_from <= today,
+    due: OPEN_MSG.includes(o.status) && Boolean(o.send_from) && o.send_from <= today,
     placeholders: [...new Set((`${o.subject}\n${o.body}`).match(new RegExp(PLACEHOLDER.source, 'g')) ?? [])],
   });
   const getMsg = async (id) => {
@@ -520,6 +533,8 @@ export function createApi(db, { fetch } = {}) {
   const msgFields = async (b, e = {}) => {
     const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
     const sid = pick('stakeholder_id');
+    const att = b.attachment_ids === undefined ? (e.attachment_ids ? JSON.parse(e.attachment_ids) : []) : ids(b.attachment_ids);
+    for (const id of att) if (!(await one('SELECT id FROM documents WHERE id = ?', id))) fail('Unknown attachment');
     return {
       stakeholder_id: sid ? (await getStakeholder(toInt(sid, 'stakeholder_id'))).id : null,
       recipient: toText(pick('recipient'), 'recipient', { required: true, max: 300 }),
@@ -531,16 +546,24 @@ export function createApi(db, { fetch } = {}) {
       subject: toText(pick('subject'), 'subject', { required: true, max: 500 }),
       body: toText(pick('body'), 'body', { required: true, max: 50000 }),
       notes: toText(pick('notes'), 'notes', { max: 20000 }),
+      to_email: emailList(pick('to_email'), 'To'),
+      cc_email: emailList(pick('cc_email'), 'Cc'),
+      attachment_ids: att.length ? JSON.stringify([...new Set(att)]) : null,
     };
   };
+  // Stop the follow-up sequence for a stakeholder: someone answered.
+  const cancelFollowUps = async (stakeholderId) => (await all(
+    `UPDATE outreach_messages SET status = 'cancelled', notes = COALESCE(notes || ' ', '') || 'Cancelled: a reply was logged.', updated_at = ${NOW}
+      WHERE stakeholder_id = ? AND kind = 'follow_up' AND status IN ('draft','ready') RETURNING id`, stakeholderId)).length;
 
   route('GET', '/api/outreach', async ({ query }) => {
     const today = (await one(`SELECT ${TODAY} AS d`)).d;
     const rows = (await all(`${MSG_SELECT} ORDER BY o.send_from IS NULL, o.send_from, o.tier NULLS LAST, o.id`)).map((o) => decorateMsg(o, today));
     const show = query.get('status');
-    const pending = rows.filter((r) => ['draft', 'ready'].includes(r.status));
+    const pending = rows.filter((r) => OPEN_MSG.includes(r.status));
     return {
       today,
+      mail: { enabled: mailer.enabled },
       rows: show === 'pending' ? pending : show ? rows.filter((r) => r.status === show) : rows,
       summary: {
         pending: pending.length,
@@ -548,8 +571,10 @@ export function createApi(db, { fetch } = {}) {
         ready: rows.filter((r) => r.status === 'ready').length,
         next_14_days: pending.filter((r) => !r.due && r.send_from && r.send_from <= addDays(today, 14)).length,
         sent: rows.filter((r) => r.status === 'sent').length,
+        stuck: rows.filter((r) => r.status === 'sending').length,
         follow_ups_pending: pending.filter((r) => r.kind === 'follow_up').length,
         with_placeholders: pending.filter((r) => r.placeholders.length).length,
+        replies_new: Number((await one(`SELECT COUNT(*) AS n FROM inbound_messages WHERE status = 'new' AND auto_reply = 0`)).n),
       },
     };
   });
@@ -558,19 +583,24 @@ export function createApi(db, { fetch } = {}) {
     const today = (await one(`SELECT ${TODAY} AS d`)).d;
     const o = decorateMsg(await getMsg(params.id), today);
     const thread = (await all(`${MSG_SELECT} WHERE o.parent_id = ? OR o.id = ? ORDER BY o.id`, o.id, o.parent_id ?? -1)).map((r) => decorateMsg(r, today));
-    return { ...o, thread };
+    const replies = o.conversation_id
+      ? await all('SELECT id, from_name, from_email, subject, received_at, auto_reply, status FROM inbound_messages WHERE conversation_id = ? ORDER BY received_at', o.conversation_id)
+      : [];
+    const inReplyTo = o.reply_to_inbound ? await one('SELECT id, from_name, from_email, subject, body, received_at FROM inbound_messages WHERE id = ?', o.reply_to_inbound) : null;
+    return { ...o, thread, replies, in_reply_to: inReplyTo, mail: { enabled: mailer.enabled, mailbox: me()?.email ?? null } };
   });
 
   route('POST', '/api/outreach', async ({ body }) => {
     const f = await msgFields(body);
-    const id = await insert(`INSERT INTO outreach_messages (stakeholder_id, recipient, organisation, channel, kind, wave, send_from, subject, body, notes, edited)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,1)`, f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes);
+    const id = await insert(`INSERT INTO outreach_messages (stakeholder_id, recipient, organisation, channel, kind, wave, send_from, subject, body, notes, to_email, cc_email, attachment_ids, edited)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)`, f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes,
+      f.to_email, f.cc_email, f.attachment_ids);
     return { status: 201, body: await getMsg(id) };
   });
 
   route('PATCH', '/api/outreach/:id', async ({ params, body }) => {
     const o = await getMsg(params.id);
-    if (o.status === 'sent') {
+    if (o.status === 'sent' || o.status === 'sending') {
       // A sent message is the record of what went out: only its notes can change.
       if (Object.keys(body).some((k) => k !== 'notes')) fail('This message has been sent. Only its notes can change.');
       await run(`UPDATE outreach_messages SET notes = ?, updated_at = ${NOW} WHERE id = ?`, toText(body.notes, 'notes', { max: 20000 }), o.id);
@@ -581,65 +611,339 @@ export function createApi(db, { fetch } = {}) {
     if (status === 'ready' && PLACEHOLDER.test(`${f.subject}\n${f.body}`)) fail('Fill every [bracketed] field before marking the message ready');
     const edited = o.edited || f.subject !== o.subject || f.body !== o.body ? 1 : 0;
     await run(`UPDATE outreach_messages SET stakeholder_id=?, recipient=?, organisation=?, channel=?, kind=?, wave=?, send_from=?, subject=?, body=?, notes=?,
-                status=?, edited=?, updated_at=${NOW} WHERE id=?`,
-      f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes, status, edited, o.id);
+                to_email=?, cc_email=?, attachment_ids=?, status=?, edited=?, updated_at=${NOW} WHERE id=?`,
+      f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes,
+      f.to_email, f.cc_email, f.attachment_ids, status, edited, o.id);
     return getMsg(o.id);
   });
 
   route('DELETE', '/api/outreach/:id', async ({ params }) => {
     const o = await getMsg(params.id);
-    if (o.status === 'sent') fail('A sent message is part of the record and cannot be deleted');
+    if (['sent', 'sending'].includes(o.status)) fail('A sent message is part of the record and cannot be deleted');
     if (o.slug) fail('Drafts loaded from docs/drafts cannot be deleted; cancel them instead');
     await run('DELETE FROM outreach_messages WHERE id = ?', o.id);
     return { status: 204 };
   });
 
-  route('POST', '/api/outreach/:id/send', async ({ params, body }) => {
-    const o = await getMsg(params.id);
+  const checkSendable = (o) => {
     if (o.status === 'sent') fail('This message is already marked sent');
     if (o.status === 'cancelled') fail('This message is cancelled. Reopen it as a draft first.');
-    if (!o.stakeholder_id) fail('Link the message to a stakeholder before marking it sent, so the engagement is logged');
-    if (PLACEHOLDER.test(`${o.subject}\n${o.body}`)) fail('The message still has [bracketed] fields. Fill them in what you sent, then mark it sent.');
+    if (!o.stakeholder_id) fail('Link the message to a stakeholder before sending, so the engagement is logged');
+    if (PLACEHOLDER.test(`${o.subject}\n${o.body}`)) fail('The message still has [bracketed] fields. Fill them first.');
+  };
+
+  // Everything that follows a send, whichever way it went out. Runs in one transaction.
+  const recordSent = (o, who, sentDate, mail = null) => tx(async () => {
     const s = await getStakeholder(o.stakeholder_id);
-    const who = await actor(body.team_member_id, 'team_member_id');
-    const sentDate = toDate(body.sent_on, 'sent_on') ?? (await one(`SELECT ${TODAY} AS d`)).d;
-    if (Date.parse(`${sentDate}T00:00:00Z`) - Date.now() > 86_400_000) fail('sent_on cannot be in the future');
     const channel = o.channel === 'letter' ? 'letter' : o.channel === 'linkedin' ? 'linkedin' : 'email';
     const depth = await chainDepth(o);
     const followDate = addDays(sentDate, o.follow_up_days ?? FOLLOW_UP_DAYS);
+    const activity = await insert(`INSERT INTO activities (stakeholder_id, team_member_id, channel, direction, outcome, summary, occurred_at)
+                   VALUES (?,?,?,'outbound','no_response',?,?)`,
+      s.id, who?.id ?? null, channel, `${mail ? 'Sent from the app' : 'Sent'} to ${o.recipient}: ${o.subject}`, mail ? mail.at : `${sentDate} 09:00:00`);
+    if (stageIndex(s.stage) < stageIndex('contacted') && s.stage !== 'declined') {
+      await run(`UPDATE stakeholders SET stage = 'contacted', updated_at = ${NOW} WHERE id = ?`, s.id);
+      await recordStage(s.id, s.stage, 'contacted', who?.id, `Automatic: ${MESSAGE_KINDS[o.kind]?.toLowerCase() ?? 'message'} sent`);
+    }
+    await run(`UPDATE outreach_messages SET status = 'sent', sent_at = ?, sent_by = ?, activity_id = ?, sent_via = ?, mailbox = ?, graph_id = ?,
+                conversation_id = ?, internet_message_id = ?, send_error = NULL, updated_at = ${NOW} WHERE id = ?`,
+      sentDate, who?.id ?? null, activity, mail ? 'app' : 'manual', mail?.mailbox ?? null, mail?.id ?? null,
+      mail?.conversation_id ?? null, mail?.internet_message_id ?? null, o.id);
 
-    return tx(async () => {
-      const activity = await insert(`INSERT INTO activities (stakeholder_id, team_member_id, channel, direction, outcome, summary, occurred_at)
-                     VALUES (?,?,?,'outbound','no_response',?,?)`,
-        s.id, who?.id ?? null, channel, `Sent to ${o.recipient}: ${o.subject}`, `${sentDate} 09:00:00`);
-      if (stageIndex(s.stage) < stageIndex('contacted') && s.stage !== 'declined') {
-        await run(`UPDATE stakeholders SET stage = 'contacted', updated_at = ${NOW} WHERE id = ?`, s.id);
-        await recordStage(s.id, s.stage, 'contacted', who?.id, `Automatic: ${MESSAGE_KINDS[o.kind]?.toLowerCase() ?? 'message'} sent`);
-      }
-      await run(`UPDATE outreach_messages SET status = 'sent', sent_at = ?, sent_by = ?, activity_id = ?, updated_at = ${NOW} WHERE id = ?`,
-        sentDate, who?.id ?? null, activity, o.id);
+    // The follow-up sequence: three contacts, then park (docs/drafts/follow-ups.md).
+    let next = null, task = null;
+    const sequence = ['note', 'follow_up', 'advice'].includes(o.kind) && depth < Math.min(3, o.max_follow_ups ?? 3);
+    if (sequence) {
+      const lines = o.follow_up ? JSON.parse(o.follow_up) : [];
+      const d = followUpDraft(depth + 1, { subject: o.subject, recipient: o.recipient, organisation: o.organisation, lines });
+      // Follow-ups 1 and 2 go to the same person on the same thread; follow-up 3 goes to someone new.
+      const samePerson = !d.recipient;
+      const nid = await insert(`INSERT INTO outreach_messages (stakeholder_id, parent_id, recipient, organisation, channel, kind, tier, wave, send_from, subject, body, notes,
+                       follow_up, follow_up_days, max_follow_ups, to_email, cc_email, attachment_ids)
+                     VALUES (?,?,?,?,?,'follow_up',?,?,?,?,?,?,?,?,?,?,?,?)`,
+        s.id, o.id, d.recipient ?? o.recipient, o.organisation, o.channel, o.tier, o.wave, followDate, d.subject, d.body,
+        `Follow-up ${depth + 1} of ${Math.min(3, o.max_follow_ups ?? 3)}. Cancelled automatically if a reply is logged. See docs/drafts/follow-ups.md.`,
+        o.follow_up, o.follow_up_days, o.max_follow_ups, samePerson ? o.to_email : null, samePerson ? o.cc_email : null, o.attachment_ids);
+      next = await getMsg(nid);
+      const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+        s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Follow-up ${depth + 1}: ${o.recipient} (${s.name})`, followDate);
+      task = await one('SELECT * FROM tasks WHERE id = ?', t);
+    } else if (o.kind === 'follow_up') {
+      const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+        s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Park ${s.name}: set a revisit date if there is no reply`, followDate);
+      task = await one('SELECT * FROM tasks WHERE id = ?', t);
+    }
+    if (o.reply_to_inbound) await run("UPDATE inbound_messages SET status = 'reviewed', reviewed_by = COALESCE(reviewed_by, ?) WHERE id = ?", who?.id ?? null, o.reply_to_inbound);
+    return { message: await getMsg(o.id), follow_up: next, task };
+  });
 
-      // The follow-up sequence: three contacts, then park (docs/drafts/follow-ups.md).
-      let next = null, task = null;
-      const sequence = ['note', 'follow_up', 'advice'].includes(o.kind) && depth < Math.min(3, o.max_follow_ups ?? 3);
-      if (sequence) {
-        const lines = o.follow_up ? JSON.parse(o.follow_up) : [];
-        const d = followUpDraft(depth + 1, { subject: o.subject, recipient: o.recipient, organisation: o.organisation, lines });
-        const nid = await insert(`INSERT INTO outreach_messages (stakeholder_id, parent_id, recipient, organisation, channel, kind, tier, wave, send_from, subject, body, notes, follow_up, follow_up_days, max_follow_ups)
-                       VALUES (?,?,?,?,?,'follow_up',?,?,?,?,?,?,?,?,?)`,
-          s.id, o.id, d.recipient ?? o.recipient, o.organisation, o.channel, o.tier, o.wave, followDate, d.subject, d.body,
-          `Follow-up ${depth + 1} of ${Math.min(3, o.max_follow_ups ?? 3)}. Cancelled automatically if a reply is logged. See docs/drafts/follow-ups.md.`, o.follow_up, o.follow_up_days, o.max_follow_ups);
-        next = await getMsg(nid);
-        const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
-          s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Follow-up ${depth + 1}: ${o.recipient} (${s.name})`, followDate);
-        task = await one('SELECT * FROM tasks WHERE id = ?', t);
-      } else if (o.kind === 'follow_up') {
-        const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
-          s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Park ${s.name}: set a revisit date if there is no reply`, followDate);
-        task = await one('SELECT * FROM tasks WHERE id = ?', t);
+  // Sent outside the app (own mailbox, post, LinkedIn): record it.
+  route('POST', '/api/outreach/:id/send', async ({ params, body }) => {
+    const o = await getMsg(params.id);
+    checkSendable(o);
+    const who = await actor(body.team_member_id, 'team_member_id');
+    const sentDate = toDate(body.sent_on, 'sent_on') ?? (await one(`SELECT ${TODAY} AS d`)).d;
+    if (Date.parse(`${sentDate}T00:00:00Z`) - Date.now() > 86_400_000) fail('sent_on cannot be in the future');
+    return recordSent(o, who, sentDate);
+  });
+
+  // Send from the app, from the signed-in member's own Microsoft 365 mailbox.
+  route('POST', '/api/outreach/:id/send-now', async ({ params, body }) => {
+    if (!mailer.enabled) fail('Sending from the app is not set up yet. Send it from your mailbox and use Mark sent.', 503);
+    const o = await getMsg(params.id);
+    checkSendable(o);
+    if (o.status !== 'ready') fail('Mark the message ready first. Sending from the app needs that second read.');
+    if (o.channel !== 'email') fail(`This is a ${o.channel} message. Send it that way and use Mark sent.`);
+    if (!o.to_email) fail('Add the recipient\'s email address');
+    const who = await actor(body.team_member_id, 'team_member_id');
+    if (!who?.email) fail('Sign in so the message goes from your own mailbox');
+    const mailbox = who.email.toLowerCase();
+    if (!mailer.senderAllowed(mailbox)) fail(`${mailbox} is not a campaign mailbox`, 403);
+    const to = o.to_email.split(', '), cc = o.cc_email ? o.cc_email.split(', ') : [];
+    const optedOut = await one(`SELECT name FROM contacts WHERE opted_out = 1 AND lower(email) IN (${[...to, ...cc].map(() => '?').join(',')})`, ...[...to, ...cc].map((e) => e.toLowerCase()));
+    if (optedOut) fail(`${optedOut.name} has opted out of campaign communications`);
+    const attIds = o.attachment_ids ? JSON.parse(o.attachment_ids) : [];
+    if (/\battach/i.test(o.body) && !attIds.length) fail('The message says something is attached. Choose the attachment first.');
+    const attachments = attIds.length ? await all(`SELECT name, content_type, data_b64 FROM documents WHERE id IN (${attIds.map(() => '?').join(',')})`, ...attIds) : [];
+
+    // Thread: a reply to an inbound message, or a follow-up on a thread this mailbox started.
+    let replyTo = null;
+    if (o.reply_to_inbound) {
+      const inbound = await one('SELECT graph_id, mailbox FROM inbound_messages WHERE id = ?', o.reply_to_inbound);
+      if (inbound && inbound.mailbox === mailbox) replyTo = inbound.graph_id;
+    } else if (o.parent_id && o.subject.startsWith('Re: ')) {
+      const parent = await one('SELECT graph_id, mailbox FROM outreach_messages WHERE id = ?', o.parent_id);
+      if (parent?.graph_id && parent.mailbox === mailbox) replyTo = parent.graph_id;
+    }
+
+    // Claim the message so a double click, or two people, cannot send it twice.
+    const claimed = await all(`UPDATE outreach_messages SET status = 'sending', send_error = NULL, mailbox = ?, updated_at = ${NOW} WHERE id = ? AND status = 'ready' RETURNING id`, mailbox, o.id);
+    if (!claimed.length) fail('This message is already being sent', 409);
+    let sent;
+    try {
+      sent = await mailer.send({ mailbox, to, cc, subject: o.subject, body: o.body, attachments, replyTo });
+    } catch (err) {
+      await run(`UPDATE outreach_messages SET status = 'ready', send_error = ?, updated_at = ${NOW} WHERE id = ?`, String(err.message).slice(0, 500), o.id);
+      fail(`Not sent. ${err.message}`, err.status ?? 502);
+    }
+    const now = (await one(`SELECT ${NOW} AS t, ${TODAY} AS d`));
+    return recordSent({ ...o, status: 'sending' }, who, now.d, { ...sent, mailbox, at: now.t });
+  });
+
+  // ----- attachments library -----
+  const DOC_TYPES = {
+    'application/pdf': '.pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+    'image/png': '.png', 'image/jpeg': '.jpg',
+  };
+  const MAX_DOC = 3 * 1024 * 1024;
+  route('GET', '/api/documents', () => all(`SELECT d.id, d.name, d.content_type, d.size, d.created_at, m.name AS uploaded_by_name
+                                              FROM documents d LEFT JOIN team_members m ON m.id = d.uploaded_by ORDER BY d.name`));
+  route('POST', '/api/documents', async ({ body }) => {
+    adminOnly();
+    const name = toText(body.name, 'name', { required: true, max: 200 });
+    const type = oneOf(body.content_type, Object.keys(DOC_TYPES), 'File type');
+    const b64 = String(body.data_b64 ?? '').replace(/^data:[^,]*,/, '');
+    if (!/^[A-Za-z0-9+/]+=*$/.test(b64)) fail('The file did not arrive intact');
+    const size = Buffer.from(b64, 'base64').length;
+    if (!size) fail('The file is empty');
+    if (size > MAX_DOC) fail('Files are limited to 3 MB each');
+    const who = me();
+    const id = await insert('INSERT INTO documents (name, content_type, size, data_b64, uploaded_by) VALUES (?,?,?,?,?)', name, type, size, b64, who?.id ?? null);
+    return { status: 201, body: await one('SELECT id, name, content_type, size, created_at FROM documents WHERE id = ?', id) };
+  });
+  route('DELETE', '/api/documents/:id', async ({ params }) => {
+    adminOnly();
+    const refs = (await all(`SELECT attachment_ids FROM outreach_messages WHERE status IN ('draft','ready','sending') AND attachment_ids IS NOT NULL`))
+      .filter((r) => JSON.parse(r.attachment_ids).includes(params.id)).length;
+    if (refs) fail(`${refs} unsent messages use this file. Take it off them first.`);
+    await run('DELETE FROM documents WHERE id = ?', params.id);
+    return { status: 204 };
+  });
+
+  // ----- replies (messaging in) -----
+  // Reads each campaign mailbox for messages since it was last checked. Keeps only messages on a
+  // campaign thread or from a known campaign address. A real reply is logged as an inbound
+  // conversation and stops the follow-ups; an automatic reply is kept but changes nothing.
+  const toTsText = (iso) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ');
+  const mailboxes = async () => {
+    const team = (await all('SELECT lower(email) AS e FROM team_members WHERE active = 1 AND email IS NOT NULL')).map((r) => r.e);
+    return [...new Set(team)].filter((e) => mailer.senderAllowed(e));
+  };
+
+  const syncMailbox = async (mailbox) => {
+    const state = await one('SELECT * FROM mail_mailboxes WHERE mailbox = ?', mailbox);
+    const started = new Date();
+    // Overlap by ten minutes: Graph can index a message a little after it arrives. Duplicates are ignored.
+    const since = state?.last_checked_at
+      ? new Date(Date.parse(`${state.last_checked_at.replace(' ', 'T')}Z`) - 10 * 60_000).toISOString()
+      : new Date(Date.now() - 14 * 86_400_000).toISOString();
+    let found = 0, auto = 0;
+    try {
+      for (const m of await mailer.inbox(mailbox, since)) {
+        if (!m.from_email || m.from_email.toLowerCase() === mailbox) continue;
+        const from = m.from_email.toLowerCase();
+        const thread = m.conversation_id
+          ? await one("SELECT id, stakeholder_id FROM outreach_messages WHERE conversation_id = ? AND status = 'sent' ORDER BY id DESC LIMIT 1", m.conversation_id)
+          : null;
+        const known = thread ? null
+          : (await one('SELECT stakeholder_id FROM contacts WHERE lower(email) = ? ORDER BY id LIMIT 1', from))
+            ?? (await one("SELECT stakeholder_id FROM outreach_messages WHERE status = 'sent' AND stakeholder_id IS NOT NULL AND (lower(to_email) = ? OR lower(to_email) LIKE ?) ORDER BY id DESC LIMIT 1", from, `%${from}%`));
+        const stakeholderId = thread?.stakeholder_id ?? known?.stakeholder_id ?? null;
+        if (!thread && !stakeholderId) continue; // Not campaign mail: never stored.
+        await tx(async () => {
+          const ins = await all(`INSERT INTO inbound_messages (graph_id, mailbox, conversation_id, internet_message_id, from_name, from_email, subject, body, received_at,
+                                   stakeholder_id, outreach_id, auto_reply) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (graph_id) DO NOTHING RETURNING id`,
+            m.id, mailbox, m.conversation_id ?? null, m.internet_message_id ?? null, m.from_name?.slice(0, 300) ?? null, from,
+            String(m.subject ?? '').slice(0, 500), String(m.body ?? '').slice(0, 50000), toTsText(m.received_at), stakeholderId, thread?.id ?? null, m.auto_reply ? 1 : 0);
+          if (!ins.length) return;
+          if (m.auto_reply) { auto += 1; return; }
+          found += 1;
+          if (!stakeholderId) return;
+          const s = await getStakeholder(stakeholderId);
+          const activity = await insert(`INSERT INTO activities (stakeholder_id, channel, direction, outcome, summary, occurred_at)
+                                         VALUES (?, 'email', 'inbound', 'spoke', ?, ?)`, s.id, `Reply from ${m.from_name ?? from}: ${m.subject ?? ''}`.slice(0, 1000), toTsText(m.received_at));
+          await run('UPDATE inbound_messages SET activity_id = ? WHERE id = ?', activity, ins[0].id);
+          if (stageIndex(s.stage) < stageIndex('contacted') && s.stage !== 'declined') {
+            await run(`UPDATE stakeholders SET stage = 'contacted', updated_at = ${NOW} WHERE id = ?`, s.id);
+            await recordStage(s.id, s.stage, 'contacted', null, 'Automatic: reply received');
+          }
+          await cancelFollowUps(s.id);
+        });
       }
-      return { message: await getMsg(o.id), follow_up: next, task };
+      await run(`INSERT INTO mail_mailboxes (mailbox, last_checked_at, last_error) VALUES (?, ?, NULL)
+                 ON CONFLICT (mailbox) DO UPDATE SET last_checked_at = EXCLUDED.last_checked_at, last_error = NULL`, mailbox, toTsText(started.toISOString()));
+      return { mailbox, replies: found, auto_replies: auto };
+    } catch (err) {
+      await run(`INSERT INTO mail_mailboxes (mailbox, last_error) VALUES (?, ?) ON CONFLICT (mailbox) DO UPDATE SET last_error = EXCLUDED.last_error`,
+        mailbox, String(err.message).slice(0, 500));
+      return { mailbox, error: err.message };
+    }
+  };
+  const syncAll = async () => {
+    const out = [];
+    for (const box of await mailboxes()) out.push(await syncMailbox(box));
+    return out;
+  };
+
+  route('GET', '/api/inbox', async ({ query }) => {
+    const show = oneOf(query.get('show') ?? 'new', ['new', 'reviewed', 'auto', 'all'], 'show');
+    const where = { new: "i.status = 'new' AND i.auto_reply = 0", reviewed: "i.status = 'reviewed'", auto: 'i.auto_reply = 1', all: 'TRUE' }[show];
+    const rows = await all(`SELECT i.*, s.name AS stakeholder_name, s.stage AS stakeholder_stage, o.subject AS thread_subject, a.outcome
+                              FROM inbound_messages i LEFT JOIN stakeholders s ON s.id = i.stakeholder_id
+                              LEFT JOIN outreach_messages o ON o.id = i.outreach_id LEFT JOIN activities a ON a.id = i.activity_id
+                             WHERE ${where} ORDER BY i.received_at DESC LIMIT 200`);
+    const counts = await one(`SELECT COUNT(*) FILTER (WHERE status = 'new' AND auto_reply = 0) AS new, COUNT(*) FILTER (WHERE auto_reply = 1) AS auto,
+                                     COUNT(*) FILTER (WHERE status = 'reviewed') AS reviewed FROM inbound_messages`);
+    return {
+      rows, show,
+      counts: { new: Number(counts.new), auto: Number(counts.auto), reviewed: Number(counts.reviewed) },
+      mail: { enabled: mailer.enabled, instant: Boolean(mailer.notifyUrl), mailboxes: await all('SELECT mailbox, last_checked_at, last_error FROM mail_mailboxes ORDER BY mailbox') },
+    };
+  });
+
+  route('GET', '/api/inbox/:id', async ({ params }) => {
+    const i = await one(`SELECT i.*, s.name AS stakeholder_name, o.subject AS thread_subject, a.outcome
+                           FROM inbound_messages i LEFT JOIN stakeholders s ON s.id = i.stakeholder_id
+                           LEFT JOIN outreach_messages o ON o.id = i.outreach_id LEFT JOIN activities a ON a.id = i.activity_id WHERE i.id = ?`, params.id);
+    if (!i) fail('Message not found', 404);
+    return i;
+  });
+
+  route('POST', '/api/inbox/check', async () => {
+    if (!mailer.enabled) fail('Reading replies is not set up yet', 503);
+    return { results: await syncAll() };
+  });
+
+  route('POST', '/api/inbox/:id/review', async ({ params, body }) => {
+    const i = await one('SELECT * FROM inbound_messages WHERE id = ?', params.id);
+    if (!i) fail('Message not found', 404);
+    const who = await actor(body.team_member_id, 'team_member_id');
+    const outcome = body.outcome ? oneOf(body.outcome, Object.keys(OUTCOMES).filter((k) => k !== 'no_response'), 'outcome') : null;
+    let moved = null;
+    await tx(async () => {
+      if (outcome && i.stakeholder_id) {
+        const s = await getStakeholder(i.stakeholder_id);
+        if (i.activity_id) await run('UPDATE activities SET outcome = ?, team_member_id = COALESCE(team_member_id, ?) WHERE id = ?', outcome, who?.id ?? null, i.activity_id);
+        else {
+          const a = await insert(`INSERT INTO activities (stakeholder_id, team_member_id, channel, direction, outcome, summary, occurred_at) VALUES (?,?, 'email', 'inbound', ?, ?, ?)`,
+            s.id, who?.id ?? null, outcome, `Reply from ${i.from_name ?? i.from_email}: ${i.subject ?? ''}`.slice(0, 1000), i.received_at);
+          await run('UPDATE inbound_messages SET activity_id = ? WHERE id = ?', a, i.id);
+          await cancelFollowUps(s.id);
+        }
+        // Same rule as logging engagement: forward only, never into acted, never out of declined.
+        const want = outcome === 'agreed' ? 'committed' : outcome === 'interested' ? 'engaged' : null;
+        if (want && s.stage !== 'declined' && stageIndex(want) > stageIndex(s.stage)) {
+          await run(`UPDATE stakeholders SET stage = ?, updated_at = ${NOW} WHERE id = ?`, want, s.id);
+          await recordStage(s.id, s.stage, want, who?.id, `Reply read: ${OUTCOMES[outcome].label.toLowerCase()}`);
+          moved = want;
+        }
+      }
+      await run("UPDATE inbound_messages SET status = 'reviewed', reviewed_by = ? WHERE id = ?", who?.id ?? null, i.id);
     });
+    return { inbound: await one('SELECT * FROM inbound_messages WHERE id = ?', i.id), stage_moved_to: moved };
+  });
+
+  route('POST', '/api/inbox/:id/reply', async ({ params }) => {
+    const i = await one('SELECT * FROM inbound_messages WHERE id = ?', params.id);
+    if (!i) fail('Message not found', 404);
+    const existing = await one("SELECT id FROM outreach_messages WHERE reply_to_inbound = ? AND status IN ('draft','ready','sending')", i.id);
+    if (existing) return getMsg(existing.id);
+    const s = i.stakeholder_id ? await getStakeholder(i.stakeholder_id) : null;
+    const subject = /^re:/i.test(i.subject ?? '') ? i.subject : `Re: ${i.subject ?? ''}`;
+    const name = i.from_name || i.from_email;
+    const id = await insert(`INSERT INTO outreach_messages (stakeholder_id, recipient, organisation, channel, kind, subject, body, to_email, reply_to_inbound, mailbox, send_from, edited)
+                             VALUES (?,?,?,'email','reply',?,?,?,?,?,${TODAY},1)`,
+      s?.id ?? null, name, s?.name ?? null, subject.slice(0, 500), `Dear ${name},\n\n[Your reply]\n\nWith best wishes,\n\n[Your name]`, i.from_email, i.id, i.mailbox);
+    return { status: 201, body: await getMsg(id) };
+  });
+
+  // ----- mail service endpoints (no sign-in; each checks its own secret) -----
+  const sameSecret = (a, b) => {
+    if (!a || !b) return false;
+    const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+    return x.length === y.length && timingSafeEqual(x, y);
+  };
+
+  // Microsoft Graph change notifications: a message arrived in a watched inbox.
+  route('POST', '/api/mail/notify', async ({ query, body }) => {
+    if (!mailer.webhookSecret) fail('Not found', 404);
+    // Graph checks the address when the subscription is made: echo the token as plain text.
+    if (query.get('validationToken')) return { status: 200, raw: query.get('validationToken').slice(0, 1000), type: 'text/plain; charset=utf-8' };
+    const boxes = new Set();
+    for (const n of Array.isArray(body.value) ? body.value.slice(0, 100) : []) {
+      if (!sameSecret(n.clientState, mailer.webhookSecret)) continue;
+      const row = await one('SELECT mailbox FROM mail_mailboxes WHERE subscription_id = ?', String(n.subscriptionId ?? ''));
+      if (row) boxes.add(row.mailbox);
+    }
+    for (const box of boxes) await syncMailbox(box);
+    return { status: 202, body: { ok: true } };
+  });
+
+  // Daily (Vercel cron): renew the Graph subscriptions and catch up on anything missed.
+  route('GET', '/api/mail/cron', async ({ headers }) => {
+    if (!sameSecret(headers.authorization, process.env.CRON_SECRET ? `Bearer ${process.env.CRON_SECRET}` : null)) fail('Not found', 404);
+    if (!mailer.enabled) return { skipped: 'mail not configured' };
+    const out = [];
+    for (const box of await mailboxes()) {
+      if (mailer.notifyUrl) {
+        try {
+          const state = await one('SELECT subscription_id FROM mail_mailboxes WHERE mailbox = ?', box);
+          const sub = await mailer.subscribe(box, state?.subscription_id);
+          if (sub) {
+            await run(`INSERT INTO mail_mailboxes (mailbox, subscription_id, subscription_expires) VALUES (?,?,?)
+                       ON CONFLICT (mailbox) DO UPDATE SET subscription_id = EXCLUDED.subscription_id, subscription_expires = EXCLUDED.subscription_expires`,
+              box, sub.id, toTsText(sub.expirationDateTime));
+          }
+        } catch (err) {
+          await run(`INSERT INTO mail_mailboxes (mailbox, last_error) VALUES (?, ?) ON CONFLICT (mailbox) DO UPDATE SET last_error = EXCLUDED.last_error`, box, String(err.message).slice(0, 500));
+        }
+      }
+      out.push(await syncMailbox(box));
+    }
+    return { results: out };
   });
 
   // ----- milestones -----
@@ -946,10 +1250,7 @@ export function createApi(db, { fetch } = {}) {
 
       // Someone answered: stop the follow-up sequence for this stakeholder the same day.
       let followUpsCancelled = 0;
-      if (outcome !== 'no_response' || direction === 'inbound') {
-        followUpsCancelled = (await all(`UPDATE outreach_messages SET status = 'cancelled', notes = COALESCE(notes || ' ', '') || 'Cancelled: a reply was logged.', updated_at = ${NOW}
-                                          WHERE stakeholder_id = ? AND kind = 'follow_up' AND status IN ('draft','ready') RETURNING id`, s.id)).length;
-      }
+      if (outcome !== 'no_response' || direction === 'inbound') followUpsCancelled = await cancelFollowUps(s.id);
 
       let task = null;
       if (nextAction) {
@@ -1160,14 +1461,14 @@ export function createApi(db, { fetch } = {}) {
 
   registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
 
-  const handle = (method, pathname, query, body, user = null) => signedIn.run(user, () => dispatch(method, pathname, query, body));
-  async function dispatch(method, pathname, query, body) {
+  const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
+  async function dispatch(method, pathname, query, body, headers) {
     for (const r of routes) {
       if (r.method !== method) continue;
       const m = pathname.match(r.re);
       if (!m) continue;
       const params = Object.fromEntries(r.keys.map((k, i) => [k, Number(m[i + 1])]));
-      const out = await r.handler({ params, query, body: body ?? {} });
+      const out = await r.handler({ params, query, body: body ?? {}, headers: headers ?? {} });
       if (out && typeof out === 'object' && 'status' in out && !Array.isArray(out) && Object.keys(out).every((k) => ['status', 'body', 'raw', 'type', 'headers'].includes(k))) return out;
       return { status: 200, body: out };
     }
