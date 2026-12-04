@@ -6,7 +6,7 @@ import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
   MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
-  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority, openSignupUntil, accessEnded,
+  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority, openSignupUntil, accessEnded, isGuest, GUEST_HIDDEN_KEYS, GUEST_BLOCKED,
 } from './domain.js';
 import { registerNotion } from './notion-routes.js';
 
@@ -1465,6 +1465,18 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {
+    const guest = isGuest(me());
+    if (guest) {
+      if (GUEST_BLOCKED.some((re) => re.test(pathname))) fail('Guests cannot open this. Ask an admin to keep you on the team.', 403);
+      if (/^\/api\/(contacts|stakeholders\/\d+\/contacts)/.test(pathname) && method !== 'GET') fail('Guests cannot add or change contact details.', 403);
+    }
+    const out = await route_(method, pathname, query, body, headers);
+    if (!guest || pathname === '/api/session') return out;
+    if (out.raw !== undefined) fail('Guests cannot download this.', 403);
+    return { ...out, body: redactForGuest(out.body) };
+  }
+
+  async function route_(method, pathname, query, body, headers) {
     for (const r of routes) {
       if (r.method !== method) continue;
       const m = pathname.match(r.re);
@@ -1530,6 +1542,16 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     });
   };
   return handle;
+}
+
+function redactForGuest(v, key) {
+  if (Array.isArray(v)) {
+    // Contact records: who they are and their role, never how to reach them or private notes.
+    if (key === 'contacts') return v.map((c) => (c && typeof c === 'object' ? { id: c.id, stakeholder_id: c.stakeholder_id, name: c.name, role: c.role, decision_maker: c.decision_maker, opted_out: c.opted_out } : c));
+    return v.map((x) => redactForGuest(x));
+  }
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, GUEST_HIDDEN_KEYS.has(k) ? (x == null ? x : '') : redactForGuest(x, k)]));
 }
 
 const withoutSub = ({ auth_sub, ...m }) => ({ ...m, signed_in: auth_sub ? 1 : 0 });

@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (guests and contact details)
+
+- Guests see no contact details, at the founder's instruction. Done by blanking named fields in every API response rather than route by route. Why: a new screen or assistant tool cannot leak a field it forgot, and the assistant goes through the same API.
+- Inbox and the team Notion library are closed to guests outright, not redacted. Why: free text (replies, signatures, notes) cannot be cleaned field by field.
+- Free text written by the team (stakeholder notes, activity summaries, message bodies) is still visible to guests. Do not write anyone's email or phone number into those fields.
+
 ## 4 December 2026 (open sign-up)
 
 - Open sign-up for two weeks, as the founder instructed, with four limits: email still verified, guests never admin, a fixed end date in code (18 December 2026, 23:59 UTC) rather than a promise to switch it off, and guest access ending on that date too, not just new sign-ups. Why: "log in for the next 2 weeks" means access for two weeks, not a permanent account opened in that window.

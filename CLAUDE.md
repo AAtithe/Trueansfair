@@ -47,6 +47,7 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 - Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
 - This cloud session's environment has its own `DATABASE_URL` for an unrelated database. Run local commands with `env -u DATABASE_URL -u DATABASE_URL_UNPOOLED`.
 - Sign-in: Neon Auth through `src/auth.js` (proxy at `/api/auth/*`, EdDSA token checked against the JWKS). The API takes identity from the token, never the body. Admin-only actions call `adminOnly()` in `src/api.js`. Tests sign their own tokens (`test/auth.test.js`).
+- Guests (`isGuest` in `src/domain.js`) get contact fields blanked in every API response (`GUEST_HIDDEN_KEYS`), and are blocked from the inbox, contact writes, downloads and the Notion library.
 - Open sign-up until `OPEN_SIGNUP_UNTIL` in `src/domain.js` (18 December 2026): verified strangers join as guests with `access_until`; tests set the env var to '' to close it.
 - Domain constants in `src/domain.js`; API in `src/api.js`; front end in `public/` (no build step).
 - Mail through Microsoft 365 in `src/mail.js` (Graph, application permissions). Off unless `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET` are set; setup in `docs/mail-setup.md`. Tests use a stand-in mailer (`test/mail.test.js`). `/api/mail/notify` and `/api/mail/cron` take no sign-in and check their own secrets.

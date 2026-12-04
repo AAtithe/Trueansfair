@@ -172,6 +172,37 @@ test('open sign-up: verified strangers join as guests until the window closes, t
   }
 });
 
+test('guests see no contact details, cannot change contacts and cannot open the inbox', async () => {
+  process.env.OPEN_SIGNUP_UNTIL = new Date(Date.now() + 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+  try {
+    const st = await request('/api/stakeholders', { method: 'POST', token: founder, body: { name: 'Contact Fund', segment: 'investor_institutional' } });
+    await request(`/api/stakeholders/${st.json.id}/contacts`, { method: 'POST', token: founder, body: { name: 'Jo Example', role: 'CIO', email: 'jo@fund.example', phone: '+44 20 0000 0000', notes: 'Mobile on request' } });
+    const member = await request(`/api/stakeholders/${st.json.id}`, { token: founder });
+    assert.equal(member.json.contacts[0].email, 'jo@fund.example');
+
+    const guest = jwt({ sub: 'u-guest2', email: 'guest2@example.com', name: 'Guest Two' });
+    const seen = await request(`/api/stakeholders/${st.json.id}`, { token: guest });
+    assert.equal(seen.status, 200);
+    assert.equal(seen.json.contacts[0].name, 'Jo Example');
+    assert.equal(seen.json.contacts[0].role, 'CIO');
+    assert.equal(seen.json.contacts[0].email, undefined);
+    assert.equal(seen.json.contacts[0].phone, undefined);
+    assert.equal(seen.json.contacts[0].notes, undefined);
+    assert.doesNotMatch(JSON.stringify(seen.json), /jo@fund\.example|0000 0000/);
+    const team = await request('/api/team', { token: guest });
+    assert.doesNotMatch(JSON.stringify(team.json), /founder@example\.com/);
+    assert.equal((await request(`/api/stakeholders/${st.json.id}/contacts`, { method: 'POST', token: guest, body: { name: 'X' } })).status, 403);
+    assert.equal((await request(`/api/contacts/${member.json.contacts[0].id}`, { method: 'PATCH', token: guest, body: { email: 'x@y.z' } })).status, 403);
+    assert.equal((await request('/api/inbox', { token: guest })).status, 403);
+    // Kept on by an admin, they become a full member and see details again.
+    const [{ id }] = await db.query("SELECT id FROM team_members WHERE email = 'guest2@example.com'");
+    await request(`/api/team/${id}`, { method: 'PATCH', token: founder, body: { access_until: '' } });
+    assert.equal((await request(`/api/stakeholders/${st.json.id}`, { token: guest })).json.contacts[0].email, 'jo@fund.example');
+  } finally {
+    process.env.OPEN_SIGNUP_UNTIL = '';
+  }
+});
+
 test('deactivated members lose access at once', async () => {
   const [{ id }] = await db.query("SELECT id FROM team_members WHERE email = 'analyst@example.com'");
   assert.equal((await request(`/api/team/${id}`, { method: 'PATCH', token: founder, body: { active: false } })).status, 200);

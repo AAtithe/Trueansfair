@@ -9,6 +9,7 @@ import { CONTEXT } from './assistant-context.js';
 import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from '../public/playbook.js';
 import { HttpError } from './api.js';
 import { clientForMember, searchLibrary } from './notion-routes.js';
+import { isGuest } from './domain.js';
 
 export const MODEL = 'claude-opus-5-5';
 const MAX_TURNS = 40;
@@ -226,8 +227,9 @@ export function createAssistant({ client, fetch } = {}) {
         const out = await api(input.method, u.pathname, new URLSearchParams(), input.body, user);
         return out.status === 204 ? { ok: true } : out.body;
       }
-      case 'notion_library_search': return searchLibrary(db, input.query ?? '', 25);
+      case 'notion_library_search': if (isGuest(user)) return { error: 'Guests cannot read the team Notion library.' }; return searchLibrary(db, input.query ?? '', 25);
       case 'notion_library_read': {
+        if (isGuest(user)) return { error: 'Guests cannot read the team Notion library.' };
         const page = (await db.query('SELECT id, title, url, workspace_name, last_edited, body FROM notion_pages WHERE id = ?', [String(input.id)]))[0];
         if (!page) throw new HttpError(404, 'Not in the library');
         return page;

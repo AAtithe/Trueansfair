@@ -45,3 +45,6 @@ What the founder asked for, in order. Key words quoted.
 41. Ben refused as "not on the campaign team" when registering (expected: add him on the Team screen first).
 42. "Raise PR run test merge and approved": nothing left to merge; tests run on production (56 pass).
 43. "Can you make it so that anybody with any email can log in for the next 2 weeks?" Built as open sign-up until 18 December 2026.
+44. "All merged ?" Yes, production at 47bde29.
+45. "Restrict guests from seeing contact details".
+46. "add Ben as an admin" (with his email; added through the Team screen, not the repository, to keep personal details out of it).

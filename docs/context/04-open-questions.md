@@ -21,7 +21,7 @@
 
 ## Go live (from 4 December 2026)
 
-- Open sign-up until 18 December 2026 (0.14.0). Anyone who verifies an email sees the whole CRM, including investor contacts' names, emails and phone numbers. Under UK GDPR that is a disclosure of personal data to people the campaign has not vetted: confirm the purpose and who is expected to sign up, or restrict guests from contact details. Guests can also use the campaign assistant, which runs on the paid Anthropic API key. Review the guest list on the Team screen before 18 December and tick "Keep on the team" for anyone staying.
+- Open sign-up until 18 December 2026 (0.14.0). Anyone who verifies an email sees the whole CRM, including investor contacts' names, emails and phone numbers. Contact details are now hidden from guests (0.14.1); free-text notes, activity summaries and message bodies remain visible, so keep personal contact data out of them. Guests can also use the campaign assistant, which runs on the paid Anthropic API key. Review the guest list on the Team screen before 18 December and tick "Keep on the team" for anyone staying.
 
 - Move the Vercel project and the Neon database from the founder's personal Vercel team to the Williams Stanley team. Vercel's Hobby plan is for non-commercial use, and campaign records should not sit in a personal account. Not yet confirmed which plan the personal team is on.
 - Preview and production deployments share one Neon database. Turn on Neon preview branches, or a preview deployment can change live data.

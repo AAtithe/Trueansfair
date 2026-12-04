@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.14.1 (4 December 2026): guests cannot see contact details
+
+- Guests (open sign-up, not kept on by an admin) get every response with contact details blanked: email, phone and mailbox fields, for investor contacts and the team alike. Contact records show only name, role, decision maker and opted out; contact notes are hidden.
+- Guests cannot add or change contacts, cannot open the inbox, cannot download files, and cannot read the team Notion library, in the app or through the assistant. The assistant reads the CRM as the guest, so it sees the same blanked records.
+- Ticking "Keep on the team" makes a guest a full member and the details show again. Admins are never guests.
+
 ## 0.14.0 (4 December 2026): open sign-up for two weeks
 
 - Until 23:59 UTC on 18 December 2026, anyone with a verified email can sign in. They join as a guest (role "Guest (open sign-up)"), never as admin, and their access ends at the same moment. After that the rule returns to team members only.
