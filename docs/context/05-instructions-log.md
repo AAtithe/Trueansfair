@@ -26,3 +26,4 @@ What the founder asked for, in order. Key words quoted.
 22. Draft a direct note to Marcie Frost at CalPERS.
 23. Draft a direct note to Ronald Wuijster at APG (he left APG on 1 March 2026; redirected to ABP, with an advice note to him at Anthos).
 24. Draft a direct note to Niklas Ekvall at AP4.
+25. Draft notes for the tier 2 asset owners.

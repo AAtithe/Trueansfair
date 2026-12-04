@@ -4,6 +4,12 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 
 
 
+
+## 0.8.5 (4 December 2026): tier 2 notes
+
+- Draft in `docs/drafts/tier2-notes.md`: direct notes to GPIF (Uchida), AP7 (Bergstrom), La Caisse (Emond) and Aware Super (Stewart), each built on the fund's own verified words. Leaders confirmed in post.
+- Tier 2 anchor entries updated with people in post, survey-country status and tone cautions.
+
 ## 0.8.4 (4 December 2026): direct note to Ekvall
 
 - Draft in `docs/drafts/ap4-ekvall-note.md`: email and LinkedIn versions to Niklas Ekvall, AP4, built on AP4's Sustainability Policy of 11 December 2025 (read in full). Ekvall confirmed in post from the August 2026 half-year report. All five tier 1 notes now drafted.

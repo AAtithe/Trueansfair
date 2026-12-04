@@ -4,6 +4,14 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 
 
+
+## 4 December 2026 (tier 2 notes)
+
+- Tier 2 goes direct from 19 January 2027, after the tier 1 deadline, so each note can name tier 1 signatories. Do not hold past end of January.
+- For funds outside the eight survey countries (GPIF, AP7, La Caisse), the gap is the argument: their own investors have not been asked. Never imply a country was surveyed when it was not.
+- La Caisse: the ask takes no position on materiality. If it says it only wants financially material information, the survey will show that.
+- GPIF: letter as well as email, Japanese translation offered, 30 minutes; route through the ISSB Investor Advisory Group if anyone can introduce.
+
 ## 4 December 2026 (Ekvall note)
 
 - Lead with consistency, not principle: AP4's policy already advocates "transparent and suitable reporting" from "all pertinent parties" and commits it to influencing policymakers. The request applies AP4's own policy to the accounts.
