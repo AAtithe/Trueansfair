@@ -55,5 +55,6 @@ What the founder asked for, in order. Key words quoted.
 51. "retire main and push the release note to production". "this also looks crap on mobile and doesnt work, overhaul so works on mobile".
 52. Confirmed: Ben added as admin.
 53. "push it to production" (the second-admin record).
-54. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
-55. "Raise PR, test, then merge when all passes". Production had moved on to Projects at schema version 10, so meetings became schema version 11 and release 0.16.0; meetings closed to guests, as the inbox and Notion library are.
+54. Mobile overhaul from 51 built and shipped as 0.15.1; `main` retirement left to the founder (this session cannot delete branches).
+55. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
+56. "Raise PR, test, then merge when all passes". Production had moved on to Projects at schema version 10, so meetings became schema version 11 and release 0.16.0; meetings closed to guests, as the inbox and Notion library are.

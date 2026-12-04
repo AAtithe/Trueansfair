@@ -45,7 +45,11 @@ export function mountAssistant({ fetchWithAuth }) {
   const mode = root.querySelector('#assistant-mode');
   try { mode.value = localStorage.getItem('assistantMode') || 'assist'; } catch { /* storage blocked */ }
   mode.addEventListener('change', () => { try { localStorage.setItem('assistantMode', mode.value); } catch { /* storage blocked */ } input.focus(); });
-  const placeholder = () => { input.placeholder = mode.value === 'research' ? 'Ask the research agent (sourced, takes longer)' : 'Ask the campaign assistant'; };
+  const narrow = () => window.matchMedia('(max-width: 900px)').matches;
+  const placeholder = () => {
+    const research = mode.value === 'research';
+    input.placeholder = narrow() ? (research ? 'Research question' : 'Ask the assistant') : (research ? 'Ask the research agent (sourced, takes longer)' : 'Ask the campaign assistant');
+  };
   mode.addEventListener('change', placeholder);
   let thread = load();
   placeholder();
@@ -80,14 +84,29 @@ export function mountAssistant({ fetchWithAuth }) {
   }
 
   const isOpen = () => !panel.hidden;
+  // Phones: the open assistant fills the screen and shrinks to sit above the on-screen keyboard.
+  const phone = window.matchMedia('(max-width: 900px)');
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!isOpen() || !phone.matches || !vv) { root.style.height = ''; root.style.top = ''; return; }
+    root.style.top = `${vv.offsetTop}px`;
+    root.style.height = `${vv.height}px`;
+    log.scrollTop = log.scrollHeight;
+  };
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+  phone.addEventListener?.('change', fit);
   function open() {
-    if (!isOpen()) { panel.hidden = false; root.classList.add('open'); render(); }
+    if (!isOpen()) { panel.hidden = false; root.classList.add('open'); document.body.classList.add('assistant-open'); render(); }
+    fit();
     input.focus();
   }
   function close() {
     panel.hidden = true;
     root.classList.remove('open');
+    document.body.classList.remove('assistant-open');
     input.blur();
+    fit();
   }
 
   const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; };
