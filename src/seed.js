@@ -8,9 +8,17 @@ import { openDb } from './db.js';
 import { createApi } from './api.js';
 import { ANCHORS } from '../public/anchors.js';
 
-const db = openDb();
-if (db.prepare('SELECT COUNT(*) AS n FROM stakeholders').get().n > 0) {
-  console.log('Database already has stakeholders. Seed skipped.');
+// --reference loads only the reference data (jurisdictions, regulators, milestones, investor
+// networks, anchor long list) with no owners: the starting point for the live database.
+const REFERENCE_ONLY = process.argv.includes('--reference');
+// Migrations and seeding use the direct (unpooled) connection where there is one.
+if (process.env.VERCEL && !process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set: connect the Neon database to this Vercel project.');
+const db = await openDb({ url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL });
+// Seeds an empty database only, so running it on every deploy is safe.
+const [{ n }] = await db.query('SELECT (SELECT COUNT(*) FROM stakeholders) + (SELECT COUNT(*) FROM jurisdictions) AS n');
+if (n > 0) {
+  console.log('Database already has data. Seed skipped.');
+  await db.close();
   process.exit(0);
 }
 const api = createApi(db);
@@ -26,7 +34,8 @@ for (const m of [
   { key: 'investor', name: 'Sam Okafor', role: 'Investors and insurers', focus_segment: 'investors', email: 'sam.demo@example.com', weekly_target: 18 },
   { key: 'proof', name: 'Jordan Ellis', role: 'Proof points', focus_segment: 'proof', email: 'jordan.demo@example.com', weekly_target: 20 },
   { key: 'community', name: 'Riley Chen', role: 'Coalition', focus_segment: 'coalition', email: 'riley.demo@example.com', weekly_target: 25 },
-]) team[m.key] = await call('POST', '/api/team', m);
+]) if (!REFERENCE_ONLY) team[m.key] = await call('POST', '/api/team', m);
+const tid = (k) => team[k]?.id ?? null;
 
 // ---------- jurisdictions (reference data; receptiveness is a placeholder) ----------
 const J = {};
@@ -59,7 +68,7 @@ for (const j of [
   { name: 'South Africa', code: 'ZA', region: 'Africa', receptiveness: 4, key_bodies: 'JSE; Financial Reporting Standards Council; PAFA (ASAF, regional)', notes: 'Strong integrated reporting tradition (King IV). Check route via PAFA.' },
 ]) {
   const { owner, ...body } = j;
-  J[j.code] = await call('POST', '/api/jurisdictions', { ...body, owner_id: owner ? team[owner].id : null });
+  J[j.code] = await call('POST', '/api/jurisdictions', { ...body, owner_id: owner ? tid(owner) : null });
 }
 
 // ---------- stakeholders (fictional) ----------
@@ -98,10 +107,12 @@ const S = [
   ['Business desk, national daily (demo)', 'media', 'lead', 4, 'neutral', 'UK'],
 ];
 const ids = {};
+if (!REFERENCE_ONLY) {
 for (const [name, segment, owner, influence, stance, j, aum] of S) {
-  const s = await call('POST', '/api/stakeholders', { name, segment, owner_id: team[owner].id, influence, stance, jurisdiction_id: j ? J[j].id : null, aum_bn: aum ?? null, changed_by: team.lead.id });
+  const s = await call('POST', '/api/stakeholders', { name, segment, owner_id: tid(owner), influence, stance, jurisdiction_id: j ? J[j].id : null, aum_bn: aum ?? null, changed_by: team.lead.id });
   ids[name] = s;
   await call('POST', `/api/stakeholders/${s.id}/contacts`, { name: `Lead contact, ${name.replace(' (demo)', '')}`, role: 'Lead contact', email: `contact${s.id}@example.com`, decision_maker: true });
+}
 }
 
 // ---------- investor networks (reference entries, real organisations, nothing logged) ----------
@@ -110,19 +121,20 @@ for (const name of [
   'Institutional Investors Group on Climate Change (IIGCC)', 'Asia Investor Group on Climate Change (AIGCC)', 'Ceres Investor Network',
   'International Corporate Governance Network (ICGN)', 'CFA Institute', 'Corporate Reporting Users\' Forum', 'UNEP Finance Initiative',
 ]) {
-  ids[name] = await call('POST', '/api/stakeholders', { name, segment: 'investor_network', owner_id: team.investor.id, influence: 4, stance: 'neutral', notes: name.startsWith('UN DESA') ? 'Hosted by UN DESA, which sits on the campaign steering group. Our warm route in: ask UN DESA for introductions to member chief executives.' : 'Reference entry. Nothing logged yet. Route to institutional investors for the survey request.' });
+  ids[name] = await call('POST', '/api/stakeholders', { name, segment: 'investor_network', owner_id: tid('investor'), influence: 4, stance: 'neutral', notes: name.startsWith('UN DESA') ? 'Hosted by UN DESA, which sits on the campaign steering group. Our warm route in: ask UN DESA for introductions to member chief executives.' : 'Reference entry. Nothing logged yet. Route to institutional investors for the survey request.' });
 }
 
 // ---------- anchor long list (real asset owners, reference entries, not yet approached) ----------
 for (const a of ANCHORS.list) {
   ids[a.name] = await call('POST', '/api/stakeholders', {
-    name: a.name, segment: a.type === 'insurer' ? 'insurer' : 'investor_institutional', owner_id: team.investor.id,
+    name: a.name, segment: a.type === 'insurer' ? 'insurer' : 'investor_institutional', owner_id: tid('investor'),
     influence: a.aum_bn >= 500 ? 5 : a.aum_bn >= 100 ? 4 : 3, stance: 'neutral', country: a.country,
     jurisdiction_id: a.jur ? J[a.jur].id : null, aum_bn: a.aum_bn, website: a.source,
     notes: `Anchor long list, ${ANCHORS.tiers[a.tier].toLowerCase()} tier. Reference entry: not yet approached. ${a.why}${a.caution ? ` Caution: ${a.caution}` : ''}`,
   });
 }
 
+if (!REFERENCE_ONLY) {
 const log = (name, member, channel, outcome, days, summary, extra = {}) =>
   call('POST', '/api/activities', { stakeholder_id: ids[name].id, team_member_id: team[member].id, channel, outcome, occurred_at: daysAgo(days), summary, ...extra });
 
@@ -161,6 +173,7 @@ await act('Atlas Re (demo)', { action_type: 'public_statement', action_summary: 
 await act('Endorsement board secretariat (demo)', { action_type: 'committee_raised', action_summary: 'Raised paragraph 1.3 at ASAF.', verified_by: team.investor.id });
 await act('Centre for Accounting Futures (demo)', { action_type: 'publication', action_summary: 'Drafting paper published.', verified_by: team.policy.id });
 await call('POST', `/api/stakeholders/${ids['Hearth Family Office (demo)'].id}/stage`, { to_stage: 'supportive' });
+}
 
 // ---------- legal route (reference data) ----------
 // Two regulators per jurisdiction. Remit wording is quoted only where the statute is known;
@@ -221,9 +234,10 @@ const M = [
   [19, 'Paragraph 1.3 amended, transition agreed', 'ifrs', null, null, '2030-12-31', 'lead', 'not_started', 'Supermajority vote. Transition plan for Standards that follow.'],
 ];
 for (const [sequence, title, workstream, metric, target_value, target_date, owner, status, description] of M) {
-  await call('POST', '/api/milestones', { sequence, title, workstream, metric, target_value, target_date, owner_id: team[owner].id, status, description });
+  await call('POST', '/api/milestones', { sequence, title, workstream, metric, target_value, target_date, owner_id: tid(owner), status, description });
 }
 
+if (!REFERENCE_ONLY) {
 await call('POST', '/api/tasks', { title: 'Draft model consultation response for coalition partners', assigned_to: team.community.id, due_date: dateIn(10) });
 await call('POST', '/api/tasks', { title: 'Brief Treasury on endorsement test and paragraph 1.3', assigned_to: team.policy.id, due_date: dateIn(-4) });
 
@@ -234,4 +248,6 @@ for (const [k, wb, wl, d] of [['lead', 4, 4, 6], ['policy', 3, 5, 10], ['investo
     support_needed: wb <= 2 ? 'Rebalance the proof point pipeline.' : null,
   });
 }
-console.log('Starter data loaded.');
+}
+await db.close();
+console.log(REFERENCE_ONLY ? 'Reference data loaded.' : 'Starter data loaded, including (demo) records.');

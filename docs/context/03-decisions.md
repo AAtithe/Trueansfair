@@ -2,6 +2,16 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (hosting and database)
+
+- Host on Vercel with Neon Postgres, London region for both. Founder set up Neon inside Vercel. Chosen over SQLite on a persistent disk because Neon Auth is already provisioned, which gives named sign-in for the verifier and legal controls.
+- Driver: `pg` over the pooled connection, not the Neon HTTP driver. Why: real transactions are needed for the stage, history and task writes.
+- Tests and local runs use PGlite, not a second SQLite path. Why: one SQL dialect, so a test that passes is evidence the production query works.
+- Timestamps stay as UTC text in the same format as before. Why: no change to the API, the front end or the date logic; moving to timestamptz is a later, separate change.
+- The zero-dependency rule ends here: `pg` at runtime, PGlite for development. Accepted because a Postgres client is not something to hand-write.
+- Each Vercel build loads reference data into an empty database, never demo records. Why: the live database starts with the campaign's research and nothing fictional.
+- Schema version 4 is the first Postgres schema. SQLite versions 1 to 3 held only demo and reference data, which the seed recreates, so no data migration from SQLite is needed.
+
 ## 4 December 2026 (anchor list)
 
 - Anchor long list is tiered before it is scored: current GISD asset owners first, former GISD asset owners second, because access through UN DESA outweighs fit on paper. Founder's instruction.

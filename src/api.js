@@ -1,4 +1,4 @@
-import { tx } from './db.js';
+import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
@@ -120,27 +120,29 @@ export function createApi(db) {
     routes.push({ method, re, keys, handler });
   };
 
-  const q = (sql) => db.prepare(sql);
-  const one = (sql, ...p) => q(sql).get(...p);
-  const all = (sql, ...p) => q(sql).all(...p);
-  const run = (sql, ...p) => q(sql).run(...p);
+  const one = async (sql, ...p) => (await db.query(sql, p))[0];
+  const all = (sql, ...p) => db.query(sql, p);
+  const run = (sql, ...p) => db.query(sql, p);
+  const insert = async (sql, ...p) => (await db.query(`${sql} RETURNING id`, p))[0].id;
+  const tx = (fn) => db.tx(fn);
+  const each = (rows, fn) => Promise.all(rows.map(fn));
 
-  const member = (id, field = 'team member') => {
+  const member = async (id, field = 'team member') => {
     if (id === null || id === undefined || id === '') return null;
-    const m = one('SELECT * FROM team_members WHERE id = ?', toInt(id, field));
+    const m = await one('SELECT * FROM team_members WHERE id = ?', toInt(id, field));
     if (!m) fail(`Unknown ${field}`);
     return m;
   };
 
-  const jurisdiction = (id) => {
+  const jurisdiction = async (id) => {
     if (id === null || id === undefined || id === '') return null;
-    const j = one('SELECT * FROM jurisdictions WHERE id = ?', toInt(id, 'jurisdiction'));
+    const j = await one('SELECT * FROM jurisdictions WHERE id = ?', toInt(id, 'jurisdiction'));
     if (!j) fail('Unknown jurisdiction');
     return j;
   };
 
-  const getStakeholder = (id) => {
-    const s = one('SELECT * FROM stakeholders WHERE id = ?', id);
+  const getStakeholder = async (id) => {
+    const s = await one('SELECT * FROM stakeholders WHERE id = ?', id);
     if (!s) fail('Stakeholder not found', 404);
     return s;
   };
@@ -152,8 +154,8 @@ export function createApi(db) {
        LEFT JOIN team_members m ON m.id = a.team_member_id
       WHERE a.stakeholder_id = ? ORDER BY a.occurred_at DESC, a.id DESC`, id);
 
-  const recentByStakeholder = () => {
-    const recent = all(`SELECT stakeholder_id, outcome, direction, occurred_at FROM activities WHERE occurred_at >= date('now','-90 days')`);
+  const recentByStakeholder = async () => {
+    const recent = await all(`SELECT stakeholder_id, outcome, direction, occurred_at FROM activities WHERE occurred_at >= ${daysAgo(90)}`);
     const byId = new Map();
     for (const a of recent) {
       if (!byId.has(a.stakeholder_id)) byId.set(a.stakeholder_id, []);
@@ -200,60 +202,65 @@ export function createApi(db) {
 
   route('GET', '/api/team', () => all('SELECT * FROM team_members ORDER BY active DESC, name'));
 
-  route('POST', '/api/team', ({ body }) => {
+  route('POST', '/api/team', async ({ body }) => {
     const f = memberFields(body);
     try {
-      const r = run('INSERT INTO team_members (name,email,role,focus_segment,weekly_target,active) VALUES (?,?,?,?,?,?)',
+      const id = await insert('INSERT INTO team_members (name,email,role,focus_segment,weekly_target,active) VALUES (?,?,?,?,?,?)',
         f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active);
-      return { status: 201, body: one('SELECT * FROM team_members WHERE id = ?', r.lastInsertRowid) };
+      return { status: 201, body: await one('SELECT * FROM team_members WHERE id = ?', id) };
     } catch (e) {
-      if (String(e.message).includes('UNIQUE')) fail('That email is already on the team');
+      if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
     }
   });
 
-  route('GET', '/api/team/:id', ({ params }) => {
-    const m = one('SELECT * FROM team_members WHERE id = ?', params.id);
+  route('GET', '/api/team/:id', async ({ params }) => {
+    const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
     return {
       ...m,
-      checkins: all(`SELECT c.*, l.name AS led_by_name FROM checkins c LEFT JOIN team_members l ON l.id = c.led_by
+      checkins: await all(`SELECT c.*, l.name AS led_by_name FROM checkins c LEFT JOIN team_members l ON l.id = c.led_by
                       WHERE c.team_member_id = ? ORDER BY c.checkin_date DESC, c.id DESC`, m.id),
-      weekly: all(`SELECT date(occurred_at, '-6 days', 'weekday 1') AS week, COUNT(*) AS n
-                     FROM activities WHERE team_member_id = ? AND occurred_at >= date('now', '-84 days')
+      weekly: await all(`SELECT ${weekOf('occurred_at')} AS week, COUNT(*) AS n
+                     FROM activities WHERE team_member_id = ? AND occurred_at >= ${daysAgo(84)}
                     GROUP BY week ORDER BY week`, m.id),
-      owned: all('SELECT id, name, segment, stage FROM stakeholders WHERE owner_id = ? ORDER BY name', m.id),
-      jurisdictions: all('SELECT id, name FROM jurisdictions WHERE owner_id = ? ORDER BY name', m.id),
-      open_tasks: all(`SELECT t.*, s.name AS stakeholder_name FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id
+      owned: await all('SELECT id, name, segment, stage FROM stakeholders WHERE owner_id = ? ORDER BY name', m.id),
+      jurisdictions: await all('SELECT id, name FROM jurisdictions WHERE owner_id = ? ORDER BY name', m.id),
+      open_tasks: await all(`SELECT t.*, s.name AS stakeholder_name FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id
                         WHERE t.assigned_to = ? AND t.done = 0 ORDER BY t.due_date IS NULL, t.due_date`, m.id),
     };
   });
 
-  route('PATCH', '/api/team/:id', ({ params, body }) => {
-    const m = one('SELECT * FROM team_members WHERE id = ?', params.id);
+  route('PATCH', '/api/team/:id', async ({ params, body }) => {
+    const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
     const f = memberFields(body, m);
-    run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=? WHERE id=?',
-      f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, m.id);
+    try {
+      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=? WHERE id=?',
+        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, m.id);
+    } catch (e) {
+      if (isUniqueViolation(e)) fail('That email is already on the team');
+      throw e;
+    }
     return one('SELECT * FROM team_members WHERE id = ?', m.id);
   });
 
-  route('POST', '/api/team/:id/checkins', ({ params, body }) => {
-    const m = one('SELECT * FROM team_members WHERE id = ?', params.id);
+  route('POST', '/api/team/:id/checkins', async ({ params, body }) => {
+    const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
-    const led = member(body.led_by, 'led_by');
-    const r = run(`INSERT INTO checkins (team_member_id, led_by, checkin_date, wellbeing, workload, wins, blockers, support_needed, actions)
+    const led = await member(body.led_by, 'led_by');
+    const id = await insert(`INSERT INTO checkins (team_member_id, led_by, checkin_date, wellbeing, workload, wins, blockers, support_needed, actions)
                    VALUES (?,?,?,?,?,?,?,?,?)`,
       m.id, led?.id ?? null, toDate(body.checkin_date, 'checkin_date') ?? new Date().toISOString().slice(0, 10),
       toInt(body.wellbeing, 'wellbeing', { min: 1, max: 5, nullable: false }),
       toInt(body.workload, 'workload', { min: 1, max: 5, nullable: false }),
       toText(body.wins, 'wins'), toText(body.blockers, 'blockers'),
       toText(body.support_needed, 'support_needed'), toText(body.actions, 'actions'));
-    return { status: 201, body: one('SELECT * FROM checkins WHERE id = ?', r.lastInsertRowid) };
+    return { status: 201, body: await one('SELECT * FROM checkins WHERE id = ?', id) };
   });
 
   // ----- jurisdictions -----
-  const jurisdictionFields = (b, e = {}) => {
+  const jurisdictionFields = async (b, e = {}) => {
     const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
     return {
       name: toText(pick('name'), 'name', { required: true, max: 120 }),
@@ -265,16 +272,16 @@ export function createApi(db) {
       iosco_board: bool(pick('iosco_board')),
       receptiveness: toInt(pick('receptiveness') ?? 3, 'receptiveness', { min: 1, max: 5, nullable: false }),
       stance: oneOf(pick('stance'), STANCES, 'stance', 'neutral'),
-      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      owner_id: (await member(pick('owner_id'), 'owner'))?.id ?? null,
       key_bodies: toText(pick('key_bodies'), 'key_bodies'),
       route: toText(pick('route'), 'route'),
       notes: toText(pick('notes'), 'notes', { max: 20000 }),
     };
   };
 
-  const jurisdictionRollup = () => {
-    const rows = all(`SELECT j.*, m.name AS owner_name FROM jurisdictions j LEFT JOIN team_members m ON m.id = j.owner_id ORDER BY j.name`);
-    const st = all('SELECT jurisdiction_id, stage FROM stakeholders WHERE jurisdiction_id IS NOT NULL');
+  const jurisdictionRollup = async () => {
+    const rows = await all(`SELECT j.*, m.name AS owner_name FROM jurisdictions j LEFT JOIN team_members m ON m.id = j.owner_id ORDER BY j.name`);
+    const st = await all('SELECT jurisdiction_id, stage FROM stakeholders WHERE jurisdiction_id IS NOT NULL');
     return rows.map((j) => {
       const mine = st.filter((s) => s.jurisdiction_id === j.id);
       const best = mine.filter((s) => s.stage !== 'declined').reduce((b, s) => Math.max(b, stageIndex(s.stage)), -1);
@@ -291,47 +298,52 @@ export function createApi(db) {
     });
   };
 
-  route('GET', '/api/jurisdictions', () => jurisdictionRollup().sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)));
+  route('GET', '/api/jurisdictions', async () => (await jurisdictionRollup()).sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)));
 
-  route('POST', '/api/jurisdictions', ({ body }) => {
-    const f = jurisdictionFields(body);
+  route('POST', '/api/jurisdictions', async ({ body }) => {
+    const f = await jurisdictionFields(body);
     try {
-      const r = run(`INSERT INTO jurisdictions (name,code,region,ifrs_status,monitoring_board,asaf,iosco_board,receptiveness,stance,owner_id,key_bodies,route,notes)
+      const id = await insert(`INSERT INTO jurisdictions (name,code,region,ifrs_status,monitoring_board,asaf,iosco_board,receptiveness,stance,owner_id,key_bodies,route,notes)
                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         f.name, f.code, f.region, f.ifrs_status, f.monitoring_board, f.asaf, f.iosco_board, f.receptiveness, f.stance, f.owner_id, f.key_bodies, f.route, f.notes);
-      return { status: 201, body: one('SELECT * FROM jurisdictions WHERE id = ?', r.lastInsertRowid) };
+      return { status: 201, body: await one('SELECT * FROM jurisdictions WHERE id = ?', id) };
     } catch (e) {
-      if (String(e.message).includes('UNIQUE')) fail('That jurisdiction already exists');
+      if (isUniqueViolation(e)) fail('That jurisdiction already exists');
       throw e;
     }
   });
 
-  route('GET', '/api/jurisdictions/:id', ({ params }) => {
-    const j = jurisdictionRollup().find((x) => x.id === params.id);
+  route('GET', '/api/jurisdictions/:id', async ({ params }) => {
+    const j = (await jurisdictionRollup()).find((x) => x.id === params.id);
     if (!j) fail('Jurisdiction not found', 404);
-    const byId = recentByStakeholder();
-    const people = all(`SELECT s.*, m.name AS owner_name FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id
-                         WHERE s.jurisdiction_id = ? ORDER BY s.influence DESC, s.name`, j.id).map((s) => decorate(s, byId.get(s.id) ?? []));
+    const byId = await recentByStakeholder();
+    const people = (await all(`SELECT s.*, m.name AS owner_name FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id
+                         WHERE s.jurisdiction_id = ? ORDER BY s.influence DESC, s.name`, j.id)).map((s) => decorate(s, byId.get(s.id) ?? []));
     return { ...j, stakeholders_list: people };
   });
 
-  route('PATCH', '/api/jurisdictions/:id', ({ params, body }) => {
-    const j = one('SELECT * FROM jurisdictions WHERE id = ?', params.id);
+  route('PATCH', '/api/jurisdictions/:id', async ({ params, body }) => {
+    const j = await one('SELECT * FROM jurisdictions WHERE id = ?', params.id);
     if (!j) fail('Jurisdiction not found', 404);
-    const f = jurisdictionFields(body, j);
-    run(`UPDATE jurisdictions SET name=?, code=?, region=?, ifrs_status=?, monitoring_board=?, asaf=?, iosco_board=?, receptiveness=?, stance=?,
-                owner_id=?, key_bodies=?, route=?, notes=? WHERE id=?`,
-      f.name, f.code, f.region, f.ifrs_status, f.monitoring_board, f.asaf, f.iosco_board, f.receptiveness, f.stance, f.owner_id, f.key_bodies, f.route, f.notes, j.id);
+    const f = await jurisdictionFields(body, j);
+    try {
+      await run(`UPDATE jurisdictions SET name=?, code=?, region=?, ifrs_status=?, monitoring_board=?, asaf=?, iosco_board=?, receptiveness=?, stance=?,
+                  owner_id=?, key_bodies=?, route=?, notes=? WHERE id=?`,
+        f.name, f.code, f.region, f.ifrs_status, f.monitoring_board, f.asaf, f.iosco_board, f.receptiveness, f.stance, f.owner_id, f.key_bodies, f.route, f.notes, j.id);
+    } catch (e) {
+      if (isUniqueViolation(e)) fail('That jurisdiction already exists');
+      throw e;
+    }
     return one('SELECT * FROM jurisdictions WHERE id = ?', j.id);
   });
 
   // ----- survey request: the headline ask to institutional investors -----
-  route('GET', '/api/survey-request', () => {
-    const byId = recentByStakeholder();
-    const rows = all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name FROM stakeholders s
+  route('GET', '/api/survey-request', async () => {
+    const byId = await recentByStakeholder();
+    const rows = (await all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name FROM stakeholders s
                         LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN jurisdictions j ON j.id = s.jurisdiction_id
                        WHERE s.segment IN ('investor_institutional','investor_portfolio','investor_network','insurer')
-                       ORDER BY s.aum_bn DESC NULLS LAST, s.name`).map((s) => decorate(s, byId.get(s.id) ?? []));
+                       ORDER BY s.aum_bn DESC NULLS LAST, s.name`)).map((s) => decorate(s, byId.get(s.id) ?? []));
     const signed = rows.filter((s) => s.stage === 'acted' && s.action_type === 'survey_request');
     const investors = rows.filter((s) => s.segment !== 'investor_network');
     return {
@@ -350,18 +362,18 @@ export function createApi(db) {
   // ----- legal route -----
   const LEGAL_ORDER = Object.keys(LEGAL_STATUS);
   const legalIndex = (st) => LEGAL_ORDER.indexOf(st);
-  const legalAtLeast = (st) => {
+  const legalAtLeast = async (st) => {
     const ok = LEGAL_ORDER.slice(legalIndex(st));
-    return one(`SELECT COUNT(*) AS v FROM legal_reviews WHERE status IN (${ok.map(() => '?').join(',')})`, ...ok).v;
+    return (await one(`SELECT COUNT(*) AS v FROM legal_reviews WHERE status IN (${ok.map(() => '?').join(',')})`, ...ok)).v;
   };
 
-  const legalFields = (b, e = {}) => {
+  const legalFields = async (b, e = {}) => {
     const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
-    const j = jurisdiction(pick('jurisdiction_id'));
+    const j = await jurisdiction(pick('jurisdiction_id'));
     if (!j) fail('jurisdiction is required');
     const stakeholderId = pick('stakeholder_id');
     if (stakeholderId !== null && stakeholderId !== undefined && stakeholderId !== '') {
-      if (!one('SELECT id FROM stakeholders WHERE id = ?', toInt(stakeholderId, 'stakeholder'))) fail('Unknown stakeholder');
+      if (!(await one('SELECT id FROM stakeholders WHERE id = ?', toInt(stakeholderId, 'stakeholder')))) fail('Unknown stakeholder');
     }
     const conclusion = pick('conclusion') || null;
     if (conclusion && !LEGAL_CONCLUSIONS[conclusion]) fail(`conclusion must be one of: ${Object.keys(LEGAL_CONCLUSIONS).join(', ')}`);
@@ -378,7 +390,7 @@ export function createApi(db) {
       conclusion,
       next_step: toText(pick('next_step'), 'next_step', { max: 500 }),
       next_date: toDate(pick('next_date'), 'next_date'),
-      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      owner_id: (await member(pick('owner_id'), 'owner'))?.id ?? null,
       notes: toText(pick('notes'), 'notes', { max: 20000 }),
     };
     // Each status needs the evidence that makes it true. A regulator is only put on
@@ -403,8 +415,8 @@ export function createApi(db) {
     overdue: Boolean(l.next_date && l.next_date < new Date().toISOString().slice(0, 10) && l.status !== 'responded'),
   });
 
-  route('GET', '/api/legal', () => {
-    const rows = all(`${LEGAL_SELECT} ORDER BY j.name, l.body_type, l.body_name`).map(decorateLegal);
+  route('GET', '/api/legal', async () => {
+    const rows = (await all(`${LEGAL_SELECT} ORDER BY j.name, l.body_type, l.body_name`)).map(decorateLegal);
     const byStatus = Object.fromEntries(LEGAL_ORDER.map((k) => [k, rows.filter((r) => r.status === k).length]));
     const countries = new Set(rows.map((r) => r.jurisdiction_id));
     return {
@@ -423,67 +435,72 @@ export function createApi(db) {
     };
   });
 
-  route('POST', '/api/legal', ({ body }) => {
-    const f = legalFields(body);
+  route('POST', '/api/legal', async ({ body }) => {
+    const f = await legalFields(body);
     try {
-      const r = run(`INSERT INTO legal_reviews (jurisdiction_id,body_type,body_name,stakeholder_id,remit_text,remit_source_url,status,counsel,opinion_url,conclusion,next_step,next_date,owner_id,notes)
+      const id = await insert(`INSERT INTO legal_reviews (jurisdiction_id,body_type,body_name,stakeholder_id,remit_text,remit_source_url,status,counsel,opinion_url,conclusion,next_step,next_date,owner_id,notes)
                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         f.jurisdiction_id, f.body_type, f.body_name, f.stakeholder_id, f.remit_text, f.remit_source_url, f.status, f.counsel, f.opinion_url, f.conclusion, f.next_step, f.next_date, f.owner_id, f.notes);
-      return { status: 201, body: decorateLegal(one(`${LEGAL_SELECT} WHERE l.id = ?`, r.lastInsertRowid)) };
+      return { status: 201, body: decorateLegal(await one(`${LEGAL_SELECT} WHERE l.id = ?`, id)) };
     } catch (e) {
-      if (String(e.message).includes('UNIQUE')) fail('That regulator is already tracked for this jurisdiction');
+      if (isUniqueViolation(e)) fail('That regulator is already tracked for this jurisdiction');
       throw e;
     }
   });
 
-  route('PATCH', '/api/legal/:id', ({ params, body }) => {
-    const l = one('SELECT * FROM legal_reviews WHERE id = ?', params.id);
+  route('PATCH', '/api/legal/:id', async ({ params, body }) => {
+    const l = await one('SELECT * FROM legal_reviews WHERE id = ?', params.id);
     if (!l) fail('Legal review not found', 404);
-    const f = legalFields(body, l);
-    run(`UPDATE legal_reviews SET jurisdiction_id=?, body_type=?, body_name=?, stakeholder_id=?, remit_text=?, remit_source_url=?, status=?, counsel=?,
-                opinion_url=?, conclusion=?, next_step=?, next_date=?, owner_id=?, notes=?, updated_at=datetime('now') WHERE id=?`,
-      f.jurisdiction_id, f.body_type, f.body_name, f.stakeholder_id, f.remit_text, f.remit_source_url, f.status, f.counsel, f.opinion_url, f.conclusion,
-      f.next_step, f.next_date, f.owner_id, f.notes, l.id);
-    return decorateLegal(one(`${LEGAL_SELECT} WHERE l.id = ?`, l.id));
+    const f = await legalFields(body, l);
+    try {
+      await run(`UPDATE legal_reviews SET jurisdiction_id=?, body_type=?, body_name=?, stakeholder_id=?, remit_text=?, remit_source_url=?, status=?, counsel=?,
+                  opinion_url=?, conclusion=?, next_step=?, next_date=?, owner_id=?, notes=?, updated_at=${NOW} WHERE id=?`,
+        f.jurisdiction_id, f.body_type, f.body_name, f.stakeholder_id, f.remit_text, f.remit_source_url, f.status, f.counsel, f.opinion_url, f.conclusion,
+        f.next_step, f.next_date, f.owner_id, f.notes, l.id);
+    } catch (e) {
+      if (isUniqueViolation(e)) fail('That regulator is already tracked for this jurisdiction');
+      throw e;
+    }
+    return decorateLegal(await one(`${LEGAL_SELECT} WHERE l.id = ?`, l.id));
   });
 
-  route('DELETE', '/api/legal/:id', ({ params }) => {
-    if (!one('SELECT id FROM legal_reviews WHERE id = ?', params.id)) fail('Legal review not found', 404);
-    run('DELETE FROM legal_reviews WHERE id = ?', params.id);
+  route('DELETE', '/api/legal/:id', async ({ params }) => {
+    if (!(await one('SELECT id FROM legal_reviews WHERE id = ?', params.id))) fail('Legal review not found', 404);
+    await run('DELETE FROM legal_reviews WHERE id = ?', params.id);
     return { status: 204 };
   });
 
   // ----- milestones -----
-  const metricValue = (metric) => {
+  const metricValue = async (metric) => {
     if (!metric) return null;
     if (metric === 'aum') {
-      return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders
-                   WHERE segment IN ('investor_institutional','investor_portfolio','insurer') AND stage IN ('supportive','committed','acted')`).v;
+      return (await one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders
+                   WHERE segment IN ('investor_institutional','investor_portfolio','insurer') AND stage IN ('supportive','committed','acted')`)).v;
     }
-    if (metric === 'survey_signatories') return one(`SELECT COUNT(*) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`).v;
-    if (metric === 'survey_aum') return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`).v;
+    if (metric === 'survey_signatories') return (await one(`SELECT COUNT(*) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`)).v;
+    if (metric === 'survey_aum') return (await one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`)).v;
     if (metric === 'legal_opinions') return legalAtLeast('opinion_final');
     if (metric === 'legal_raised') return legalAtLeast('raised');
     if (metric === 'jurisdictions_acted') {
-      return one(`SELECT COUNT(DISTINCT jurisdiction_id) AS v FROM stakeholders
-                   WHERE jurisdiction_id IS NOT NULL AND stage = 'acted' AND segment IN ('government','securities_regulator','standard_setter','politician')`).v;
+      return (await one(`SELECT COUNT(DISTINCT jurisdiction_id) AS v FROM stakeholders
+                   WHERE jurisdiction_id IS NOT NULL AND stage = 'acted' AND segment IN ('government','securities_regulator','standard_setter','politician')`)).v;
     }
     const [kind, ws] = metric.split(':');
     const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === ws);
     if (!segs.length) return null;
     const stages = kind === 'acted' ? ['acted'] : SUPPORT_STAGES;
-    return one(`SELECT COUNT(*) AS v FROM stakeholders WHERE segment IN (${segs.map(() => '?').join(',')})
-                 AND stage IN (${stages.map(() => '?').join(',')})`, ...segs, ...stages).v;
+    return (await one(`SELECT COUNT(*) AS v FROM stakeholders WHERE segment IN (${segs.map(() => '?').join(',')})
+                 AND stage IN (${stages.map(() => '?').join(',')})`, ...segs, ...stages)).v;
   };
 
-  const decorateMilestone = (m) => {
-    const value = metricValue(m.metric);
+  const decorateMilestone = async (m) => {
+    const value = await metricValue(m.metric);
     const progress = m.status === 'done' ? 1 : value !== null && m.target_value ? Math.min(1, value / m.target_value) : null;
     const overdue = m.status !== 'done' && m.target_date && m.target_date < new Date().toISOString().slice(0, 10);
     return { ...m, value, progress, overdue, workstream_label: WORKSTREAMS[m.workstream]?.label ?? null, metric_label: METRICS[m.metric] ?? null };
   };
 
-  const milestoneFields = (b, e = {}) => {
+  const milestoneFields = async (b, e = {}) => {
     const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
     const metric = pick('metric') || null;
     if (metric && !METRICS[metric]) fail('Unknown metric');
@@ -494,43 +511,45 @@ export function createApi(db) {
       description: toText(pick('description'), 'description'),
       status: oneOf(pick('status'), MILESTONE_STATUS, 'status', 'not_started'),
       target_date: toDate(pick('target_date'), 'target_date'),
-      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      owner_id: (await member(pick('owner_id'), 'owner'))?.id ?? null,
       metric,
       target_value: toNum(pick('target_value'), 'target_value'),
       evidence_url: toUrl(pick('evidence_url'), 'evidence_url'),
     };
   };
 
-  route('GET', '/api/milestones', () =>
-    all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`).map(decorateMilestone));
+  const allMilestones = async () =>
+    each(await all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`), decorateMilestone);
 
-  route('POST', '/api/milestones', ({ body }) => {
-    const f = milestoneFields(body);
+  route('GET', '/api/milestones', () => allMilestones());
+
+  route('POST', '/api/milestones', async ({ body }) => {
+    const f = await milestoneFields(body);
     if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
-    const r = run(`INSERT INTO milestones (sequence,title,workstream,description,status,target_date,owner_id,metric,target_value,evidence_url,completed_at)
+    const id = await insert(`INSERT INTO milestones (sequence,title,workstream,description,status,target_date,owner_id,metric,target_value,evidence_url,completed_at)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       f.sequence, f.title, f.workstream, f.description, f.status, f.target_date, f.owner_id, f.metric, f.target_value, f.evidence_url,
       f.status === 'done' ? toTs() : null);
-    return { status: 201, body: decorateMilestone(one('SELECT * FROM milestones WHERE id = ?', r.lastInsertRowid)) };
+    return { status: 201, body: await decorateMilestone(await one('SELECT * FROM milestones WHERE id = ?', id)) };
   });
 
-  route('PATCH', '/api/milestones/:id', ({ params, body }) => {
-    const m = one('SELECT * FROM milestones WHERE id = ?', params.id);
+  route('PATCH', '/api/milestones/:id', async ({ params, body }) => {
+    const m = await one('SELECT * FROM milestones WHERE id = ?', params.id);
     if (!m) fail('Milestone not found', 404);
-    const f = milestoneFields(body, m);
+    const f = await milestoneFields(body, m);
     if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
-    run(`UPDATE milestones SET sequence=?, title=?, workstream=?, description=?, status=?, target_date=?, owner_id=?, metric=?, target_value=?,
+    await run(`UPDATE milestones SET sequence=?, title=?, workstream=?, description=?, status=?, target_date=?, owner_id=?, metric=?, target_value=?,
                 evidence_url=?, completed_at=? WHERE id=?`,
       f.sequence, f.title, f.workstream, f.description, f.status, f.target_date, f.owner_id, f.metric, f.target_value, f.evidence_url,
       f.status === 'done' ? m.completed_at ?? toTs() : null, m.id);
-    return decorateMilestone(one('SELECT * FROM milestones WHERE id = ?', m.id));
+    return decorateMilestone(await one('SELECT * FROM milestones WHERE id = ?', m.id));
   });
 
   // ----- stakeholders -----
-  const stakeholderFields = (b, existing = {}) => {
+  const stakeholderFields = async (b, existing = {}) => {
     const pick = (k) => (b[k] === undefined ? existing[k] : b[k]);
     const segment = oneOf(pick('segment'), Object.keys(SEGMENTS), 'segment');
-    const j = jurisdiction(pick('jurisdiction_id'));
+    const j = await jurisdiction(pick('jurisdiction_id'));
     return {
       name: toText(pick('name'), 'name', { required: true, max: 200 }),
       kind: oneOf(pick('kind'), ['organisation', 'individual'], 'kind', 'organisation'),
@@ -539,7 +558,7 @@ export function createApi(db) {
       country: toText(pick('country'), 'country', { max: 80 }) ?? j?.name ?? null,
       influence: toInt(pick('influence') ?? 3, 'influence', { min: 1, max: 5, nullable: false }),
       stance: oneOf(pick('stance'), STANCES, 'stance', 'neutral'),
-      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      owner_id: (await member(pick('owner_id'), 'owner'))?.id ?? null,
       ask: toText(pick('ask'), 'ask'),
       website: toUrl(pick('website'), 'website'),
       aum_bn: toNum(pick('aum_bn'), 'aum_bn'),
@@ -548,83 +567,84 @@ export function createApi(db) {
   };
   const STAKEHOLDER_COLS = ['name', 'kind', 'segment', 'jurisdiction_id', 'country', 'influence', 'stance', 'owner_id', 'ask', 'website', 'aum_bn', 'notes'];
 
-  const insertStakeholder = (f, byId, note) => {
-    const r = run(`INSERT INTO stakeholders (${STAKEHOLDER_COLS.join(',')}) VALUES (${STAKEHOLDER_COLS.map(() => '?').join(',')})`,
+  const insertStakeholder = async (f, byId, note) => {
+    const id = await insert(`INSERT INTO stakeholders (${STAKEHOLDER_COLS.join(',')}) VALUES (${STAKEHOLDER_COLS.map(() => '?').join(',')})`,
       ...STAKEHOLDER_COLS.map((c) => (c === 'ask' ? f.ask ?? SEGMENTS[f.segment].ask : f[c])));
-    recordStage(r.lastInsertRowid, null, 'identified', byId, note);
-    return r.lastInsertRowid;
+    await recordStage(id, null, 'identified', byId, note);
+    return id;
   };
 
-  route('GET', '/api/stakeholders', ({ query }) => {
+  route('GET', '/api/stakeholders', async ({ query }) => {
     const where = [], p = [];
-    if (query.get('q')) { where.push('(s.name LIKE ? OR s.country LIKE ? OR s.notes LIKE ?)'); const t = `%${query.get('q')}%`; p.push(t, t, t); }
+    // ILIKE keeps search case-insensitive, as it was before.
+    if (query.get('q')) { where.push('(s.name ILIKE ? OR s.country ILIKE ? OR s.notes ILIKE ?)'); const t = `%${query.get('q')}%`; p.push(t, t, t); }
     if (query.get('segment')) { where.push('s.segment = ?'); p.push(query.get('segment')); }
     if (query.get('stage')) { where.push('s.stage = ?'); p.push(query.get('stage')); }
-    if (query.get('owner')) { where.push('s.owner_id = ?'); p.push(Number(query.get('owner'))); }
-    if (query.get('jurisdiction')) { where.push('s.jurisdiction_id = ?'); p.push(Number(query.get('jurisdiction'))); }
+    if (query.get('owner')) { where.push('s.owner_id = ?'); p.push(toInt(query.get('owner'), 'owner')); }
+    if (query.get('jurisdiction')) { where.push('s.jurisdiction_id = ?'); p.push(toInt(query.get('jurisdiction'), 'jurisdiction')); }
     if (query.get('workstream')) {
       const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === query.get('workstream'));
       where.push(`s.segment IN (${segs.map(() => '?').join(',') || "''"})`); p.push(...segs);
     }
-    const rows = all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name,
+    const rows = await all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name,
                              (SELECT MAX(occurred_at) FROM activities a WHERE a.stakeholder_id = s.id) AS last_touch,
                              (SELECT COUNT(*) FROM contacts c WHERE c.stakeholder_id = s.id) AS contact_count
                         FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN jurisdictions j ON j.id = s.jurisdiction_id
                         ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                        ORDER BY s.name`, ...p);
-    const byId = recentByStakeholder();
+    const byId = await recentByStakeholder();
     let out = rows.map((s) => decorate(s, byId.get(s.id) ?? []));
     if (query.get('band')) out = out.filter((s) => s.engagement.band === query.get('band'));
     return out;
   });
 
-  route('POST', '/api/stakeholders', ({ body }) => {
-    const f = stakeholderFields(body);
-    const by = member(body.changed_by, 'changed_by');
-    return tx(db, () => {
-      const id = insertStakeholder(f, by?.id, 'Added to campaign');
-      return { status: 201, body: decorate(getStakeholder(id), []) };
+  route('POST', '/api/stakeholders', async ({ body }) => {
+    const f = await stakeholderFields(body);
+    const by = await member(body.changed_by, 'changed_by');
+    return tx(async () => {
+      const id = await insertStakeholder(f, by?.id, 'Added to campaign');
+      return { status: 201, body: decorate(await getStakeholder(id), []) };
     });
   });
 
-  route('GET', '/api/stakeholders/:id', ({ params }) => {
-    const s = getStakeholder(params.id);
-    const acts = activitiesFor(s.id);
+  route('GET', '/api/stakeholders/:id', async ({ params }) => {
+    const s = await getStakeholder(params.id);
+    const acts = await activitiesFor(s.id);
     return {
       ...decorate(s, acts),
       acted_definition: WORKSTREAMS[workstreamFor(s.segment)].acted,
-      owner: s.owner_id ? one('SELECT id, name FROM team_members WHERE id = ?', s.owner_id) : null,
-      verifier: s.verified_by ? one('SELECT id, name FROM team_members WHERE id = ?', s.verified_by) : null,
-      jurisdiction: s.jurisdiction_id ? one('SELECT id, name FROM jurisdictions WHERE id = ?', s.jurisdiction_id) : null,
-      contacts: all('SELECT * FROM contacts WHERE stakeholder_id = ? ORDER BY decision_maker DESC, name', s.id),
+      owner: s.owner_id ? await one('SELECT id, name FROM team_members WHERE id = ?', s.owner_id) : null,
+      verifier: s.verified_by ? await one('SELECT id, name FROM team_members WHERE id = ?', s.verified_by) : null,
+      jurisdiction: s.jurisdiction_id ? await one('SELECT id, name FROM jurisdictions WHERE id = ?', s.jurisdiction_id) : null,
+      contacts: await all('SELECT * FROM contacts WHERE stakeholder_id = ? ORDER BY decision_maker DESC, name', s.id),
       activities: acts,
-      history: all(`SELECT h.*, m.name AS changed_by_name FROM stage_history h LEFT JOIN team_members m ON m.id = h.changed_by
+      history: await all(`SELECT h.*, m.name AS changed_by_name FROM stage_history h LEFT JOIN team_members m ON m.id = h.changed_by
                      WHERE h.stakeholder_id = ? ORDER BY h.changed_at DESC, h.id DESC`, s.id),
-      tasks: all(`SELECT t.*, m.name AS assigned_name FROM tasks t LEFT JOIN team_members m ON m.id = t.assigned_to
+      tasks: await all(`SELECT t.*, m.name AS assigned_name FROM tasks t LEFT JOIN team_members m ON m.id = t.assigned_to
                    WHERE t.stakeholder_id = ? ORDER BY t.done, t.due_date IS NULL, t.due_date`, s.id),
     };
   });
 
-  route('PATCH', '/api/stakeholders/:id', ({ params, body }) => {
-    const s = getStakeholder(params.id);
+  route('PATCH', '/api/stakeholders/:id', async ({ params, body }) => {
+    const s = await getStakeholder(params.id);
     if (body.stage !== undefined && body.stage !== s.stage) fail('Use the stage endpoint to move a stakeholder through the campaign');
-    const f = stakeholderFields(body, s);
-    run(`UPDATE stakeholders SET ${STAKEHOLDER_COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+    const f = await stakeholderFields(body, s);
+    await run(`UPDATE stakeholders SET ${STAKEHOLDER_COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = ${NOW} WHERE id = ?`,
       ...STAKEHOLDER_COLS.map((c) => f[c]), s.id);
-    return decorate(getStakeholder(s.id), activitiesFor(s.id));
+    return decorate(await getStakeholder(s.id), await activitiesFor(s.id));
   });
 
-  route('DELETE', '/api/stakeholders/:id', ({ params }) => {
-    getStakeholder(params.id);
-    run('DELETE FROM stakeholders WHERE id = ?', params.id);
+  route('DELETE', '/api/stakeholders/:id', async ({ params }) => {
+    await getStakeholder(params.id);
+    await run('DELETE FROM stakeholders WHERE id = ?', params.id);
     return { status: 204 };
   });
 
-  route('POST', '/api/stakeholders/:id/stage', ({ params, body }) => {
-    const s = getStakeholder(params.id);
+  route('POST', '/api/stakeholders/:id/stage', async ({ params, body }) => {
+    const s = await getStakeholder(params.id);
     const to = oneOf(body.to_stage, ALL_STAGES, 'to_stage');
     if (to === s.stage) fail('Stakeholder is already at that stage');
-    const by = member(body.changed_by, 'changed_by');
+    const by = await member(body.changed_by, 'changed_by');
     const u = { stage: to, decline_reason: null };
 
     if (to === 'declined') u.decline_reason = toText(body.decline_reason, 'decline_reason', { required: true });
@@ -639,7 +659,7 @@ export function createApi(db) {
       u.harm_area = toText(body.harm_area, 'harm_area', { max: 300 });
       u.amount = toNum(body.amount, 'amount');
       if (workstreamFor(s.segment) === 'proof' && !u.harm_area) fail('harm_area is required for a proof point');
-      const verifier = member(body.verified_by, 'verified_by');
+      const verifier = await member(body.verified_by, 'verified_by');
       if (!verifier) fail('verified_by is required');
       if (verifier.id === s.owner_id) fail('Evidence needs a second pair of eyes: the verifier cannot be the relationship owner');
       u.verified_by = verifier.id;
@@ -648,12 +668,13 @@ export function createApi(db) {
       Object.assign(u, { action_type: null, action_date: null, action_summary: null, evidence_url: null, harm_area: null, amount: null, verified_by: null, verified_at: null });
     }
 
-    return tx(db, () => {
+    const note = toText(body.note, 'note');
+    return tx(async () => {
       const cols = Object.keys(u);
-      run(`UPDATE stakeholders SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+      await run(`UPDATE stakeholders SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ${NOW} WHERE id = ?`,
         ...cols.map((c) => u[c] ?? null), s.id);
-      recordStage(s.id, s.stage, to, by?.id, toText(body.note, 'note'));
-      return decorate(getStakeholder(s.id), activitiesFor(s.id));
+      await recordStage(s.id, s.stage, to, by?.id, note);
+      return decorate(await getStakeholder(s.id), await activitiesFor(s.id));
     });
   });
 
@@ -671,38 +692,38 @@ export function createApi(db) {
     };
   };
 
-  route('POST', '/api/stakeholders/:id/contacts', ({ params, body }) => {
-    const s = getStakeholder(params.id);
+  route('POST', '/api/stakeholders/:id/contacts', async ({ params, body }) => {
+    const s = await getStakeholder(params.id);
     const f = contactFields(body);
-    const r = run('INSERT INTO contacts (stakeholder_id,name,role,email,phone,decision_maker,opted_out,notes) VALUES (?,?,?,?,?,?,?,?)',
+    const id = await insert('INSERT INTO contacts (stakeholder_id,name,role,email,phone,decision_maker,opted_out,notes) VALUES (?,?,?,?,?,?,?,?)',
       s.id, f.name, f.role, f.email, f.phone, f.decision_maker, f.opted_out, f.notes);
-    return { status: 201, body: one('SELECT * FROM contacts WHERE id = ?', r.lastInsertRowid) };
+    return { status: 201, body: await one('SELECT * FROM contacts WHERE id = ?', id) };
   });
 
-  route('PATCH', '/api/contacts/:id', ({ params, body }) => {
-    const c = one('SELECT * FROM contacts WHERE id = ?', params.id);
+  route('PATCH', '/api/contacts/:id', async ({ params, body }) => {
+    const c = await one('SELECT * FROM contacts WHERE id = ?', params.id);
     if (!c) fail('Contact not found', 404);
     const f = contactFields(body, c);
-    run('UPDATE contacts SET name=?, role=?, email=?, phone=?, decision_maker=?, opted_out=?, notes=? WHERE id=?',
+    await run('UPDATE contacts SET name=?, role=?, email=?, phone=?, decision_maker=?, opted_out=?, notes=? WHERE id=?',
       f.name, f.role, f.email, f.phone, f.decision_maker, f.opted_out, f.notes, c.id);
     return one('SELECT * FROM contacts WHERE id = ?', c.id);
   });
 
-  route('DELETE', '/api/contacts/:id', ({ params }) => {
-    run('DELETE FROM contacts WHERE id = ?', params.id);
+  route('DELETE', '/api/contacts/:id', async ({ params }) => {
+    await run('DELETE FROM contacts WHERE id = ?', params.id);
     return { status: 204 };
   });
 
   // ----- activities -----
   route('GET', '/api/activities', ({ query }) => {
     const where = [], p = [];
-    if (query.get('member')) { where.push('a.team_member_id = ?'); p.push(Number(query.get('member'))); }
+    if (query.get('member')) { where.push('a.team_member_id = ?'); p.push(toInt(query.get('member'), 'member')); }
     if (query.get('channel')) { where.push('a.channel = ?'); p.push(query.get('channel')); }
     if (query.get('workstream')) {
       const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === query.get('workstream'));
       where.push(`s.segment IN (${segs.map(() => '?').join(',') || "''"})`); p.push(...segs);
     }
-    const limit = Math.min(500, Number(query.get('limit')) || 100);
+    const limit = Math.min(500, Math.max(1, Math.trunc(Number(query.get('limit'))) || 100));
     return all(`SELECT a.*, s.name AS stakeholder_name, s.segment, c.name AS contact_name, m.name AS member_name
                   FROM activities a JOIN stakeholders s ON s.id = a.stakeholder_id
                   LEFT JOIN contacts c ON c.id = a.contact_id LEFT JOIN team_members m ON m.id = a.team_member_id
@@ -710,15 +731,15 @@ export function createApi(db) {
                  ORDER BY a.occurred_at DESC, a.id DESC LIMIT ${limit}`, ...p);
   });
 
-  route('POST', '/api/activities', ({ body }) => {
-    const s = getStakeholder(toInt(body.stakeholder_id, 'stakeholder_id', { nullable: false }));
+  route('POST', '/api/activities', async ({ body }) => {
+    const s = await getStakeholder(toInt(body.stakeholder_id, 'stakeholder_id', { nullable: false }));
     const channel = oneOf(body.channel, Object.keys(CHANNELS), 'channel');
     const outcome = oneOf(body.outcome, Object.keys(OUTCOMES), 'outcome');
     const direction = oneOf(body.direction, ['outbound', 'inbound'], 'direction', 'outbound');
-    const who = member(body.team_member_id, 'team_member_id');
+    const who = await member(body.team_member_id, 'team_member_id');
     let contact = null;
     if (body.contact_id) {
-      contact = one('SELECT * FROM contacts WHERE id = ? AND stakeholder_id = ?', toInt(body.contact_id, 'contact_id'), s.id);
+      contact = await one('SELECT * FROM contacts WHERE id = ? AND stakeholder_id = ?', toInt(body.contact_id, 'contact_id'), s.id);
       if (!contact) fail('That contact does not belong to this stakeholder');
       if (contact.opted_out && direction === 'outbound' && ['email', 'letter', 'linkedin'].includes(channel)) {
         fail(`${contact.name} has opted out of campaign communications`);
@@ -726,13 +747,14 @@ export function createApi(db) {
     }
     const occurred = toTs(body.occurred_at);
     if (parseTs(occurred) - Date.now() > 86_400_000) fail('occurred_at cannot be in the future');
+    const summary = toText(body.summary, 'summary', { max: 10000 });
     const nextAction = toText(body.next_action, 'next_action', { max: 300 });
     const nextDue = toDate(body.next_action_due, 'next_action_due');
 
-    return tx(db, () => {
-      const r = run(`INSERT INTO activities (stakeholder_id, contact_id, team_member_id, channel, direction, outcome, summary, occurred_at)
+    return tx(async () => {
+      const id = await insert(`INSERT INTO activities (stakeholder_id, contact_id, team_member_id, channel, direction, outcome, summary, occurred_at)
                      VALUES (?,?,?,?,?,?,?,?)`,
-        s.id, contact?.id ?? null, who?.id ?? null, channel, direction, outcome, toText(body.summary, 'summary', { max: 10000 }), occurred);
+        s.id, contact?.id ?? null, who?.id ?? null, channel, direction, outcome, summary, occurred);
 
       // Move forward when the conversation clearly has. Never backwards, never out of declined,
       // never into acted: that needs evidence.
@@ -742,27 +764,27 @@ export function createApi(db) {
         if (stageIndex(want) > stageIndex(s.stage)) target = want;
       }
       if (target) {
-        run(`UPDATE stakeholders SET stage = ?, updated_at = datetime('now') WHERE id = ?`, target, s.id);
-        recordStage(s.id, s.stage, target, who?.id, `Automatic: ${OUTCOMES[outcome].label.toLowerCase()} via ${CHANNELS[channel].toLowerCase()}`);
+        await run(`UPDATE stakeholders SET stage = ?, updated_at = ${NOW} WHERE id = ?`, target, s.id);
+        await recordStage(s.id, s.stage, target, who?.id, `Automatic: ${OUTCOMES[outcome].label.toLowerCase()} via ${CHANNELS[channel].toLowerCase()}`);
       }
 
       let task = null;
       if (nextAction) {
-        const t = run('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+        const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
           s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, nextAction, nextDue);
-        task = one('SELECT * FROM tasks WHERE id = ?', t.lastInsertRowid);
+        task = await one('SELECT * FROM tasks WHERE id = ?', t);
       }
-      return { status: 201, body: { activity: one('SELECT * FROM activities WHERE id = ?', r.lastInsertRowid), stage_moved_to: target, task } };
+      return { status: 201, body: { activity: await one('SELECT * FROM activities WHERE id = ?', id), stage_moved_to: target, task } };
     });
   });
 
   // ----- tasks -----
   route('GET', '/api/tasks', ({ query }) => {
     const where = [], p = [];
-    if (query.get('assigned_to')) { where.push('t.assigned_to = ?'); p.push(Number(query.get('assigned_to'))); }
+    if (query.get('assigned_to')) { where.push('t.assigned_to = ?'); p.push(toInt(query.get('assigned_to'), 'assigned_to')); }
     const status = query.get('status') ?? 'open';
     if (status === 'open') where.push('t.done = 0');
-    if (status === 'overdue') where.push("t.done = 0 AND t.due_date < date('now')");
+    if (status === 'overdue') where.push(`t.done = 0 AND t.due_date < ${TODAY}`);
     if (status === 'done') where.push('t.done = 1');
     return all(`SELECT t.*, s.name AS stakeholder_name, m.name AS assigned_name
                   FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id LEFT JOIN team_members m ON m.id = t.assigned_to
@@ -770,30 +792,31 @@ export function createApi(db) {
                  ORDER BY t.done, t.due_date IS NULL, t.due_date, t.id LIMIT 500`, ...p);
   });
 
-  route('POST', '/api/tasks', ({ body }) => {
-    const sid = body.stakeholder_id ? getStakeholder(toInt(body.stakeholder_id, 'stakeholder_id')).id : null;
-    const r = run('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
-      sid, member(body.assigned_to, 'assigned_to')?.id ?? null, member(body.created_by, 'created_by')?.id ?? null,
-      toText(body.title, 'title', { required: true, max: 300 }), toDate(body.due_date, 'due_date'));
-    return { status: 201, body: one('SELECT * FROM tasks WHERE id = ?', r.lastInsertRowid) };
+  route('POST', '/api/tasks', async ({ body }) => {
+    const sid = body.stakeholder_id ? (await getStakeholder(toInt(body.stakeholder_id, 'stakeholder_id'))).id : null;
+    const assigned = (await member(body.assigned_to, 'assigned_to'))?.id ?? null;
+    const created = (await member(body.created_by, 'created_by'))?.id ?? null;
+    const id = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+      sid, assigned, created, toText(body.title, 'title', { required: true, max: 300 }), toDate(body.due_date, 'due_date'));
+    return { status: 201, body: await one('SELECT * FROM tasks WHERE id = ?', id) };
   });
 
-  route('PATCH', '/api/tasks/:id', ({ params, body }) => {
-    const t = one('SELECT * FROM tasks WHERE id = ?', params.id);
+  route('PATCH', '/api/tasks/:id', async ({ params, body }) => {
+    const t = await one('SELECT * FROM tasks WHERE id = ?', params.id);
     if (!t) fail('Task not found', 404);
     const done = body.done === undefined ? t.done : bool(body.done);
-    run(`UPDATE tasks SET title = ?, due_date = ?, assigned_to = ?, done = ?, done_at = ? WHERE id = ?`,
+    const assigned = body.assigned_to === undefined ? t.assigned_to : (await member(body.assigned_to, 'assigned_to'))?.id ?? null;
+    await run(`UPDATE tasks SET title = ?, due_date = ?, assigned_to = ?, done = ?, done_at = ? WHERE id = ?`,
       body.title === undefined ? t.title : toText(body.title, 'title', { required: true, max: 300 }),
       body.due_date === undefined ? t.due_date : toDate(body.due_date, 'due_date'),
-      body.assigned_to === undefined ? t.assigned_to : member(body.assigned_to, 'assigned_to')?.id ?? null,
-      done, done ? t.done_at ?? toTs() : null, t.id);
+      assigned, done, done ? t.done_at ?? toTs() : null, t.id);
     return one('SELECT * FROM tasks WHERE id = ?', t.id);
   });
 
   // ----- dashboard -----
-  route('GET', '/api/dashboard', () => {
-    const byId = recentByStakeholder();
-    const decorated = all('SELECT * FROM stakeholders').map((s) => decorate(s, byId.get(s.id) ?? []));
+  route('GET', '/api/dashboard', async () => {
+    const byId = await recentByStakeholder();
+    const decorated = (await all('SELECT * FROM stakeholders ORDER BY id')).map((s) => decorate(s, byId.get(s.id) ?? []));
 
     const workstreams = Object.entries(WORKSTREAMS).map(([key, ws]) => {
       const list = decorated.filter((s) => s.workstream === key);
@@ -813,24 +836,24 @@ export function createApi(db) {
       };
     });
 
-    const channels = all(`SELECT channel, COUNT(*) AS touches,
-                                 SUM(outcome IN ('interested','agreed')) AS positive,
-                                 SUM(outcome = 'agreed') AS agreed,
+    const channels = (await all(`SELECT channel, COUNT(*) AS touches,
+                                 COUNT(*) FILTER (WHERE outcome IN ('interested','agreed')) AS positive,
+                                 COUNT(*) FILTER (WHERE outcome = 'agreed') AS agreed,
                                  COUNT(DISTINCT stakeholder_id) AS reach
-                            FROM activities WHERE occurred_at >= date('now','-90 days')
-                           GROUP BY channel ORDER BY touches DESC`)
+                            FROM activities WHERE occurred_at >= ${daysAgo(90)}
+                           GROUP BY channel ORDER BY touches DESC, channel`))
       .map((c) => ({ ...c, label: CHANNELS[c.channel] ?? c.channel, positive_rate: c.touches ? c.positive / c.touches : 0 }));
 
-    const team = all(`SELECT m.id, m.name, m.role, m.weekly_target,
-          (SELECT COUNT(*) FROM activities a WHERE a.team_member_id = m.id AND a.occurred_at >= date('now','-6 days','weekday 1')) AS this_week,
+    const team = (await all(`SELECT m.id, m.name, m.role, m.weekly_target,
+          (SELECT COUNT(*) FROM activities a WHERE a.team_member_id = m.id AND a.occurred_at >= ${weekOf()}) AS this_week,
           (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id) AS owned,
           (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id AND s.stage IN ('supportive','committed','acted')) AS wins,
           (SELECT COUNT(*) FROM tasks t WHERE t.assigned_to = m.id AND t.done = 0) AS open_tasks,
-          (SELECT COUNT(*) FROM tasks t WHERE t.assigned_to = m.id AND t.done = 0 AND t.due_date < date('now')) AS overdue,
+          (SELECT COUNT(*) FROM tasks t WHERE t.assigned_to = m.id AND t.done = 0 AND t.due_date < ${TODAY}) AS overdue,
           (SELECT wellbeing FROM checkins c WHERE c.team_member_id = m.id ORDER BY checkin_date DESC, id DESC LIMIT 1) AS wellbeing,
           (SELECT workload FROM checkins c WHERE c.team_member_id = m.id ORDER BY checkin_date DESC, id DESC LIMIT 1) AS workload,
           (SELECT checkin_date FROM checkins c WHERE c.team_member_id = m.id ORDER BY checkin_date DESC, id DESC LIMIT 1) AS last_checkin
-        FROM team_members m WHERE m.active = 1 ORDER BY m.name`)
+        FROM team_members m WHERE m.active = 1 ORDER BY m.name`))
       .map((m) => {
         const flags = [];
         if (m.wellbeing !== null && m.wellbeing <= 2) flags.push('Low wellbeing');
@@ -840,7 +863,7 @@ export function createApi(db) {
         return { ...m, flags };
       });
 
-    const lastTouch = new Map(all('SELECT stakeholder_id, MAX(occurred_at) AS t FROM activities GROUP BY stakeholder_id').map((r) => [r.stakeholder_id, r.t]));
+    const lastTouch = new Map((await all('SELECT stakeholder_id, MAX(occurred_at) AS t FROM activities GROUP BY stakeholder_id')).map((r) => [r.stakeholder_id, r.t]));
     const open = decorated.filter((s) => !['declined', 'acted'].includes(s.stage));
     const stale = open
       .map((s) => ({ id: s.id, name: s.name, segment_label: s.segment_label, stage_label: s.stage_label, influence: s.influence, last_touch: lastTouch.get(s.id) ?? null }))
@@ -859,55 +882,56 @@ export function createApi(db) {
       matrix[k] = (matrix[k] ?? 0) + 1;
     }
 
-    const weekly = all(`SELECT date(occurred_at, '-6 days', 'weekday 1') AS week, COUNT(*) AS touches,
-                               SUM(outcome IN ('interested','agreed')) AS positive
-                          FROM activities WHERE occurred_at >= date('now','-6 days','weekday 1','-77 days')
+    const weekly = await all(`SELECT ${weekOf('occurred_at')} AS week, COUNT(*) AS touches,
+                               COUNT(*) FILTER (WHERE outcome IN ('interested','agreed')) AS positive
+                          FROM activities WHERE occurred_at >= to_char(date_trunc('week', now() at time zone 'utc') - interval '77 days', 'YYYY-MM-DD')
                          GROUP BY week ORDER BY week`);
 
-    const milestones = all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`).map(decorateMilestone);
-    const jurisdictions = jurisdictionRollup().sort((a, b) => b.priority - a.priority).slice(0, 10);
+    const milestones = await allMilestones();
+    const rollup = await jurisdictionRollup();
+    const jurisdictions = [...rollup].sort((a, b) => b.priority - a.priority).slice(0, 10);
 
     const totals = {
       stakeholders: decorated.length,
       acted: decorated.filter((s) => s.stage === 'acted').length,
       supporters: decorated.filter((s) => SUPPORT_STAGES.includes(s.stage)).length,
       proof_points: workstreams.find((w) => w.key === 'proof').acted,
-      aum_bn: metricValue('aum'),
-      jurisdictions_acted: metricValue('jurisdictions_acted'),
-      jurisdictions_engaged: jurisdictionRollup().filter((j) => j.best_stage && stageIndex(j.best_stage) >= stageIndex('engaged')).length,
-      survey_signatories: metricValue('survey_signatories'),
-      survey_aum: metricValue('survey_aum'),
-      legal_reviews: one('SELECT COUNT(*) AS n FROM legal_reviews').n,
-      legal_opinions: metricValue('legal_opinions'),
-      legal_raised: metricValue('legal_raised'),
+      aum_bn: await metricValue('aum'),
+      jurisdictions_acted: await metricValue('jurisdictions_acted'),
+      jurisdictions_engaged: rollup.filter((j) => j.best_stage && stageIndex(j.best_stage) >= stageIndex('engaged')).length,
+      survey_signatories: await metricValue('survey_signatories'),
+      survey_aum: await metricValue('survey_aum'),
+      legal_reviews: (await one('SELECT COUNT(*) AS n FROM legal_reviews')).n,
+      legal_opinions: await metricValue('legal_opinions'),
+      legal_raised: await metricValue('legal_raised'),
       milestones_done: milestones.filter((m) => m.status === 'done').length,
       milestones_total: milestones.length,
-      touches_this_week: one(`SELECT COUNT(*) AS n FROM activities WHERE occurred_at >= date('now','-6 days','weekday 1')`).n,
-      overdue_tasks: one(`SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND due_date < date('now')`).n,
+      touches_this_week: (await one(`SELECT COUNT(*) AS n FROM activities WHERE occurred_at >= ${weekOf()}`)).n,
+      overdue_tasks: (await one(`SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND due_date < ${TODAY}`)).n,
     };
 
-    const recentWins = all(`SELECT h.*, s.name, s.segment, m.name AS changed_by_name FROM stage_history h
+    const recentWins = (await all(`SELECT h.*, s.name, s.segment, m.name AS changed_by_name FROM stage_history h
                               JOIN stakeholders s ON s.id = h.stakeholder_id LEFT JOIN team_members m ON m.id = h.changed_by
                              WHERE h.to_stage IN ('supportive','committed','acted')
-                             ORDER BY h.changed_at DESC, h.id DESC LIMIT 6`)
+                             ORDER BY h.changed_at DESC, h.id DESC LIMIT 6`))
       .map((h) => ({ ...h, stage_label: STAGE_LABELS[h.to_stage], segment_label: SEGMENTS[h.segment]?.label }));
 
     return { goal: GOAL, totals, workstreams, milestones, jurisdictions, channels, team, stale, priorities, matrix, weekly, recent_wins: recentWins };
   });
 
   // ----- import / export -----
-  route('POST', '/api/import/stakeholders', ({ body }) => {
+  route('POST', '/api/import/stakeholders', async ({ body }) => {
     const rows = parseCsv(toText(body.csv, 'csv', { required: true, max: 5_000_000 }));
     if (rows.length < 2) fail('CSV needs a header row and at least one data row');
     const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
     if (!header.includes('name') || !header.includes('segment')) fail('CSV header must include name and segment');
-    const members = new Map(all('SELECT id, lower(name) AS n, lower(email) AS e FROM team_members').flatMap((m) => [[m.n, m.id], [m.e, m.id]]));
-    const juris = new Map(all('SELECT id, lower(name) AS n, lower(code) AS c FROM jurisdictions').flatMap((j) => [[j.n, j.id], [j.c, j.id]]));
+    const members = new Map((await all('SELECT id, lower(name) AS n, lower(email) AS e FROM team_members')).flatMap((m) => [[m.n, m.id], [m.e, m.id]]));
+    const juris = new Map((await all('SELECT id, lower(name) AS n, lower(code) AS c FROM jurisdictions')).flatMap((j) => [[j.n, j.id], [j.c, j.id]]));
     const segmentByLabel = new Map(Object.entries(SEGMENTS).flatMap(([k, v]) => [[k, k], [v.label.toLowerCase(), k]]));
     const errors = [];
     let created = 0;
-    tx(db, () => {
-      rows.slice(1).forEach((cells, i) => {
+    await tx(async () => {
+      for (const [i, cells] of rows.slice(1).entries()) {
         const rec = Object.fromEntries(header.map((h, j) => [h, (cells[j] ?? '').trim()]));
         try {
           const segment = segmentByLabel.get(rec.segment.toLowerCase()) ?? rec.segment;
@@ -915,10 +939,11 @@ export function createApi(db) {
           if (rec.owner && !ownerId) fail(`owner "${rec.owner}" is not on the team`);
           const jId = rec.jurisdiction ? juris.get(rec.jurisdiction.toLowerCase()) : undefined;
           if (rec.jurisdiction && !jId) fail(`jurisdiction "${rec.jurisdiction}" is not set up`);
-          const f = stakeholderFields({ ...rec, segment, owner_id: ownerId, jurisdiction_id: jId, stance: rec.stance?.toLowerCase() || undefined, kind: rec.kind?.toLowerCase() || undefined });
-          const id = insertStakeholder(f, null, 'Imported');
+          // Validation runs before any write, so a rejected row never aborts the transaction.
+          const f = await stakeholderFields({ ...rec, segment, owner_id: ownerId, jurisdiction_id: jId, stance: rec.stance?.toLowerCase() || undefined, kind: rec.kind?.toLowerCase() || undefined });
+          const id = await insertStakeholder(f, null, 'Imported');
           if (rec.contact_name) {
-            run('INSERT INTO contacts (stakeholder_id, name, role, email, phone, decision_maker) VALUES (?,?,?,?,?,1)',
+            await run('INSERT INTO contacts (stakeholder_id, name, role, email, phone, decision_maker) VALUES (?,?,?,?,?,1)',
               id, rec.contact_name, rec.contact_role || null, rec.contact_email || null, rec.contact_phone || null);
           }
           created++;
@@ -926,13 +951,13 @@ export function createApi(db) {
           if (!(e instanceof HttpError)) throw e;
           errors.push({ row: i + 2, error: e.message });
         }
-      });
+      }
     });
     return { created, errors };
   });
 
-  route('GET', '/api/export/stakeholders.csv', () => {
-    const rows = all(`SELECT s.id, s.name, s.kind, s.segment, j.name AS jurisdiction, s.influence, s.stance, s.stage, m.name AS owner, s.aum_bn,
+  route('GET', '/api/export/stakeholders.csv', async () => {
+    const rows = await all(`SELECT s.id, s.name, s.kind, s.segment, j.name AS jurisdiction, s.influence, s.stance, s.stage, m.name AS owner, s.aum_bn,
                              s.action_type, s.action_date, s.action_summary, s.harm_area, s.amount, s.evidence_url,
                              v.name AS verified_by, s.verified_at, s.decline_reason
                         FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN team_members v ON v.id = s.verified_by

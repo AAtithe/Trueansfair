@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.8.0 (4 December 2026): Postgres on Neon, deployable to Vercel
+
+- Data layer moved from SQLite (`node:sqlite`) to Postgres. Production uses Neon through `DATABASE_URL`; local runs and tests use PGlite, the Postgres engine running in-process, so tests exercise the production SQL dialect.
+- Schema version 4, the first Postgres schema, recorded in a `schema_meta` table. Migrations run under an advisory lock. A database at an older or newer version, or with campaign tables and no recorded version, is refused and nothing is dropped.
+- Every API route now awaits its queries. Transactions follow the request, so the stage change, its history row and any follow-up task commit or fail together, as before.
+- Behaviour unchanged: the same seed gives the same figures on every screen as the SQLite build. Search stays case-insensitive. Tied rows on the dashboard now sort by name or id instead of database order.
+- `src/server.js` exports a request handler for Vercel and still listens when run locally. New `/api/health` checks the database.
+- `vercel.json` pins functions to London (lhr1), the Neon database's region.
+- `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it on every build; it does nothing once the database has data.
+- First dependencies: `pg` (runtime) and `@electric-sql/pglite` (development only).
+
 ## 0.7.0 (4 December 2026): anchor long list
 
 - Ranked long list of asset owners on the Survey and evidence screen (`public/anchors.js`), linked to live CRM stages.
