@@ -2,6 +2,20 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Projects, in the CRM only)
+
+- Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and never reached production.
+- "Copies alongside and works with it together" is read as working with the CRM's own records: items link to stakeholders, and linked items show on the stakeholder's page, where they can also be created. Inference; see open questions.
+- Status and priority labels follow Monday's familiar defaults (Working on it, Stuck, Done; Low to Critical). Why: the team already reads them without training.
+- Templates build only from text already in the record (the playbook plan). Why: rule 4, never invent owners, dates or figures.
+- Founder said yes to linking items to follow-ups, outreach messages and milestones as well as stakeholders.
+- An item and its follow-up share done: closing either closes the other, and reopening the item reopens the follow-up. Why: one piece of work should not be open in one place and done in another. Reopening a follow-up leaves the item alone, because there is no honest status to put it back to.
+- A board never closes a milestone. Why: milestones close only with an evidence link, a control already in the API; a board item marked done is not evidence.
+- An outreach message's status is shown on the item, never changed from it. Why: sending and marking sent are controlled steps with their own checks.
+- Projects is schema version 10, not 9. Why: production had already shipped version 9 (guest access) while Projects was on a branch; reusing 9 would have left production's database without the Projects tables.
+- Guests see and use Projects like the rest of the CRM, under the same rule: contact fields are blanked in every response. No extra restriction. Why: boards hold work, not contact details; keeping one guest rule is easier to reason about than one per screen.
+- Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
+- The assistant may add and update items and post updates, not delete items or archive boards.
 ## 4 December 2026 (guests and contact details)
 
 - Guests see no contact details, at the founder's instruction. Done by blanking named fields in every API response rather than route by route. Why: a new screen or assistant tool cannot leak a field it forgot, and the assistant goes through the same API.

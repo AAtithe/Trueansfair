@@ -2,6 +2,22 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
+
+- New Projects screen. Boards made of coloured groups and items, each item with owner, status (Not started, Working on it, Stuck, Done), priority (Low to Critical), start and due dates, a linked stakeholder, notes and an update thread. Edit in place in the main table; type in "+ Add item" to add.
+- Four views of every board: Main table, Kanban (drag cards between statuses), Timeline (bars by group, today marked) and Dashboard (status counts, progress by group, workload by owner, overdue and stuck).
+- Projects home: My work (every open item assigned to you across boards) and totals across all boards.
+- Works with the CRM. An item can link to a stakeholder, a follow-up, an outreach message and a milestone, chosen on the item.
+  - Stakeholder pages and outreach messages show their Project items, and "Add to a board" there creates an item already linked.
+  - Follow-ups show which board they are on. Marking an item done closes its follow-up and reopening the item reopens it; ticking the follow-up closes the item, with a line in its updates.
+  - Milestones on The route show how many project items work towards them and how many are done. A board never closes a milestone: that still needs an evidence link.
+- Templates: a blank board (This week, Next, Done) or the survey request campaign plan, built from the eight plan steps in the playbook with no owners, dates or statuses invented.
+- Status changes write an entry to the item's updates.
+- Everything lives in the CRM database. No outside service: a monday.com mirror was built and then removed on the founder's instruction before release.
+- Archiving a board is admin only.
+- The assistant can read boards and add or update items and post updates. It cannot delete items or archive boards.
+- Schema version 10: `boards`, `board_groups`, `board_items`, `board_updates`. Version 4 to 9 databases upgrade in place. (Built as version 9 on a branch; renumbered on merge because production had already used 9 for guest access.)
+
 ## 0.14.1 (4 December 2026): guests cannot see contact details
 
 - Guests (open sign-up, not kept on by an admin) get every response with contact details blanked: email, phone and mailbox fields, for investor contacts and the team alike. Contact records show only name, role, decision maker and opted out; contact notes are hidden.

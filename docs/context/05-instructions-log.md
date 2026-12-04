@@ -48,3 +48,7 @@ What the founder asked for, in order. Key words quoted.
 44. "All merged ?" Yes, production at 47bde29.
 45. "Restrict guests from seeing contact details".
 46. "add Ben as an admin" (with his email; added through the Team screen, not the repository, to keep personal details out of it).
+47. "They would also like to have Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together. Check out the Monday website." Built as Projects (boards with table, kanban, timeline and dashboard views) and a two-way monday.com mirror linked by each member.
+48. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
+49. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.
+50. "push it to production and test live". Merged into the production branch with Projects renumbered to schema version 10.
