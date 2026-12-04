@@ -14,7 +14,7 @@ The working list lives in `public/anchors.js` and on the Survey and evidence scr
 
 ## The 30
 
-1. Tier 1: CalPERS (20), ABP (19), AP4 (16), Allianz (16), Aviva (16).
+1. Tier 1: CalPERS (20), ABP (19), Allianz (18), Aviva (18), AP4 (16).
 2. Tier 2: GPIF (18), AP7 (18), CDPQ (11), Aware Super (11).
 3. Tier 3: Railpen (18), USS (17), Nest (17), PFZW (16), NZ Super (16), CalSTRS (15), NYC Retirement Systems (15), Pension Fund Association Japan (15), LGPS Central (15), FRR (15), Church of England Pensions Board (15), NPS Korea (14), BCI (14), NBIM (13), Caisse des Depots (13), NY State Common (13), Border to Coast (13), Keva (13), ERAFP (13), Previ (13), GIC (13).
 
@@ -35,4 +35,6 @@ BT Pension Scheme (13; in-house manager moving to third parties), Environment Ag
 
 - Founder and steering group raise access scores where they know someone.
 - Ask UN DESA for introductions to the five tier 1 chief executives.
-- Research Allianz and Aviva properly (assets, public positions on accounting and insurability).
+- Allianz and Aviva researched 4 December 2026: both raised to fit 4.
+  - Allianz: own investments EUR 753bn (about $880bn) at end 2025, plus EUR 2.0tn third-party (PIMCO, AllianzGI). Thallinger on making risks "visible as market factors" and on insurability (https://www.allianz.com/en/mediacenter/news/interviews/260824-we-are-thinking-too-narrowly-about-solutions.html). Still in NZAOA; left NZIA May 2023. Comments on IASB drafts through EFRAG. Thallinger leaves the board 31 December 2026 (https://www.allianz.com/en/mediacenter/news/media-releases/announcements/260724-allianz-se-changes-board-of-management.html).
+  - Aviva: financial investments GBP 303bn (about $408bn) at end 2025, including policyholder assets; Aviva Investors GBP 262bn, of which GBP 221bn internal. Aviva Investors on pricing in externalities and "the true cost of carbon" (https://www.avivainvestors.com/en-gb/views/aiq-short-reads/2022/08/redefining-stewardship/). Blanc co-chaired the UK Transition Plan Taskforce from 2022. Still in NZAOA. No IASB or ISSB comment letter found for either.

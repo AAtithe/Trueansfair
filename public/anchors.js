@@ -10,7 +10,7 @@ const GISD_2020 = 'https://www.gisdalliance.org/sites/default/files/2020-09/Rene
 export const ANCHORS = {
   method: 'Tier first: current GISD Alliance asset owners, reached through UN DESA on our steering group; then former GISD asset owners; then the rest. Within a tier, score = 2 x fit (public stance on universal ownership, externalities, system-level risk or accounting) + access (5 current GISD, 3 former GISD or a seat on the ISSB Investor Advisory Group, 2 public routes only) + jurisdiction weight (5 Monitoring Board, 4 ASAF, 3 survey country, 2 other). Raise access as relationships are found.',
   tiers: { 1: 'GISD member', 2: 'Former GISD', 3: 'Long list' },
-  caveat: 'Researched 4 December 2026 from public sources. Assets are rough USD conversions. A quote shows fit, not support: nobody here has been approached. Allianz and Aviva were not researched beyond GISD membership. Where a quote came from a search extract rather than the page itself, it is marked for checking.',
+  caveat: 'Researched 4 December 2026 from public sources. Assets are rough USD conversions. A quote shows fit, not support: nobody here has been approached. Insurer assets are own-balance-sheet investments (Aviva includes policyholder assets). Where a quote came from a search extract rather than the page itself, it is marked for checking.',
   list: [
     // Tier 1: current GISD asset owners
     { name: 'CalPERS', jur: 'US', country: 'United States', type: 'public pension fund', tier: 1, fit: 5, access: 5, weight: 5, aum_bn: 637,
@@ -19,10 +19,10 @@ export const ANCHORS = {
       why: '"It is not right that companies are able to shift the negative consequences of their operations ... to the environment and society." Calls itself a universal owner. APG, its manager, holds the GISD seat.', source: 'https://www.abp.nl/content/dam/abp/documenten/beleggen/abp-sustainable-responsible-investment-policy.pdf', caution: 'Sign as ABP, the owner, reached through APG.' },
     { name: 'AP4 (Fjarde AP-fonden)', jur: 'EU', country: 'Sweden', type: 'national pension buffer fund', tier: 1, fit: 3, access: 5, weight: 5, aum_bn: 93,
       why: 'Holds the Swedish Investors for Sustainable Development seat on GISD. ICGN member. Systemic risk language. Enlarged by AP1 assets from January 2026.', source: 'https://www.ap4.se/globalassets/rapporter-och-innehav/2025/ap4-annual-report-2025-eng.pdf' },
-    { name: 'Allianz', jur: 'EU', country: 'Germany', type: 'insurer', tier: 1, fit: 3, access: 5, weight: 5, aum_bn: null,
-      why: 'Current GISD member; co-chaired the Alliance 2019 to 2021. Insurer: speaks to insurability as well as returns.', source: GISD },
-    { name: 'Aviva', jur: 'UK', country: 'United Kingdom', type: 'insurer', tier: 1, fit: 3, access: 5, weight: 5, aum_bn: null,
-      why: 'Current GISD member. Insurer in a Monitoring Board and survey country.', source: GISD },
+    { name: 'Allianz', jur: 'EU', country: 'Germany', type: 'insurer', tier: 1, fit: 4, access: 5, weight: 5, aum_bn: 880,
+      why: 'Board member Gunther Thallinger, 2026: "Governments must make other risks, just like carbon emissions, visible as market factors" and, on climate, "we face a systemic risk to society, and insurability becomes much more difficult." Co-chaired GISD 2019 to 2021. Still in the Net-Zero Asset Owner Alliance.', source: 'https://www.allianz.com/en/mediacenter/news/interviews/260824-we-are-thinking-too-narrowly-about-solutions.html', caution: 'Thallinger leaves the board on 31 December 2026: approach him this month. From January, Tomas Kunzmann (sustainability) and Ludovic Subran (group CIO).' },
+    { name: 'Aviva', jur: 'UK', country: 'United Kingdom', type: 'insurer', tier: 1, fit: 4, access: 5, weight: 5, aum_bn: 408,
+      why: 'Aviva Investors: stewardship to help "the market to price in externalities that are not yet internalised", including "the true cost of carbon". Amanda Blanc co-chaired the UK Transition Plan Taskforce and links extreme weather to the insurability of homes. About 85% of Aviva Investors\' money is Aviva\'s own.', source: 'https://www.avivainvestors.com/en-gb/views/aiq-short-reads/2022/08/redefining-stewardship/', caution: 'Sign as Aviva plc, not Aviva Investors. Working partner: Aviva Investors policy team.' },
     // Tier 2: former GISD asset owners
     { name: 'GPIF', jur: 'JP', country: 'Japan', type: 'public pension fund', tier: 2, fit: 5, access: 3, weight: 5, aum_bn: 2096,
       why: '"In order to ensure portfolio profitability, it is essential to reduce negative externalities." Former GISD member. Largest pension fund in the world.', source: 'https://www.gpif.go.jp/en/investment/GPIF_ESGReport_FY2023_E_01.pdf' },

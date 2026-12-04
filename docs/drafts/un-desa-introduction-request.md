@@ -1,6 +1,6 @@
 # Draft: introduction request to UN DESA (tier 1 GISD asset owners)
 
-Status: draft, 4 December 2026. Not sent. Replace the bracketed fields. Allianz and Aviva lines to be sharpened when their research lands.
+Status: draft, 4 December 2026. Not sent. Replace the bracketed fields. Allianz and Aviva notes sharpened from research the same day.
 
 Structure: a short covering email to our UN DESA steering group colleague, then a forwardable note per chief executive. The forwardable note lets UN DESA make a double opt-in introduction without writing anything itself.
 
@@ -60,11 +60,11 @@ AP4 holds the Swedish seat on the GISD Alliance, which in 2020 asked the G20 to 
 
 ### Allianz: Oliver Bäte
 
-[To sharpen once research is in: Allianz's own words on insurability and the cost of harm.] As an insurer, Allianz sees directly what unpriced harm does to the risks that remain insurable. The campaign is asking the IFRS Foundation, with IOSCO, to survey what users of company accounts need across all IOSCO members, building on its survey of 5,633 investors in eight countries, 70% of whom want the cost of harm in the accounts. Allianz co-chaired the GISD Alliance when it called for sustainability to be integrated into accounting standards. The ask is a signature on a request for evidence. A 20-minute call with you or your chosen colleague would be welcome.
+Allianz has said it plainly: "Governments must make other risks, just like carbon emissions, visible as market factors." Its board has warned that unpriced climate risk becomes "a systemic risk to society" and that "insurability becomes much more difficult". Accounts are where risks become visible as market factors. The campaign is asking the IFRS Foundation, with IOSCO, to survey what users of company accounts need across all IOSCO members, building on its survey of 5,633 investors in eight countries, 70% of whom want the cost of harm in the accounts. Allianz co-chaired the GISD Alliance when it called for sustainability to be integrated into accounting standards. The ask is a signature on a request for evidence. A 20-minute call with you or your chosen colleague would be welcome.
 
 ### Aviva: Amanda Blanc
 
-[To sharpen once research is in: Aviva's own words on insurability and the cost of harm.] As an insurer and asset owner, Aviva carries the cost when harm goes unpriced. The campaign is asking the IFRS Foundation, with IOSCO, to survey what users of company accounts need across all IOSCO members. Its survey of 5,633 investors in eight countries, including the UK, found that 70% want the cost of harm in the accounts. The ask is a signature on a request for evidence, not for a change to any standard. A 20-minute call with you or your chosen colleague would be welcome.
+Aviva Investors has argued that stewardship should help "the market to price in externalities that are not yet internalised", including "the true cost of carbon". You have linked extreme weather directly to the insurability of homes and businesses, and you co-chaired the Transition Plan Taskforce. The campaign is asking the IFRS Foundation, with IOSCO, to survey what users of company accounts need across all IOSCO members. Its survey of 5,633 investors in eight countries, including the UK, found that 70% want the cost of harm in the accounts. The ask is a signature on a request for evidence, not for a change to any standard. A 20-minute call with you or your chosen colleague would be welcome.
 
 ---
 
@@ -86,5 +86,7 @@ Signed: [Organisation], [Name, title], [Date]
 
 - Ask UN DESA for introductions, not endorsement. A UN body can back research into users' needs far more easily than a change to a standard.
 - Do not mention the paragraph 1.3 amendment in these notes. The first ask is evidence; the amendment comes later.
-- ABP must sign as ABP, the asset owner. APG is the route in.
+- ABP must sign as ABP, the asset owner. APG is the route in. Aviva signs as Aviva plc, not Aviva Investors.
+- Allianz: Gunther Thallinger, the board member who made the statements quoted, leaves the board on 31 December 2026. Ask UN DESA to move on Allianz first, or approach Thallinger directly this month. From January the brief passes to Tomas Kunzmann (sustainability) and Ludovic Subran (group CIO).
+- Thallinger's 2025 "capitalism as we know it ceases to be viable" post is quoted only in press; check the original before using it.
 - Log each introduction in the CRM against the stakeholder (channel: introduction) so it shows on the survey request screen.

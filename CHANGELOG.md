@@ -5,7 +5,7 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 ## 0.7.1 (4 December 2026): UN DESA introduction request
 
 - Draft in `docs/drafts/un-desa-introduction-request.md`: covering email to UN DESA, forwardable notes for the five tier 1 GISD chief executives, one-page request text.
-- Allianz and Aviva research commissioned; their notes are marked to sharpen.
+- Allianz and Aviva researched: fit raised to 4 (scores 18), own-balance-sheet assets added, notes in the draft rewritten in their own words. Allianz flagged as urgent: the board member on record leaves on 31 December 2026.
 
 ## 0.7.0 (4 December 2026): anchor long list
 
