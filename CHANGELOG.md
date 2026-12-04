@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.15.2 (4 December 2026): assistant replies show in the conversation
+
+- Fixed: replies from the assistant did not appear in the conversation. Each reply was tagged with the same style name as the bar itself, so it was drawn fixed to the bottom of the screen, on top of the text box, instead of in the conversation. Replies now sit in the conversation on phone and desktop.
+- Replies are formatted: headings, bold, bullet and numbered lists, quotes and clickable links. Tool use shows as small progress lines ("Reading CRM", "Searching the web") above the answer.
+- A typing indicator shows while the assistant works; the conversation scrolls to the latest line as the reply streams in.
+- Your messages and the assistant's are clearly told apart, on a shaded conversation background.
+
 ## 0.15.1 (4 December 2026): works on phones
 
 - Fixed the fault behind "looks crap on mobile": on narrow screens one wide table or chart widened the whole page (up to 1,400 pixels on a 390-pixel phone), so the browser zoomed everything out. The page now stays the width of the phone on all 18 screens; wide tables scroll sideways inside their card.
