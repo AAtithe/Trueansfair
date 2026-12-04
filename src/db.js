@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+export const SCHEMA_VERSION = 2;
+
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -17,11 +19,30 @@ CREATE TABLE IF NOT EXISTS team_members (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS jurisdictions (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  code TEXT,
+  region TEXT,
+  ifrs_status TEXT NOT NULL DEFAULT 'required',
+  monitoring_board INTEGER NOT NULL DEFAULT 0,
+  asaf INTEGER NOT NULL DEFAULT 0,
+  iosco_board INTEGER NOT NULL DEFAULT 0,
+  receptiveness INTEGER NOT NULL DEFAULT 3 CHECK (receptiveness BETWEEN 1 AND 5),
+  stance TEXT NOT NULL DEFAULT 'neutral',
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  key_bodies TEXT,
+  route TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS stakeholders (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'organisation' CHECK (kind IN ('organisation','individual')),
   segment TEXT NOT NULL,
+  jurisdiction_id INTEGER REFERENCES jurisdictions(id) ON DELETE SET NULL,
   country TEXT,
   influence INTEGER NOT NULL DEFAULT 3 CHECK (influence BETWEEN 1 AND 5),
   stance TEXT NOT NULL DEFAULT 'neutral',
@@ -29,18 +50,35 @@ CREATE TABLE IF NOT EXISTS stakeholders (
   stage TEXT NOT NULL DEFAULT 'identified',
   ask TEXT,
   website TEXT,
-  accounts_period TEXT,
+  aum_bn REAL,
+  action_type TEXT,
+  action_date TEXT,
+  action_summary TEXT,
   harm_area TEXT,
-  recognition_method TEXT,
-  provision_amount REAL,
+  amount REAL,
   evidence_url TEXT,
-  in_accounts_at TEXT,
   verified_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
   verified_at TEXT,
   decline_reason TEXT,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS milestones (
+  id INTEGER PRIMARY KEY,
+  sequence INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  workstream TEXT,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  target_date TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  metric TEXT,
+  target_value REAL,
+  evidence_url TEXT,
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS contacts (
@@ -110,12 +148,20 @@ CREATE INDEX IF NOT EXISTS idx_activities_member ON activities(team_member_id, o
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to, done, due_date);
 CREATE INDEX IF NOT EXISTS idx_contacts_stakeholder ON contacts(stakeholder_id);
 CREATE INDEX IF NOT EXISTS idx_checkins_member ON checkins(team_member_id, checkin_date);
+CREATE INDEX IF NOT EXISTS idx_stakeholders_jurisdiction ON stakeholders(jurisdiction_id);
 `;
 
 export function openDb(file = process.env.CRM_DB ?? 'data/crm.db') {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
+  const version = db.prepare('PRAGMA user_version').get().user_version;
+  const hasTables = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'stakeholders'").get().n > 0;
+  if (hasTables && version < SCHEMA_VERSION) {
+    // Never drop data silently. Version 1 only ever held demo data.
+    throw new Error(`Database ${file} is schema version ${version}; this build needs ${SCHEMA_VERSION}. Back it up and delete it, then run npm run seed.`);
+  }
   db.exec(SCHEMA);
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }
 

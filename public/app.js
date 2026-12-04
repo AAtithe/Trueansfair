@@ -1,9 +1,11 @@
 // True and Fair CRM front end. No build step, no framework.
+import { PLAYBOOK } from './playbook.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
 let META = null;
 let TEAM = [];
+let JURIS = [];
 
 // ---------- utilities ----------
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,10 +20,12 @@ const html = (strings, ...vals) => new Safe(strings.reduce((out, s, i) => out + 
 const join = (arr, fn) => raw(arr.map(fn).join(''));
 
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const bn = (n) => `$${new Intl.NumberFormat('en-GB', { maximumFractionDigits: n >= 100 ? 0 : 1 }).format(n ?? 0)}bn`;
 const pct = (n) => `${Math.round(n * 100)}%`;
-const asDate = (ts) => (ts ? new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z') : null);
+const asDate = (ts) => (ts ? new Date(ts.includes('T') || ts.length === 10 ? ts : ts.replace(' ', 'T') + 'Z') : null);
 const fmtDate = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 const fmtShort = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; };
+const fmtMonth = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'No date'; };
 const ago = (ts) => {
   if (!ts) return 'Never';
   const days = Math.floor((Date.now() - asDate(ts)) / 86_400_000);
@@ -30,6 +34,7 @@ const ago = (ts) => {
 const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const actingAs = () => Number(localStorage.getItem('actingAs')) || null;
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -55,24 +60,35 @@ const formData = (form) => {
 };
 
 // ---------- shared fragments ----------
-const stageChip = (stage) => html`<span class="chip stage ${stage === 'declined' ? 'declined' : ''}">${META.stage_labels[stage] ?? stage}</span>`;
+const stageChip = (stage) => html`<span class="chip stage ${stage === 'declined' ? 'declined' : stage === 'acted' ? 'acted' : ''}">${META.stage_labels[stage] ?? stage}</span>`;
 const bandChip = (e) => html`<span class="band ${e.band}" title="Engagement score ${e.score} of 100">${e.band[0].toUpperCase() + e.band.slice(1)} <span class="num muted">${e.score}</span></span>`;
-const dots = (n) => html`<span class="dots" title="Influence ${n} of 5">${join([1, 2, 3, 4, 5], (i) => `<i class="${i <= n ? 'on' : ''}"></i>`)}</span>`;
+const dots = (n, label = 'Influence') => html`<span class="dots" title="${label} ${n} of 5">${join([1, 2, 3, 4, 5], (i) => `<i class="${i <= n ? 'on' : ''}"></i>`)}</span>`;
 const segLabel = (k) => META.segments[k]?.label ?? k;
 const memberOptions = (selected, blank = 'Unassigned') =>
   raw(`<option value="">${esc(blank)}</option>` + TEAM.filter((m) => m.active).map((m) => `<option value="${m.id}" ${m.id === Number(selected) ? 'selected' : ''}>${esc(m.name)}</option>`).join(''));
+const jurisdictionOptions = (selected, blank = 'None') =>
+  raw(`<option value="">${esc(blank)}</option>` + [...JURIS].sort((a, b) => a.name.localeCompare(b.name)).map((j) => `<option value="${j.id}" ${j.id === Number(selected) ? 'selected' : ''}>${esc(j.name)}</option>`).join(''));
 const optionsFrom = (obj, selected, labelFn = (v) => v) =>
   raw(Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(labelFn(v, k))}</option>`).join(''));
 const listOptions = (arr, selected, labelFn = (v) => v) =>
   raw(arr.map((v) => `<option value="${esc(v)}" ${v === selected ? 'selected' : ''}>${esc(labelFn(v))}</option>`).join(''));
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
+const segmentOptions = (selected) => raw(Object.entries(META.workstreams).map(([wk, ws]) =>
+  `<optgroup label="${esc(ws.label)}">${Object.entries(META.segments).filter(([, s]) => s.workstream === wk)
+    .map(([k, s]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</optgroup>`).join(''));
+const seats = (j) => html`${j.monitoring_board ? raw('<span class="chip ink" title="Member of the IFRS Foundation Monitoring Board">Monitoring Board</span>') : ''}
+  ${j.asaf ? raw('<span class="chip brass" title="Body sits on the Accounting Standards Advisory Forum">ASAF</span>') : ''}
+  ${j.iosco_board ? raw('<span class="chip" title="Regulator sits on the IOSCO Board">IOSCO Board</span>') : ''}`;
+const statusChip = (m) => {
+  const cls = { done: 'stage acted', in_progress: 'stage', at_risk: 'harm', not_started: '' }[m.status];
+  return html`<span class="chip ${cls}">${cap(m.status)}</span>${m.overdue ? raw(' <span class="chip harm">Overdue</span>') : ''}`;
+};
 
 function pageHead(eyebrow, title, lede, actions = '') {
   return html`<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${lede ? raw(`<p class="lede">${esc(lede)}</p>`) : ''}</div><div class="actions">${raw(actions)}</div></header>`;
 }
 
 // ---------- modal ----------
-function openModal(content, onSubmit) {
+function openModal(content, onSubmit, onOpen) {
   const dlg = $('#modal');
   const form = $('#modal-form');
   form.innerHTML = content;
@@ -85,13 +101,69 @@ function openModal(content, onSubmit) {
     } catch (err) { toast(err.message, true); }
   };
   dlg.showModal();
+  onOpen?.(form);
   form.querySelector('input:not([type=hidden]), select, textarea')?.focus();
 }
 const modalFoot = (label) => `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">${esc(label)}</button></div>`;
 
+// ---------- route map ----------
+// The theory of change as a diagram, with live counts on every node.
+function routeMap(d) {
+  const ws = Object.fromEntries(d.workstreams.map((w) => [w.key, w]));
+  const W = 1000, H = 420, nw = 210, nh = 78;
+  const nodes = {
+    proof: { x: 10, y: 14 }, investors: { x: 10, y: 114 }, insurers: { x: 10, y: 214 }, coalition: { x: 10, y: 314 },
+    jurisdictions: { x: 330, y: 84 }, iosco: { x: 330, y: 254 },
+    ifrs: { x: 620, y: 168 },
+  };
+  const goal = { x: 870, y: 138, w: 120, h: 138 };
+  const right = (k) => [nodes[k].x + nw, nodes[k].y + nh / 2];
+  const left = (k) => [nodes[k].x, nodes[k].y + nh / 2];
+  const curve = ([x1, y1], [x2, y2], cls = '') => {
+    const mx = (x1 + x2) / 2;
+    return `<path class="flow ${cls}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}" marker-end="url(#arrow)"/>`;
+  };
+  const edges = [
+    ...['proof', 'investors', 'insurers', 'coalition'].map((k) => curve(right(k), left('jurisdictions'))),
+    curve(right('investors'), left('iosco')), curve(right('insurers'), left('iosco')),
+    curve(right('jurisdictions'), left('ifrs')), curve(right('iosco'), left('ifrs')),
+    curve([nodes.jurisdictions.x + nw / 2, nodes.jurisdictions.y + nh], [nodes.iosco.x + nw / 2, nodes.iosco.y + 6], 'vertical'),
+    curve(right('investors'), [nodes.ifrs.x, nodes.ifrs.y + 14], 'dashed'),
+    curve(right('ifrs'), [goal.x, goal.y + goal.h / 2]),
+  ];
+  const SHORT = { ifrs: 'IASB and Trustees', investors: 'Investors' };
+  const node = (k) => {
+    const w = ws[k];
+    const { x, y } = nodes[k];
+    const share = w.total ? w.acted / w.total : 0;
+    return `<a href="#/pipeline?workstream=${k}"><g class="node phase-${w.phase}">
+      <rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="10"/>
+      <text class="n-title" x="${x + 14}" y="${y + 24}">${esc(SHORT[k] ?? w.label)}</text>
+      <text class="n-sub" x="${x + 14}" y="${y + 44}">${w.total} engaged, ${w.supportive} supportive</text>
+      <rect class="n-track" x="${x + 14}" y="${y + 56}" width="${nw - 28}" height="6" rx="3"/>
+      <rect class="n-fill" x="${x + 14}" y="${y + 56}" width="${Math.max(0, (nw - 28) * share)}" height="6" rx="3"/>
+      <text class="n-count" x="${x + nw - 14}" y="${y + 24}" text-anchor="end">${w.acted} acted</text></g></a>`;
+  };
+  const phaseLabel = (x, t) => `<text class="phase-label" x="${x}" y="${H - 2}">${t}</text>`;
+  return `<svg class="routemap" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="Route map from evidence to the IASB decision">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+    ${edges.join('')}
+    ${Object.keys(nodes).map(node).join('')}
+    <g class="goal-node"><rect x="${goal.x}" y="${goal.y}" width="${goal.w}" height="${goal.h}" rx="12"/>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 34}" text-anchor="middle" class="g-eyebrow">THE GOAL</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 62}" text-anchor="middle" class="g-title">Paragraph</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 86}" text-anchor="middle" class="g-title">1.3 amended</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 114}" text-anchor="middle" class="g-sub">${d.totals.milestones_done} of ${d.totals.milestones_total} milestones</text></g>
+    ${phaseLabel(10, 'BUILD THE EVIDENCE AND THE PRESSURE')}${phaseLabel(330, 'MOVE GOVERNMENTS AND REGULATORS')}${phaseLabel(620, 'THE DECISION')}
+  </svg>`;
+}
+
 // ---------- views ----------
 const routes = [
   [/^\/?$/, 'overview', overview],
+  [/^\/route$/, 'route', routeView],
+  [/^\/jurisdictions$/, 'jurisdictions', jurisdictions],
+  [/^\/jurisdictions\/(\d+)$/, 'jurisdictions', jurisdictionDetail],
   [/^\/stakeholders$/, 'stakeholders', stakeholders],
   [/^\/stakeholders\/(\d+)$/, 'stakeholders', stakeholderDetail],
   [/^\/pipeline$/, 'pipeline', pipeline],
@@ -105,12 +177,13 @@ const routes = [
 
 async function router() {
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
+  const params = new URLSearchParams(qs);
   for (const [re, nav, fn] of routes) {
     const m = (path || '/').match(re);
     if (!m) continue;
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === nav));
     try {
-      await fn(...m.slice(1), new URLSearchParams(qs));
+      await fn(params, ...m.slice(1));
     } catch (err) {
       view.innerHTML = html`<div class="card"><h2>Something went wrong</h2><p class="muted">${err.message}</p></div>`;
     }
@@ -124,46 +197,62 @@ async function router() {
 async function overview() {
   const d = await api('/api/dashboard');
   const t = d.totals;
-  const funnel = (f, cls = '') => {
-    const max = Math.max(1, f.total - f.declined);
-    return html`<div class="funnel">${join(f.stages, (s) => html`
-      <div class="funnel-row"><span class="name">${s.label}</span>
-        <div class="bar ${cls}"><span style="width:${(s.reached / max) * 100}%"></span></div>
-        <span class="figure">${s.reached} <span class="muted">/ ${s.at}</span></span></div>`)}</div>
-      <p class="funnel-foot">Bars show how many have reached each stage. Second figure is how many sit there now. ${f.declined} declined.</p>`;
-  };
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.touches));
+  const next = d.milestones.filter((m) => m.status !== 'done').slice(0, 5);
   const stances = META.stances;
 
   view.innerHTML = html`
-    ${raw(pageHead('Campaign overview', 'Bringing the cost of harm into the accounts', ''))}
-    <section class="hero">
+    ${raw(pageHead('The goal', d.goal.title, ''))}
+    <section class="hero goal">
       <div>
-        <blockquote>Profit is only <em>true and fair</em> when it is stated after the costs a business imposes on everyone else.</blockquote>
-        <cite>The campaign case, drawing on Jeremy Nicholls, The Accounting Paradox (2026). See the Playbook.</cite>
+        <div class="eyebrow">Today, in summary</div>
+        <p class="current">${d.goal.current}</p>
       </div>
       <div>
-        <div class="ledger">
-          <div><span>Reported profit</span><span>10,000</span></div>
-          <div class="harm"><span>Cost of harm left to society</span><span>(3,400)</span></div>
-          <div class="total"><span>Profit after harm</span><span>6,600</span></div>
-        </div>
-        <div class="ledger-caption">Illustrative. The gap is what taxpayers, communities and the planet currently absorb.</div>
+        <div class="eyebrow">The change we want</div>
+        <blockquote>${d.goal.proposed.split('after compensating')[0]}<em>after compensating${d.goal.proposed.split('after compensating')[1]}</em></blockquote>
+        <cite>${d.goal.why}</cite>
       </div>
     </section>
 
     <section class="kpis">
-      <div class="kpi"><div class="label">Stakeholders</div><div class="value">${t.stakeholders}</div><div class="sub">${t.hot} running hot</div></div>
-      <div class="kpi accent"><div class="label">In the accounts</div><div class="value">${t.in_accounts}</div><div class="sub">${t.assured} assured</div></div>
-      <div class="kpi harm"><div class="label">Harm recognised</div><div class="value">${gbp.format(t.provisions)}</div><div class="sub">Provisions reported</div></div>
-      <div class="kpi"><div class="label">Supporters</div><div class="value">${t.supporters}</div><div class="sub">${t.champions} champions</div></div>
-      <div class="kpi"><div class="label">Touches this week</div><div class="value">${t.touches_this_week}</div><div class="sub">Monday to date</div></div>
+      <div class="kpi accent"><div class="label">Proof points</div><div class="value">${t.proof_points}</div><div class="sub">Businesses that have acted</div></div>
+      <div class="kpi"><div class="label">Capital behind it</div><div class="value">${bn(t.aum_bn)}</div><div class="sub">Supportive investors and insurers</div></div>
+      <div class="kpi"><div class="label">Supporters</div><div class="value">${t.supporters}</div><div class="sub">${t.acted} have acted</div></div>
+      <div class="kpi accent"><div class="label">Jurisdictions acting</div><div class="value">${t.jurisdictions_acted}</div><div class="sub">${t.jurisdictions_engaged} engaged</div></div>
+      <div class="kpi"><div class="label">Milestones</div><div class="value">${t.milestones_done}<small> / ${t.milestones_total}</small></div><div class="sub"><a href="#/route">The route</a></div></div>
       <div class="kpi ${t.overdue_tasks ? 'harm' : ''}"><div class="label">Overdue follow-ups</div><div class="value">${t.overdue_tasks}</div><div class="sub"><a href="#/tasks?status=overdue">Review</a></div></div>
     </section>
 
-    <section class="grid g-2">
-      <div class="card"><div class="card-head"><div><h2>Adoption</h2><p>Reporting entities putting the cost of harm in their accounts</p></div></div>${funnel(d.funnels.adoption)}</div>
-      <div class="card"><div class="card-head"><div><h2>Advocacy</h2><p>Regulators, investors, politicians, civil society and the public</p></div></div>${funnel(d.funnels.advocacy, 'brass')}</div>
+    <section class="card">
+      <div class="card-head"><div><h2>How the change happens</h2><p>Evidence and pressure move governments and regulators. They move the IASB. Counts are live. Click a box to open that pipeline.</p></div></div>
+      <div class="routemap-wrap">${raw(routeMap(d))}</div>
+    </section>
+
+    <section class="grid g-main section-gap">
+      <div class="card">
+        <div class="card-head"><div><h2>Next milestones</h2><p>In route order</p></div><a class="btn ghost small" href="#/route">Full route</a></div>
+        ${next.length ? raw(`<ul class="list-plain">${next.map((m) => html`<li><div style="flex:1;min-width:0"><div class="cell-title">${m.title}</div>
+          <div class="cell-sub">${[m.workstream_label, m.owner_name, m.target_date ? `by ${fmtMonth(m.target_date)}` : null].filter(Boolean).join(', ')}</div>
+          ${m.progress !== null ? raw(html`<div class="bar thin" style="margin-top:6px"><span style="width:${m.progress * 100}%"></span></div><span class="cell-sub num">${m.value} of ${m.target_value}</span>`) : ''}</div>
+          <div>${statusChip(m)}</div></li>`).join('')}</ul>`) : raw('<p class="empty">All milestones complete.</p>')}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Jurisdictions to prioritise</h2><p>Governance weight times receptiveness</p></div><a class="btn ghost small" href="#/jurisdictions">All</a></div>
+        <ul class="list-plain">${join(d.jurisdictions.slice(0, 7), (j) => html`<li><div><a href="#/jurisdictions/${j.id}">${j.name}</a><div class="cell-sub">${j.best_stage_label}, ${j.stakeholders} stakeholders</div></div><span class="num priority-pill" title="Priority score">${j.priority}</span></li>`)}</ul>
+      </div>
+    </section>
+
+    <section class="card section-gap">
+      <div class="card-head"><div><h2>Workstreams</h2><p>Where each lever stands. Bar shows the spread across stages.</p></div></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Workstream</th><th style="width:40%">Stage spread</th><th class="num">Engaged</th><th class="num">Supportive</th><th class="num">Acted</th></tr></thead>
+        <tbody>${join(d.workstreams, (w) => html`<tr class="link" data-href="#/pipeline?workstream=${w.key}">
+          <td><div class="cell-title">${w.label}</div><div class="cell-sub">${w.summary}</div></td>
+          <td><div class="spread">${join(w.stages, (s, i) => s.at ? `<span class="s${i}" style="flex:${s.at}" title="${esc(s.label)}: ${s.at}"></span>` : '')}${w.total ? '' : raw('<span class="empty-spread"></span>')}</div></td>
+          <td class="num">${w.total}</td><td class="num">${w.supportive}</td><td class="num"><b>${w.acted}</b></td></tr>`)}</tbody>
+      </table></div>
+      <div class="legend">${join(META.stages, (s, i) => `<span class="s${i}">${esc(META.stage_labels[s])}</span>`)}</div>
     </section>
 
     <section class="grid g-main section-gap">
@@ -194,7 +283,7 @@ async function overview() {
       <div class="card">
         <div class="card-head"><div><h2>How we are doing it</h2><p>Channels, last 90 days</p></div></div>
         ${d.channels.length ? raw(d.channels.map((c) => html`<div style="margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between"><b>${c.label}</b><span class="num muted">${c.touches} touch${c.touches === 1 ? '' : 'es'}, ${pct(c.positive_rate)} positive</span></div>
+          <div style="display:flex;justify-content:space-between;gap:8px"><b>${c.label}</b><span class="num muted">${c.touches} touch${c.touches === 1 ? '' : 'es'}, ${pct(c.positive_rate)} positive</span></div>
           <div class="bar thin"><span style="width:${c.positive_rate * 100}%"></span></div></div>`).join('')) : raw('<p class="empty">No activity logged yet.</p>')}
       </div>
       <div class="card">
@@ -206,7 +295,7 @@ async function overview() {
         <div class="legend"><span>All touches</span><span class="pos">Positive outcome</span></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Recent wins</h2><p>Commitments and adoptions</p></div></div>
+        <div class="card-head"><div><h2>Recent wins</h2><p>Support, commitments and actions</p></div></div>
         ${d.recent_wins.length ? raw(`<ul class="list-plain">${d.recent_wins.map((w) => html`<li><div><a href="#/stakeholders/${w.stakeholder_id}">${w.name}</a><div class="cell-sub">${w.segment_label}, ${fmtDate(w.changed_at)}</div></div>${stageChip(w.to_stage)}</li>`).join('')}</ul>`) : raw('<p class="empty">The first win goes here.</p>')}
       </div>
     </section>
@@ -218,7 +307,7 @@ async function overview() {
           <thead><tr><th>Person</th><th>This week</th><th class="num">Owned</th><th class="num">Wins</th><th>Flags</th></tr></thead>
           <tbody>${join(d.team, (m) => html`<tr class="link" data-href="#/team/${m.id}">
             <td><div class="cell-title">${m.name}</div><div class="cell-sub">${m.role ?? ''}</div></td>
-            <td style="min-width:140px"><div class="bar thin ${m.this_week >= m.weekly_target ? '' : 'brass'}"><span style="width:${Math.min(100, (m.this_week / Math.max(1, m.weekly_target)) * 100)}%"></span></div><span class="num cell-sub">${m.this_week} of ${m.weekly_target}</span></td>
+            <td style="min-width:120px"><div class="bar thin ${m.this_week >= m.weekly_target ? '' : 'brass'}"><span style="width:${Math.min(100, (m.this_week / Math.max(1, m.weekly_target)) * 100)}%"></span></div><span class="num cell-sub">${m.this_week} of ${m.weekly_target}</span></td>
             <td class="num">${m.owned}</td><td class="num">${m.wins}</td>
             <td><div class="flags">${join(m.flags, (f) => html`<span class="chip harm">${f}</span>`)}</div></td></tr>`)}</tbody>
         </table></div>
@@ -230,29 +319,153 @@ async function overview() {
     </section>`;
 }
 
+// ----- route (milestones) -----
+async function routeView() {
+  const list = await api('/api/milestones');
+  const byPhase = {};
+  for (const m of list) {
+    const phase = META.workstreams[m.workstream]?.phase ?? 'decision';
+    (byPhase[phase] ??= []).push(m);
+  }
+  const phases = [['evidence', 'Build the evidence and the pressure'], ['governance', 'Move governments and regulators'], ['decision', 'The decision and the transition']];
+  view.innerHTML = html`
+    ${raw(pageHead('The route', 'Milestones to the amendment', 'Each milestone either moves pressure up the chain or proves the change is workable. Milestones with a metric track themselves from the data. Closing one needs an evidence link.', '<button class="btn" id="add-ms">Add milestone</button>'))}
+    ${join(phases, ([key, label]) => html`<section class="phase-block">
+      <h2 class="phase-title">${label}</h2>
+      <ol class="milestones">${join(byPhase[key] ?? [], (m) => html`<li class="ms ${m.status}">
+        <span class="ms-dot" aria-hidden="true"></span>
+        <div class="ms-body card">
+          <div class="ms-head"><div><span class="ms-seq num">${m.sequence}</span> <b>${m.title}</b></div><div>${statusChip(m)} <button class="btn ghost small" data-ms="${m.id}">Edit</button></div></div>
+          ${m.description ? raw(html`<p class="muted" style="margin:6px 0 0">${m.description}</p>`) : ''}
+          <div class="ms-meta">${[m.workstream_label, m.owner_name ? `Owner: ${m.owner_name}` : 'No owner', m.target_date ? `Target ${fmtMonth(m.target_date)}` : null].filter(Boolean).join('  /  ')}
+            ${m.evidence_url ? raw(html` / <a href="${m.evidence_url}" target="_blank" rel="noopener noreferrer">Evidence</a>`) : ''}</div>
+          ${m.progress !== null ? raw(html`<div class="ms-progress"><div class="bar"><span style="width:${m.progress * 100}%"></span></div><span class="num">${m.metric_label}: ${m.metric === 'aum' ? bn(m.value) : m.value} of ${m.metric === 'aum' ? bn(m.target_value) : m.target_value}</span></div>`) : ''}
+        </div></li>`)}</ol>
+      ${(byPhase[key] ?? []).length ? '' : raw('<p class="empty">No milestones in this phase.</p>')}
+    </section>`)}`;
+  $('#add-ms').onclick = () => milestoneForm(null, list.length ? Math.max(...list.map((m) => m.sequence)) + 1 : 1);
+  view.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => milestoneForm(list.find((m) => m.id === Number(b.dataset.ms))); });
+}
+
+function milestoneForm(m, nextSeq) {
+  openModal(html`<h2>${m ? 'Edit milestone' : 'Add milestone'}</h2>
+    <div class="form-grid">
+      <label class="field full">Title<input name="title" required value="${m?.title ?? ''}"></label>
+      <label class="field">Order<input name="sequence" type="number" min="0" value="${m?.sequence ?? nextSeq}"></label>
+      <label class="field">Workstream<select name="workstream"><option value="">None</option>${optionsFrom(META.workstreams, m?.workstream, (v) => v.label)}</select></label>
+      <label class="field">Status<select name="status">${listOptions(META.milestone_status, m?.status ?? 'not_started', cap)}</select></label>
+      <label class="field">Target date<input name="target_date" type="date" value="${m?.target_date ?? ''}"></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(m?.owner_id)}</select></label>
+      <label class="field">Evidence link <small>needed to mark done</small><input name="evidence_url" type="url" value="${m?.evidence_url ?? ''}"></label>
+      <label class="field">Tracks automatically<select name="metric"><option value="">Nothing, update by hand</option>${optionsFrom(META.metrics, m?.metric)}</select></label>
+      <label class="field">Target value<input name="target_value" type="number" min="0" step="any" value="${m?.target_value ?? ''}"></label>
+      <label class="field full">Description<textarea name="description">${m?.description ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (m) await api(`/api/milestones/${m.id}`, { method: 'PATCH', body: data });
+    else await api('/api/milestones', { method: 'POST', body: data });
+    toast('Saved');
+    router();
+  });
+}
+
+// ----- jurisdictions -----
+async function jurisdictions() {
+  JURIS = await api('/api/jurisdictions');
+  view.innerHTML = html`
+    ${raw(pageHead('Jurisdictions', 'The governance route runs through countries', 'Governments and their regulators sit on the bodies that oversee the IFRS Foundation. Priority is governance weight (Monitoring Board 3, ASAF 2, IOSCO Board 1, plus 1) multiplied by how receptive we judge them to be.', '<button class="btn" id="add-j">Add jurisdiction</button>'))}
+    <div class="card"><div class="table-wrap"><table>
+      <thead><tr><th>Jurisdiction</th><th>Seats</th><th>Receptive</th><th>Stance</th><th>Furthest stage</th><th class="num">Stakeholders</th><th class="num">Acted</th><th>Lead</th><th class="num">Priority</th></tr></thead>
+      <tbody>${JURIS.length ? join(JURIS, (j) => html`<tr class="link" data-href="#/jurisdictions/${j.id}">
+        <td><div class="cell-title">${j.name}</div><div class="cell-sub">${META.ifrs_status[j.ifrs_status]}</div></td>
+        <td><div class="flags">${seats(j)}</div></td><td>${dots(j.receptiveness, 'Receptiveness')}</td><td>${cap(j.stance)}</td>
+        <td>${j.best_stage ? stageChip(j.best_stage) : raw('<span class="muted">No contact</span>')}</td>
+        <td class="num">${j.stakeholders}</td><td class="num"><b>${j.acted}</b></td><td>${j.owner_name ?? raw('<span class="muted">None</span>')}</td>
+        <td class="num"><span class="priority-pill">${j.priority}</span></td></tr>`) : raw('<tr><td colspan="9" class="empty">No jurisdictions yet.</td></tr>')}</tbody>
+    </table></div></div>`;
+  $('#add-j').onclick = () => jurisdictionForm();
+}
+
+function jurisdictionForm(j) {
+  openModal(html`<h2>${j ? 'Edit jurisdiction' : 'Add jurisdiction'}</h2>
+    <div class="form-grid">
+      <label class="field">Name<input name="name" required value="${j?.name ?? ''}"></label>
+      <label class="field">Code<input name="code" value="${j?.code ?? ''}" placeholder="UK, EU, JP"></label>
+      <label class="field">Region<input name="region" value="${j?.region ?? ''}"></label>
+      <label class="field">IFRS status<select name="ifrs_status">${optionsFrom(META.ifrs_status, j?.ifrs_status ?? 'required')}</select></label>
+      <label class="check"><input type="checkbox" name="monitoring_board" ${j?.monitoring_board ? 'checked' : ''}> Monitoring Board seat</label>
+      <label class="check"><input type="checkbox" name="asaf" ${j?.asaf ? 'checked' : ''}> ASAF seat</label>
+      <label class="check"><input type="checkbox" name="iosco_board" ${j?.iosco_board ? 'checked' : ''}> IOSCO Board seat</label>
+      <span></span>
+      <label class="field">Receptiveness <small>1 hostile, 5 likely to lead</small><select name="receptiveness">${listOptions(['1', '2', '3', '4', '5'], String(j?.receptiveness ?? 3))}</select></label>
+      <label class="field">Stance today<select name="stance">${listOptions(META.stances, j?.stance ?? 'neutral', cap)}</select></label>
+      <label class="field">Lead<select name="owner_id">${memberOptions(j?.owner_id)}</select></label>
+      <label class="field full">Key bodies<textarea name="key_bodies" placeholder="Finance ministry, securities regulator, endorsement body, standard setter">${j?.key_bodies ?? ''}</textarea></label>
+      <label class="field full">Our route in<textarea name="route">${j?.route ?? ''}</textarea></label>
+      <label class="field full">Notes<textarea name="notes">${j?.notes ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (j) await api(`/api/jurisdictions/${j.id}`, { method: 'PATCH', body: data });
+    else await api('/api/jurisdictions', { method: 'POST', body: data });
+    JURIS = await api('/api/jurisdictions');
+    toast('Saved');
+    router();
+  });
+}
+
+async function jurisdictionDetail(_, id) {
+  const j = await api(`/api/jurisdictions/${id}`);
+  view.innerHTML = html`
+    <div class="detail-head">
+      <div><div class="eyebrow"><a href="#/jurisdictions">Jurisdictions</a> / ${j.region ?? ''}</div><h1>${j.name}</h1>
+        <div class="meta-line">${seats(j)} <span class="chip">${META.ifrs_status[j.ifrs_status]}</span> ${dots(j.receptiveness, 'Receptiveness')} <span class="muted">${j.owner_name ? `Led by ${j.owner_name}` : 'No lead'}</span></div></div>
+      <div class="actions"><button class="btn" id="add-s">Add stakeholder here</button><button class="btn ghost" id="edit">Edit</button></div>
+    </div>
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi"><div class="label">Priority</div><div class="value">${j.priority}</div><div class="sub">Weight ${j.weight} x receptiveness ${j.receptiveness}</div></div>
+      <div class="kpi"><div class="label">Stakeholders</div><div class="value">${j.stakeholders}</div><div class="sub">${j.supportive} supportive</div></div>
+      <div class="kpi accent"><div class="label">Acted</div><div class="value">${j.acted}</div><div class="sub">Formal actions</div></div>
+      <div class="kpi"><div class="label">Furthest stage</div><div class="value" style="font-size:22px">${j.best_stage_label}</div><div class="sub">${cap(j.stance)} today</div></div>
+    </section>
+    <section class="grid g-main">
+      <div class="card"><div class="card-head"><h2>People and bodies</h2></div>
+        <div class="table-wrap"><table><thead><tr><th>Stakeholder</th><th>Influence</th><th>Stage</th><th>Engagement</th><th>Owner</th></tr></thead>
+        <tbody>${j.stakeholders_list.length ? join(j.stakeholders_list, (s) => html`<tr class="link" data-href="#/stakeholders/${s.id}">
+          <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.segment_label}</div></td><td>${dots(s.influence)}</td><td>${stageChip(s.stage)}</td><td>${bandChip(s.engagement)}</td><td>${s.owner_name ?? ''}</td></tr>`)
+          : raw('<tr><td colspan="5" class="empty">Nobody mapped yet. Start with the finance ministry, the securities regulator and the endorsement body.</td></tr>')}</tbody></table></div></div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Our route in</h2></div><p style="white-space:pre-wrap;margin:0">${j.route ?? 'Not written yet.'}</p></div>
+        <div class="card"><div class="card-head"><h2>Key bodies</h2></div><p style="white-space:pre-wrap;margin:0">${j.key_bodies ?? 'Not mapped yet.'}</p></div>
+        ${j.notes ? raw(html`<div class="card"><div class="card-head"><h2>Notes</h2></div><p style="white-space:pre-wrap;margin:0">${j.notes}</p></div>`) : ''}
+      </div>
+    </section>`;
+  $('#edit').onclick = () => jurisdictionForm(j);
+  $('#add-s').onclick = () => stakeholderForm(null, { jurisdiction_id: j.id, segment: 'government' });
+}
+
 // ----- stakeholders list -----
 async function stakeholders(params) {
-  const filters = { q: params.get('q') ?? '', segment: params.get('segment') ?? '', stage: params.get('stage') ?? '', owner: params.get('owner') ?? '', band: params.get('band') ?? '' };
+  const filters = { q: params.get('q') ?? '', workstream: params.get('workstream') ?? '', segment: params.get('segment') ?? '', jurisdiction: params.get('jurisdiction') ?? '', stage: params.get('stage') ?? '', owner: params.get('owner') ?? '', band: params.get('band') ?? '' };
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
   const rows = await api(`/api/stakeholders?${qs}`);
-  const allStages = [...new Set(Object.values(META.tracks).flat()), 'declined'];
 
   view.innerHTML = html`
-    ${raw(pageHead('Stakeholders', 'Everyone we need to move', 'Organisations and individuals across both tracks. Click a row to open the record, log a conversation or move the stage.', '<button class="btn" id="add-stakeholder">Add stakeholder</button>'))}
+    ${raw(pageHead('Stakeholders', 'Everyone we need to move', 'Organisations and individuals across all seven workstreams. Open a record to log a conversation or move the stage.', '<button class="btn" id="add-stakeholder">Add stakeholder</button>'))}
     <form class="filters" id="filters">
       <input type="search" name="q" placeholder="Search name, country or notes" value="${filters.q}">
-      <select name="segment"><option value="">All groups</option>${optionsFrom(META.segments, filters.segment, (v) => v.label)}</select>
-      <select name="stage"><option value="">All stages</option>${listOptions(allStages, filters.stage, (s) => META.stage_labels[s])}</select>
+      <select name="workstream"><option value="">All workstreams</option>${optionsFrom(META.workstreams, filters.workstream, (v) => v.label)}</select>
+      <select name="jurisdiction">${jurisdictionOptions(filters.jurisdiction, 'All jurisdictions')}</select>
+      <select name="stage"><option value="">All stages</option>${listOptions(META.all_stages, filters.stage, (s) => META.stage_labels[s])}</select>
       <select name="owner">${memberOptions(filters.owner, 'All owners')}</select>
       <select name="band"><option value="">Any engagement</option>${listOptions(['hot', 'warm', 'cold'], filters.band, cap)}</select>
     </form>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Stakeholder</th><th>Group</th><th>Influence</th><th>Stance</th><th>Stage</th><th>Engagement</th><th>Owner</th><th>Last touch</th></tr></thead>
+      <thead><tr><th>Stakeholder</th><th>Workstream</th><th>Jurisdiction</th><th>Influence</th><th>Stance</th><th>Stage</th><th>Engagement</th><th>Owner</th><th>Last touch</th></tr></thead>
       <tbody>${rows.length ? join(rows, (s) => html`<tr class="link" data-href="#/stakeholders/${s.id}">
-        <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.country ?? ''}${s.contact_count ? `, ${s.contact_count} contact${s.contact_count > 1 ? 's' : ''}` : ''}</div></td>
-        <td>${s.segment_label}</td><td>${dots(s.influence)}</td><td>${cap(s.stance)}</td><td>${stageChip(s.stage)}</td>
+        <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.segment_label}${s.aum_bn ? `, ${bn(s.aum_bn)}` : ''}</div></td>
+        <td>${s.workstream_label}</td><td>${s.jurisdiction_name ?? raw('<span class="muted">Global</span>')}</td><td>${dots(s.influence)}</td><td>${cap(s.stance)}</td><td>${stageChip(s.stage)}</td>
         <td>${bandChip(s.engagement)}</td><td>${s.owner_name ?? raw('<span class="muted">Unassigned</span>')}</td><td class="muted">${ago(s.last_touch)}</td></tr>`)
-        : raw('<tr><td colspan="8" class="empty">No stakeholders match.</td></tr>')}</tbody>
+        : raw('<tr><td colspan="9" class="empty">No stakeholders match.</td></tr>')}</tbody>
     </table></div></div>`;
 
   const f = $('#filters');
@@ -262,22 +475,23 @@ async function stakeholders(params) {
   f.q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 350); });
   f.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
   if (filters.q) { f.q.focus(); f.q.setSelectionRange(f.q.value.length, f.q.value.length); }
-  $('#add-stakeholder').onclick = () => stakeholderForm();
+  $('#add-stakeholder').onclick = () => stakeholderForm(null, { segment: filters.workstream ? Object.keys(META.segments).find((k) => META.segments[k].workstream === filters.workstream) : undefined });
 }
 
-function stakeholderForm(existing) {
-  const s = existing ?? { kind: 'organisation', influence: 3, stance: 'neutral', segment: 'company', owner_id: actingAs() };
+function stakeholderForm(existing, defaults = {}) {
+  const s = existing ?? { kind: 'organisation', influence: 3, stance: 'neutral', segment: 'investor_institutional', owner_id: actingAs(), ...Object.fromEntries(Object.entries(defaults).filter(([, v]) => v !== undefined)) };
   openModal(html`
     <h2>${existing ? 'Edit stakeholder' : 'Add stakeholder'}</h2>
     <div class="form-grid">
       <label class="field full">Name<input name="name" required value="${s.name ?? ''}"></label>
-      <label class="field">Group<select name="segment">${optionsFrom(META.segments, s.segment, (v) => v.label)}</select></label>
-      <label class="field">Type<select name="kind">${listOptions(['organisation', 'individual'], s.kind, cap)}</select></label>
+      <label class="field">Group<select name="segment">${segmentOptions(s.segment)}</select></label>
+      <label class="field">Jurisdiction<select name="jurisdiction_id">${jurisdictionOptions(s.jurisdiction_id, 'Global or none')}</select></label>
       <label class="field">Influence <small>1 low, 5 decisive</small><select name="influence">${listOptions(['1', '2', '3', '4', '5'], String(s.influence))}</select></label>
       <label class="field">Stance today<select name="stance">${listOptions(META.stances, s.stance, cap)}</select></label>
       <label class="field">Owner<select name="owner_id">${memberOptions(s.owner_id)}</select></label>
-      <label class="field">Country<input name="country" value="${s.country ?? ''}"></label>
-      <label class="field full">Website<input name="website" type="url" value="${s.website ?? ''}"></label>
+      <label class="field">Type<select name="kind">${listOptions(['organisation', 'individual'], s.kind, cap)}</select></label>
+      <label class="field">Assets (USD bn) <small>investors and insurers</small><input name="aum_bn" type="number" min="0" step="any" value="${s.aum_bn ?? ''}"></label>
+      <label class="field">Website<input name="website" type="url" value="${s.website ?? ''}"></label>
       ${existing ? raw(html`<label class="field full">Our ask<textarea name="ask">${s.ask ?? ''}</textarea></label>`) : ''}
       <label class="field full">Notes<textarea name="notes">${s.notes ?? ''}</textarea></label>
     </div>${raw(modalFoot(existing ? 'Save' : 'Add'))}`,
@@ -295,31 +509,32 @@ function stakeholderForm(existing) {
 }
 
 // ----- stakeholder detail -----
-async function stakeholderDetail(id) {
+async function stakeholderDetail(_, id) {
   const s = await api(`/api/stakeholders/${id}`);
-  const trackStages = META.tracks[s.track];
-  const currentIdx = trackStages.indexOf(s.stage);
-  const isAdoption = s.track === 'adoption';
+  const currentIdx = META.stages.indexOf(s.stage);
 
   view.innerHTML = html`
     <div class="detail-head">
       <div>
-        <div class="eyebrow"><a href="#/stakeholders">Stakeholders</a> / ${s.segment_label}</div>
+        <div class="eyebrow"><a href="#/stakeholders">Stakeholders</a> / <a href="#/pipeline?workstream=${s.workstream}">${s.workstream_label}</a> / ${s.segment_label}</div>
         <h1>${s.name}</h1>
         <div class="meta-line">${stageChip(s.stage)} ${bandChip(s.engagement)} <span class="chip">${cap(s.stance)}</span> ${dots(s.influence)}
+          ${s.jurisdiction ? raw(html`<a class="chip ink" href="#/jurisdictions/${s.jurisdiction.id}">${s.jurisdiction.name}</a>`) : ''}
+          ${s.aum_bn ? raw(html`<span class="chip brass">${bn(s.aum_bn)} assets</span>`) : ''}
           <span class="muted">${s.owner ? `Owned by ${s.owner.name}` : 'No owner'}</span></div>
       </div>
       <div class="actions"><button class="btn" id="log">Log engagement</button><button class="btn ghost" id="edit">Edit</button><button class="btn ghost" id="del">Delete</button></div>
     </div>
 
     <nav class="stepper" aria-label="Campaign stage">
-      ${join(trackStages, (st, i) => html`<button class="step ${i < currentIdx ? 'done' : ''} ${st === s.stage ? 'current' : ''}" data-stage="${st}"><small>Stage ${i + 1}</small><span>${META.stage_labels[st]}</span></button>`)}
+      ${join(META.stages, (st, i) => html`<button class="step ${i < currentIdx ? 'done' : ''} ${st === s.stage ? 'current' : ''}" data-stage="${st}"><small>Stage ${i + 1}</small><span>${META.stage_labels[st]}</span></button>`)}
       <button class="step decline ${s.stage === 'declined' ? 'current' : ''}" data-stage="declined"><small>Closed</small><span>Declined</span></button>
     </nav>
 
     <section class="grid g-main">
       <div class="grid" style="align-content:start">
-        <div class="card"><div class="card-head"><h2>Our ask</h2></div><p class="ask">${s.ask ?? META.segments[s.segment].ask}</p></div>
+        <div class="card"><div class="card-head"><h2>Our ask</h2></div><p class="ask">${s.ask ?? META.segments[s.segment].ask}</p>
+          <p class="muted" style="margin:14px 0 0;font-size:12.5px">Counts as acted when: ${s.acted_definition}.</p></div>
         <div class="card">
           <div class="card-head"><div><h2>Engagement</h2><p>${s.activities.length} logged</p></div></div>
           ${s.activities.length ? raw(`<ul class="timeline">${s.activities.map((a) => html`<li>
@@ -336,15 +551,16 @@ async function stakeholderDetail(id) {
       </div>
 
       <div class="grid" style="align-content:start">
-        ${isAdoption ? raw(html`<div class="card"><div class="card-head"><h2>In the accounts</h2></div>
-          ${s.accounts_period ? raw(html`<dl class="facts">
-            <dt>Period</dt><dd>${s.accounts_period}</dd>
-            <dt>Harm recognised</dt><dd>${s.harm_area ?? ''}</dd>
-            <dt>Method</dt><dd>${META.recognition_methods[s.recognition_method] ?? ''}</dd>
-            <dt>Amount</dt><dd class="num">${s.provision_amount != null ? gbp.format(s.provision_amount) : 'Not stated'}</dd>
-            <dt>Evidence</dt><dd>${s.evidence_url ? raw(html`<a href="${s.evidence_url}" target="_blank" rel="noopener noreferrer">Open source</a>`) : 'Not yet linked'}</dd>
-            <dt>Assured</dt><dd>${s.verifier ? `${s.verifier.name}, ${fmtDate(s.verified_at)}` : 'Not yet'}</dd></dl>`)
-            : raw('<p class="muted">Nothing recognised yet. Move to "In the accounts" when the financial statements carry the cost of harm.</p>')}</div>`) : ''}
+        <div class="card ${s.stage === 'acted' ? 'acted-card' : ''}"><div class="card-head"><h2>What they did</h2></div>
+          ${s.stage === 'acted' ? raw(html`<dl class="facts">
+            <dt>Action</dt><dd>${META.action_types[s.action_type] ?? ''}</dd>
+            <dt>Date</dt><dd>${fmtDate(s.action_date)}</dd>
+            <dt>Summary</dt><dd>${s.action_summary ?? ''}</dd>
+            ${s.harm_area ? raw(html`<dt>Harm</dt><dd>${s.harm_area}</dd>`) : ''}
+            ${s.amount != null ? raw(html`<dt>Amount</dt><dd class="num">${gbp.format(s.amount)}</dd>`) : ''}
+            <dt>Evidence</dt><dd><a href="${s.evidence_url}" target="_blank" rel="noopener noreferrer">Open source</a></dd>
+            <dt>Checked by</dt><dd>${s.verifier ? `${s.verifier.name}, ${fmtDate(s.verified_at)}` : ''}</dd></dl>`)
+            : raw(html`<p class="muted" style="margin:0">Not yet. Move to Acted when there is public evidence that they ${s.acted_definition.charAt(0).toLowerCase() + s.acted_definition.slice(1)}.</p>`)}</div>
         <div class="card">
           <div class="card-head"><h2>People</h2><button class="btn ghost small" id="add-contact">Add</button></div>
           ${s.contacts.length ? join(s.contacts, (c) => html`<div class="contact"><div><div class="cell-title">${c.name} ${c.decision_maker ? raw('<span class="chip brass">Decision maker</span>') : ''} ${c.opted_out ? raw('<span class="chip harm">Opted out</span>') : ''}</div>
@@ -355,7 +571,7 @@ async function stakeholderDetail(id) {
           ${s.tasks.length ? raw(`<ul class="list-plain">${s.tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Nothing scheduled.</p>')}
         </div>
         <div class="card"><div class="card-head"><h2>Record</h2></div><dl class="facts">
-          <dt>Type</dt><dd>${cap(s.kind)}</dd><dt>Country</dt><dd>${s.country ?? ''}</dd>
+          <dt>Type</dt><dd>${cap(s.kind)}</dd><dt>Jurisdiction</dt><dd>${s.jurisdiction?.name ?? 'Global'}</dd>
           <dt>Website</dt><dd>${s.website ? raw(html`<a href="${s.website}" target="_blank" rel="noopener noreferrer">${s.website}</a>`) : ''}</dd>
           <dt>Added</dt><dd>${fmtDate(s.created_at)}</dd><dt>Notes</dt><dd style="white-space:pre-wrap">${s.notes ?? ''}</dd></dl></div>
       </div>
@@ -378,23 +594,20 @@ async function stakeholderDetail(id) {
 
 function stageForm(s, to) {
   let gate = '';
-  if (to === 'in_accounts') {
-    gate = html`<div class="gate">Record what the financial statements now carry. This is the campaign's core result, so be specific.</div>
+  if (to === 'acted') {
+    const proof = s.workstream === 'proof';
+    gate = html`<div class="gate">Acted means: ${s.acted_definition}. The evidence base is only as strong as its weakest claim, so link the public source and have someone other than the owner check it.</div>
       <div class="form-grid">
-        <label class="field">Accounts period<input name="accounts_period" required placeholder="FY2026" value="${s.accounts_period ?? ''}"></label>
-        <label class="field">Recognition method<select name="recognition_method" required>${optionsFrom(META.recognition_methods, s.recognition_method)}</select></label>
-        <label class="field full">Harm recognised<input name="harm_area" required placeholder="For example: river pollution remediation" value="${s.harm_area ?? ''}"></label>
-        <label class="field">Amount (GBP)<input name="provision_amount" type="number" min="0" step="1" value="${s.provision_amount ?? ''}"></label>
-        <label class="field">Evidence link<input name="evidence_url" type="url" placeholder="Link to the published note" value="${s.evidence_url ?? ''}"></label>
-      </div>`;
-  } else if (to === 'assured') {
-    gate = html`<div class="gate">Assurance needs a second pair of eyes. The verifier must not be the relationship owner and must have read the published accounts.</div>
-      <div class="form-grid">
-        <label class="field">Verified by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>
-        <label class="field">Evidence link<input name="evidence_url" type="url" required value="${s.evidence_url ?? ''}"></label>
+        <label class="field">What they did<select name="action_type" required>${optionsFrom(META.action_types, proof ? 'provision' : 'public_statement')}</select></label>
+        <label class="field">When<input name="action_date" type="date" value="${today()}"></label>
+        <label class="field full">Summary<textarea name="action_summary" required placeholder="What exactly did they say or do, in one or two sentences"></textarea></label>
+        <label class="field full">Evidence link<input name="evidence_url" type="url" required placeholder="Annual report note, letter, statement or minutes"></label>
+        ${proof ? raw(html`<label class="field">Harm addressed<input name="harm_area" required placeholder="For example: river pollution"></label>
+        <label class="field">Amount (GBP) <small>if stated</small><input name="amount" type="number" min="0" step="1"></label>`) : ''}
+        <label class="field">Checked by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>
       </div>`;
   } else if (to === 'declined') {
-    gate = html`<label class="field">Why did they decline?<textarea name="decline_reason" required></textarea></label>`;
+    gate = html`<label class="field">Why did they decline or oppose?<textarea name="decline_reason" required></textarea></label>`;
   }
   openModal(html`<h2>Move to ${META.stage_labels[to]}</h2>${raw(gate)}
     <label class="field">Note <small>optional</small><input name="note"></label>${raw(modalFoot('Move'))}`,
@@ -496,33 +709,34 @@ async function tasks(params) {
 
 // ----- pipeline -----
 async function pipeline(params) {
-  const track = params.get('track') ?? 'adoption';
-  const rows = await api(`/api/stakeholders?track=${track}`);
-  const stages = [...META.tracks[track], 'declined'];
+  const wk = META.workstreams[params.get('workstream')] ? params.get('workstream') : 'investors';
+  const ws = META.workstreams[wk];
+  const rows = await api(`/api/stakeholders?workstream=${wk}`);
+  const stages = [...META.stages, 'declined'];
   view.innerHTML = html`
-    ${raw(pageHead('Pipeline', track === 'adoption' ? 'From first contact to assured accounts' : 'From first contact to public champion', track === 'adoption' ? 'Reporting entities. Success is the cost of harm recognised in published financial statements and checked by a second person.' : 'Everyone whose voice makes adoption normal. Success is public support.',
-      `<a class="btn ${track === 'adoption' ? '' : 'ghost'}" href="#/pipeline?track=adoption">Adoption</a><a class="btn ${track === 'advocacy' ? '' : 'ghost'}" href="#/pipeline?track=advocacy">Advocacy</a>`))}
+    ${raw(pageHead('Pipeline', ws.label, `${ws.summary} Acted means: ${ws.acted.charAt(0).toLowerCase() + ws.acted.slice(1)}.`))}
+    <nav class="tabs">${join(Object.entries(META.workstreams), ([k, w]) => html`<a class="${k === wk ? 'active' : ''}" href="#/pipeline?workstream=${k}">${w.label}</a>`)}</nav>
     <div class="board">${join(stages, (st) => {
       const items = rows.filter((r) => r.stage === st);
-      const cls = META.success_stages[track].includes(st) ? 'success' : st === 'declined' ? 'declined' : '';
+      const cls = st === 'acted' ? 'success' : st === 'declined' ? 'declined' : '';
       return html`<div class="column ${cls}"><div class="column-head"><h3>${META.stage_labels[st]}</h3><span class="num muted">${items.length}</span></div>
         ${join(items, (s) => html`<div class="tile" data-href="#/stakeholders/${s.id}">
           <div class="cell-title">${s.name}</div>
-          <div class="row"><span class="cell-sub">${s.segment_label}</span>${dots(s.influence)}</div>
-          <div class="row">${bandChip(s.engagement)}<span class="cell-sub">${s.owner_name ?? ''}</span></div></div>`)}</div>`;
+          <div class="row"><span class="cell-sub">${s.jurisdiction_name ?? s.segment_label}</span>${dots(s.influence)}</div>
+          <div class="row">${bandChip(s.engagement)}<span class="cell-sub">${s.aum_bn ? bn(s.aum_bn) : s.owner_name ?? ''}</span></div></div>`)}</div>`;
     })}</div>`;
 }
 
 // ----- activity log -----
 async function activityLog(params) {
-  const filters = { member: params.get('member') ?? '', channel: params.get('channel') ?? '', segment: params.get('segment') ?? '' };
+  const filters = { member: params.get('member') ?? '', channel: params.get('channel') ?? '', workstream: params.get('workstream') ?? '' };
   const list = await api(`/api/activities?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v))}&limit=200`);
   view.innerHTML = html`
     ${raw(pageHead('Engagement log', 'Every conversation, in one place', 'Log from the stakeholder record so stage, engagement score and follow-ups update together.'))}
     <form class="filters" id="filters">
       <select name="member">${memberOptions(filters.member, 'Whole team')}</select>
       <select name="channel"><option value="">All channels</option>${optionsFrom(META.channels, filters.channel)}</select>
-      <select name="segment"><option value="">All groups</option>${optionsFrom(META.segments, filters.segment, (v) => v.label)}</select>
+      <select name="workstream"><option value="">All workstreams</option>${optionsFrom(META.workstreams, filters.workstream, (v) => v.label)}</select>
     </form>
     <div class="card"><div class="table-wrap"><table>
       <thead><tr><th>When</th><th>Stakeholder</th><th>Channel</th><th>Outcome</th><th>By</th><th>Summary</th></tr></thead>
@@ -559,7 +773,7 @@ function memberForm(m) {
       <label class="field">Name<input name="name" required value="${m?.name ?? ''}"></label>
       <label class="field">Email<input name="email" type="email" value="${m?.email ?? ''}"></label>
       <label class="field">Role<input name="role" value="${m?.role ?? ''}"></label>
-      <label class="field">Focus group<select name="focus_segment"><option value="">None</option>${optionsFrom(META.segments, m?.focus_segment, (v) => v.label)}</select></label>
+      <label class="field">Focus workstream<select name="focus_segment"><option value="">None</option>${optionsFrom(META.workstreams, m?.focus_segment, (v) => v.label)}</select></label>
       <label class="field">Weekly touch target<input name="weekly_target" type="number" min="0" value="${m?.weekly_target ?? 15}"></label>
       ${m ? raw(`<label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Active</label>`) : ''}
     </div>${raw(modalFoot('Save'))}`,
@@ -572,13 +786,13 @@ function memberForm(m) {
   });
 }
 
-async function memberDetail(id) {
+async function memberDetail(_, id) {
   const m = await api(`/api/team/${id}`);
   const maxW = Math.max(1, m.weekly_target, ...m.weekly.map((w) => w.n));
   view.innerHTML = html`
     <div class="detail-head">
       <div><div class="eyebrow"><a href="#/team">Team</a></div><h1>${m.name}</h1>
-        <div class="meta-line"><span class="chip">${m.role ?? 'No role set'}</span>${m.focus_segment ? raw(html`<span class="chip brass">${segLabel(m.focus_segment)}</span>`) : ''}<span class="muted">Target ${m.weekly_target} touches a week</span></div></div>
+        <div class="meta-line"><span class="chip">${m.role ?? 'No role set'}</span>${m.focus_segment ? raw(html`<span class="chip brass">${META.workstreams[m.focus_segment]?.label ?? ''}</span>`) : ''}<span class="muted">Target ${m.weekly_target} touches a week</span></div></div>
       <div class="actions"><button class="btn" id="checkin">Record check-in</button><button class="btn ghost" id="edit">Edit</button></div>
     </div>
     <section class="grid g-main">
@@ -591,11 +805,11 @@ async function memberDetail(id) {
             : raw('<p class="empty">No check-ins yet. Book one this week.</p>')}</div>
       </div>
       <div class="grid" style="align-content:start">
-        <div class="card"><div class="card-head"><div><h2>Output</h2><p>Touches per week, last 12 weeks. Line is target.</p></div></div>
-          <div class="spark" style="position:relative">${join(m.weekly, (w) => html`<div class="col"><div class="stack" style="height:${(w.n / maxW) * 100}%"><i class="pos" style="flex:1"></i></div><small>${fmtShort(w.week)}</small></div>`)}
-          <div style="position:absolute;left:0;right:0;bottom:calc(${(m.weekly_target / maxW) * 100}% * .82 + 18px);border-top:1px dashed var(--brass)"></div></div></div>
+        <div class="card"><div class="card-head"><div><h2>Output</h2><p>Touches per week, last 12 weeks</p></div></div>
+          <div class="spark">${join(m.weekly, (w) => html`<div class="col"><div class="stack" style="height:${(w.n / maxW) * 100}%"><i class="pos" style="flex:1"></i></div><small>${fmtShort(w.week)}</small></div>`)}</div></div>
         <div class="card"><div class="card-head"><h2>Open follow-ups</h2></div>${m.open_tasks.length ? raw(`<ul class="list-plain">${m.open_tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Clear.</p>')}</div>
         <div class="card"><div class="card-head"><h2>Relationships owned</h2></div>${m.owned.length ? raw(`<ul class="list-plain">${m.owned.map((s) => html`<li><a href="#/stakeholders/${s.id}">${s.name}</a>${stageChip(s.stage)}</li>`).join('')}</ul>`) : raw('<p class="empty">None.</p>')}</div>
+        ${m.jurisdictions.length ? raw(html`<div class="card"><div class="card-head"><h2>Jurisdictions led</h2></div><ul class="list-plain">${join(m.jurisdictions, (j) => html`<li><a href="#/jurisdictions/${j.id}">${j.name}</a></li>`)}</ul></div>`) : ''}
       </div>
     </section>`;
   $('#edit').onclick = () => memberForm(m);
@@ -626,27 +840,46 @@ function checkinForm(m) {
 // ----- playbook -----
 async function playbook() {
   const d = await api('/api/dashboard');
-  const bySeg = Object.fromEntries(d.segments.map((s) => [s.segment, s]));
+  const byWs = Object.fromEntries(d.workstreams.map((w) => [w.key, w]));
+  const P = PLAYBOOK;
   view.innerHTML = html`
-    ${raw(pageHead('Playbook', 'The argument, and the ask for each audience', ''))}
-    <section class="card" style="margin-bottom:24px">
-      <div class="playbook-intro">
-        <p>Financial accounting decides what counts as profit. Costs a business imposes on people and the environment that it is not made to carry fall outside reported profit and are absorbed by society instead: by communities, by public services and ultimately by taxpayers. Capital then flows towards activity that looks profitable only because part of its cost sits elsewhere.</p>
-        <p>The paradox is that accounting also holds part of the remedy. Company law already requires accounts to give a true and fair view, and existing standards such as IAS 37 already require provisions for constructive obligations. Read properly, these tools can bring material costs of harm into the accounts without waiting for new legislation.</p>
-        <p>That is why the campaign runs on two tracks. Adoption asks reporting entities to recognise the cost of harm in their financial statements now. Advocacy builds the coalition that makes adoption normal: regulators and standard setters who interpret the rules, investors and auditors who apply pressure at the point of reporting, and politicians, civil society, human rights advocates and the public who create the demand.</p>
-        <p>The prize is wider than better accounts. Prices that reflect real costs make markets allocate capital more efficiently, reduce the bill that falls to the public purse, and give every stakeholder a clearer view of who is creating value and who is extracting it.</p>
-      </div>
-      <p class="reference">Reference: Jeremy Nicholls, The Accounting Paradox: How financial accounting is damaging the world (but can help repair it), Practical Inspiration Publishing, 2026. Nicholls is a co-founder of Social Value International and its True and Fair Project. The summary above is the campaign's own framing; check wording against the book before quoting it externally.</p>
+    ${raw(pageHead('Playbook', 'The argument, the route and the ask', ''))}
+    <section class="hero goal" style="margin-bottom:24px">
+      <div><div class="eyebrow">Today, in summary</div><p class="current">${META.goal.current}</p></div>
+      <div><div class="eyebrow">The change we want</div><blockquote>${META.goal.proposed}</blockquote><cite>${META.goal.why}</cite></div>
     </section>
-    <section class="grid g-3">${join(Object.entries(META.segments), ([k, seg]) => {
-      const stat = bySeg[k] ?? { total: 0, wins: 0 };
+    <section class="card" style="margin-bottom:24px">
+      <div class="card-head"><h2>The argument</h2></div>
+      <div class="playbook-intro">${join(P.argument, (p) => html`<p>${p}</p>`)}</div>
+    </section>
+    <section class="grid g-2" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><h2>How the IASB changes the framework</h2></div>
+        <ol class="steps">${join(P.process, (s) => html`<li><b>${s.step}</b><span>${s.detail}</span></li>`)}</ol></div>
+      <div class="card"><div class="card-head"><h2>Dates that matter</h2></div>
+        <ul class="list-plain">${join(P.dates, (x) => html`<li><div><div class="cell-title">${x.what}</div><div class="cell-sub">${x.note ?? ''}</div></div><span class="chip brass">${x.when}</span></li>`)}</ul></div>
+    </section>
+    <h2 style="margin:8px 0 14px">The ask, by audience</h2>
+    <section class="grid g-3" style="margin-bottom:24px">${join(Object.entries(META.workstreams), ([k, ws]) => {
+      const stat = byWs[k] ?? { total: 0, acted: 0 };
+      const segs = Object.entries(META.segments).filter(([, s]) => s.workstream === k);
       return html`<article class="card segment-card">
-        <div class="eyebrow">${seg.track === 'adoption' ? 'Adoption track' : 'Advocacy track'}</div>
-        <h3>${seg.label}</h3>
-        <div class="cell-sub">${stat.total} in campaign, ${stat.wins} won</div>
-        <p class="ask">${seg.ask}</p>
-        <a class="btn ghost small" style="margin-top:14px" href="#/stakeholders?segment=${k}">View stakeholders</a></article>`;
-    })}</section>`;
+        <div class="eyebrow">${ws.phase === 'evidence' ? 'Evidence and pressure' : ws.phase === 'governance' ? 'Governance route' : 'Decision'}</div>
+        <h3>${ws.label}</h3>
+        <div class="cell-sub">${stat.total} in campaign, ${stat.acted} acted</div>
+        ${P.messages[k] ? raw(html`<p class="ask">${P.messages[k]}</p>`) : ''}
+        <ul class="asks">${join(segs, ([, s]) => html`<li><b>${s.label}.</b> ${s.ask}</li>`)}</ul>
+        <a class="btn ghost small" style="margin-top:14px" href="#/pipeline?workstream=${k}">Open pipeline</a></article>`;
+    })}</section>
+    <section class="card" style="margin-bottom:24px">
+      <div class="card-head"><div><h2>What they will say, and our answer</h2><p>Prepare for these in every IASB, regulator and preparer meeting</p></div></div>
+      <div class="table-wrap"><table><thead><tr><th style="width:40%">Objection</th><th>Response</th></tr></thead>
+      <tbody>${join(P.objections, (o) => html`<tr><td><b>${o.objection}</b></td><td>${o.response}</td></tr>`)}</tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Sources</h2></div>
+      <ul class="sources">${join(P.sources, (s) => html`<li>${s.label}${s.url ? raw(html` <a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.url.replace(/^https?:\/\//, '').slice(0, 70)}</a>`) : ''}</li>`)}</ul>
+      <p class="reference">${P.caveat}</p>
+    </section>`;
 }
 
 // ----- import / export -----
@@ -656,14 +889,14 @@ async function importExport() {
     <section class="grid g-2">
       <div class="card">
         <div class="card-head"><div><h2>Import stakeholders</h2><p>CSV with a header row. Required columns: name, segment.</p></div></div>
-        <p class="muted">Optional columns: kind, country, influence, stance, owner (name or email), website, notes, contact_name, contact_role, contact_email, contact_phone. Segment may be the key or the label, for example "investor" or "Institutional investor".</p>
+        <p class="muted">Optional columns: kind, jurisdiction (name or code, must exist), influence, stance, owner (name or email), aum_bn, website, notes, contact_name, contact_role, contact_email, contact_phone. Segment may be the key or the label, for example "insurer" or "Institutional investor".</p>
         <input type="file" id="file" accept=".csv,text/csv">
-        <textarea id="csv" style="margin-top:12px;min-height:160px;font-family:var(--mono);font-size:12px" placeholder="name,segment,influence,stance,owner&#10;Example Pension Fund,investor,5,neutral,Sam Okafor"></textarea>
+        <textarea id="csv" style="margin-top:12px;min-height:160px;font-family:var(--mono);font-size:12px" placeholder="name,segment,jurisdiction,influence,stance,aum_bn&#10;Example Pension Fund,Institutional investor,UK,5,neutral,80"></textarea>
         <div class="actions" style="margin-top:12px"><button class="btn" id="run-import">Import</button></div>
         <div id="import-result"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Export</h2><p>Every stakeholder with stage, adoption detail and assurance.</p></div></div>
+        <div class="card-head"><div><h2>Export</h2><p>Every stakeholder with stage, jurisdiction, assets and evidence of action.</p></div></div>
         <a class="btn" href="/api/export/stakeholders.csv">Download CSV</a>
         <p class="muted" style="margin-top:16px">Contact details are not included in the export. Personal data stays in the system.</p>
       </div>
@@ -695,5 +928,5 @@ $('#acting-as').addEventListener('change', (e) => { localStorage.setItem('acting
 window.addEventListener('hashchange', router);
 
 META = await api('/api/meta');
-await loadTeam();
+[JURIS] = await Promise.all([api('/api/jurisdictions'), loadTeam()]);
 router();

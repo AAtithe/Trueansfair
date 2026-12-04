@@ -1,86 +1,94 @@
-// Campaign domain: who we engage, what we ask of them, and how progress is measured.
-// Two tracks:
-//   adoption  - reporting entities bringing the cost of harm into their own accounts
-//   advocacy  - everyone whose support makes that normal: regulators, investors,
-//               politicians, civil society, human rights groups, the public
+// Campaign domain. One goal, seven workstreams, one stage ladder.
+//
+// The goal is a single sentence change to the IFRS Conceptual Framework. Everything else
+// exists to create the pressure that gets it made: proof that it can be done, investors and
+// insurers saying it must be done, and jurisdictions and IOSCO carrying that to the IASB.
+
+export const GOAL = {
+  title: 'Amend paragraph 1.3 of the IFRS Conceptual Framework',
+  current: 'Investors, lenders and other creditors decide on the returns they expect. Those expectations rest on the amount, timing and uncertainty of future net cash inflows to the entity, and on management\'s stewardship. Harm the entity causes but does not pay for sits outside that picture.',
+  proposed: 'Investor expectations are expectations of financial returns after compensating for any harm done.',
+  why: 'Returns that depend on uncompensated harm are not returns. They are transfers from society, and they are borrowed from the future returns of the same diversified investors.',
+};
+
+export const WORKSTREAMS = {
+  proof: {
+    label: 'Proof points',
+    phase: 'evidence',
+    summary: 'Businesses that have paid for harm, provided for it, or disclosed it.',
+    acted: 'Compensated for harm, recognised a provision, or disclosed the cost of harm in its accounts',
+  },
+  investors: {
+    label: 'Investor pressure',
+    phase: 'evidence',
+    summary: 'Asset owners and managers, large and small, asking why returns are reported before harm.',
+    acted: 'Publicly called for returns after harm, signed the investor letter, or asked investees to report it',
+  },
+  insurers: {
+    label: 'Insurers',
+    phase: 'evidence',
+    summary: 'The industry that cannot insure a world where harm is unpriced.',
+    acted: 'Stated publicly that unpriced harm threatens insurability, or made a formal submission',
+  },
+  coalition: {
+    label: 'Coalition',
+    phase: 'evidence',
+    summary: 'Civil society, human rights advocates, academics, auditors, media and the public.',
+    acted: 'Public support, a consultation submission, or published work making the case',
+  },
+  jurisdictions: {
+    label: 'Jurisdictions',
+    phase: 'governance',
+    summary: 'Governments, securities regulators, endorsement bodies and national standard setters.',
+    acted: 'Formally asked the IASB, or raised it through the Monitoring Board, ASAF or IOSCO',
+  },
+  iosco: {
+    label: 'IOSCO route',
+    phase: 'governance',
+    summary: 'IOSCO committees and the Monitoring Board, back to member governments.',
+    acted: 'Raised the change in an IOSCO committee or at the Monitoring Board',
+  },
+  ifrs: {
+    label: 'IFRS Foundation and IASB',
+    phase: 'decision',
+    summary: 'Board members, staff, Trustees and advisory bodies.',
+    acted: 'Moved the change onto the agenda, research pipeline or a published consultation',
+  },
+};
 
 export const SEGMENTS = {
-  company: {
-    label: 'Reporting entity',
-    track: 'adoption',
-    ask: 'Recognise material costs of harm in the financial statements, using the true and fair requirement and IAS 37 constructive obligations.',
-  },
-  regulator: {
-    label: 'Financial regulator',
-    track: 'advocacy',
-    ask: 'Confirm that a true and fair view requires material costs of harm to be recognised, and say so in guidance and enforcement.',
-  },
-  standard_setter: {
-    label: 'Standard setter',
-    track: 'advocacy',
-    ask: 'Clarify through interpretation or education material that IAS 37 already captures constructive obligations arising from harm.',
-  },
-  investor: {
-    label: 'Institutional investor',
-    track: 'advocacy',
-    ask: 'Ask investee boards and auditors how costs of harm are reflected in reported profit, and vote accordingly.',
-  },
-  auditor: {
-    label: 'Auditor',
-    track: 'advocacy',
-    ask: 'Challenge clients on unrecognised obligations for harm when forming the true and fair opinion.',
-  },
-  politician: {
-    label: 'Politician',
-    track: 'advocacy',
-    ask: 'Champion the principle that profit should be stated after the cost of harm, reducing the burden that falls on taxpayers.',
-  },
-  civil_society: {
-    label: 'Civil society',
-    track: 'advocacy',
-    ask: 'Use the true and fair argument in campaigns and submissions, and hold companies to account for harm left off the balance sheet.',
-  },
-  human_rights: {
-    label: 'Human rights advocate',
-    track: 'advocacy',
-    ask: 'Connect do no harm duties to accounting recognition, so remediation obligations show up as liabilities.',
-  },
-  academic: {
-    label: 'Academic',
-    track: 'advocacy',
-    ask: 'Build the evidence base and teach the next generation of accountants that harm is a cost.',
-  },
-  media: {
-    label: 'Media',
-    track: 'advocacy',
-    ask: 'Explain to the public why reported profit can overstate value when harm is left out.',
-  },
-  public: {
-    label: 'Member of the public',
-    track: 'advocacy',
-    ask: 'Sign up, share the argument and ask pension funds and MPs where they stand.',
-  },
+  company: { label: 'Business', workstream: 'proof', ask: 'Show it can be done: compensate for harm, provide for it under IAS 37, or disclose it. Let us cite you.' },
+  investor_institutional: { label: 'Institutional investor', workstream: 'investors', ask: 'Ask the IASB why reported returns ignore the harm that will erase your future returns. Sign the investor letter.' },
+  investor_portfolio: { label: 'Smaller portfolio investor', workstream: 'investors', ask: 'Ask your portfolio companies what they would report after compensating for harm, and publish the answers.' },
+  insurer: { label: 'Insurer', workstream: 'insurers', ask: 'Say publicly that unpriced harm makes risk uninsurable, and back the change to paragraph 1.3.' },
+  government: { label: 'Government', workstream: 'jurisdictions', ask: 'Ask the IFRS Foundation, through your Monitoring Board or IOSCO members, to amend paragraph 1.3.' },
+  securities_regulator: { label: 'Securities regulator', workstream: 'jurisdictions', ask: 'Raise the change in IOSCO and with the Monitoring Board as a matter of investor protection.' },
+  standard_setter: { label: 'National standard setter or endorsement body', workstream: 'jurisdictions', ask: 'Put the change to the IASB through ASAF and the agenda consultation.' },
+  politician: { label: 'Politician', workstream: 'jurisdictions', ask: 'Press your government to back the change: harm left out of profit is a bill left for taxpayers.' },
+  iosco: { label: 'IOSCO body', workstream: 'iosco', ask: 'Table the change in committee and carry it to the Monitoring Board.' },
+  ifrs_body: { label: 'IFRS Foundation or IASB', workstream: 'ifrs', ask: 'Add a project to revisit paragraph 1.3 in the next agenda consultation.' },
+  auditor: { label: 'Auditor', workstream: 'coalition', ask: 'Support the change publicly and challenge clients on unrecognised obligations for harm.' },
+  civil_society: { label: 'Civil society', workstream: 'coalition', ask: 'Submit to the agenda consultation and use the argument in your campaigns.' },
+  human_rights: { label: 'Human rights advocate', workstream: 'coalition', ask: 'Connect do no harm duties to the definition of return. Submit to the consultation.' },
+  academic: { label: 'Academic', workstream: 'coalition', ask: 'Publish the evidence and the drafting. Give the change intellectual cover.' },
+  media: { label: 'Media', workstream: 'coalition', ask: 'Explain why a profit figure before harm misleads everyone who relies on it.' },
+  public: { label: 'Member of the public', workstream: 'coalition', ask: 'Ask your pension fund and your MP where they stand.' },
 };
 
-export const TRACKS = {
-  adoption: ['identified', 'contacted', 'engaged', 'committed', 'in_accounts', 'assured'],
-  advocacy: ['identified', 'contacted', 'engaged', 'supportive', 'champion'],
-};
+export const STAGES = ['identified', 'contacted', 'engaged', 'supportive', 'committed', 'acted'];
+export const ALL_STAGES = [...STAGES, 'declined'];
 
 export const STAGE_LABELS = {
   identified: 'Identified',
   contacted: 'Contacted',
   engaged: 'Engaged',
-  committed: 'Committed',
-  in_accounts: 'In the accounts',
-  assured: 'Assured',
   supportive: 'Supportive',
-  champion: 'Champion',
-  declined: 'Declined',
+  committed: 'Committed to act',
+  acted: 'Acted',
+  declined: 'Declined or opposed',
 };
 
-// Stages from which a stakeholder counts as a success for the track.
-export const SUCCESS_STAGES = { adoption: ['in_accounts', 'assured'], advocacy: ['supportive', 'champion'] };
+export const SUPPORT_STAGES = ['supportive', 'committed', 'acted'];
 
 export const STANCES = ['opposed', 'sceptical', 'neutral', 'sympathetic', 'advocate'];
 
@@ -96,6 +104,7 @@ export const CHANNELS = {
   linkedin: 'LinkedIn',
   media: 'Media piece',
   book: 'Book shared',
+  introduction: 'Introduction made',
 };
 
 export const OUTCOMES = {
@@ -107,28 +116,48 @@ export const OUTCOMES = {
   declined: { label: 'Declined', weight: 0 },
 };
 
-export const RECOGNITION_METHODS = {
-  provision: 'IAS 37 provision',
-  contingent: 'Contingent liability note',
-  impairment: 'Impairment of assets',
-  true_and_fair: 'True and fair disclosure',
+export const ACTION_TYPES = {
+  compensation: 'Compensation paid for harm',
+  provision: 'IAS 37 provision recognised',
+  disclosure: 'Note disclosure of cost of harm',
+  public_statement: 'Public statement',
+  letter_signed: 'Signed the campaign letter',
+  consultation: 'Consultation submission',
+  formal_request: 'Formal request to IASB or IFRS Foundation',
+  committee_raised: 'Raised in committee (IOSCO, Monitoring Board, ASAF)',
+  agenda: 'Added to IASB agenda or pipeline',
+  publication: 'Research or article published',
   other: 'Other',
 };
 
-export function trackFor(segment) {
-  return SEGMENTS[segment]?.track ?? 'advocacy';
-}
+export const IFRS_STATUS = {
+  required: 'IFRS required for listed companies',
+  permitted: 'IFRS permitted',
+  converged: 'Converged or local IFRS-based',
+  not_used: 'Not used',
+};
 
-export function stagesFor(segment) {
-  return [...TRACKS[trackFor(segment)], 'declined'];
-}
+export const MILESTONE_STATUS = ['not_started', 'in_progress', 'at_risk', 'done'];
 
-export function stageIndex(segment, stage) {
-  return TRACKS[trackFor(segment)].indexOf(stage);
-}
+// Metrics a milestone can track automatically.
+export const METRICS = {
+  'acted:proof': 'Proof points that have acted',
+  'acted:investors': 'Investors that have acted',
+  'acted:insurers': 'Insurers that have acted',
+  'acted:coalition': 'Coalition members that have acted',
+  'acted:jurisdictions': 'Jurisdiction stakeholders that have acted',
+  'acted:iosco': 'IOSCO bodies that have acted',
+  'acted:ifrs': 'IFRS bodies that have acted',
+  'support:investors': 'Investors supportive or better',
+  aum: 'Investor and insurer assets behind the change (USD bn)',
+  jurisdictions_acted: 'Jurisdictions with a formal action',
+};
+
+export const workstreamFor = (segment) => SEGMENTS[segment]?.workstream ?? 'coalition';
+export const stageIndex = (stage) => STAGES.indexOf(stage);
 
 // Engagement: recency-weighted value of interactions in the last 90 days, plus credit
-// for how far along the track the stakeholder is. 0 to 100.
+// for stage reached. 0 to 100.
 const HALF_LIFE_DAYS = 30;
 const WINDOW_DAYS = 90;
 
@@ -142,9 +171,7 @@ export function engagementScore(stakeholder, activities, now = new Date()) {
     const inbound = a.direction === 'inbound' ? 1.5 : 1;
     total += base * inbound * Math.pow(0.5, age / HALF_LIFE_DAYS);
   }
-  const stages = TRACKS[trackFor(stakeholder.segment)];
-  const idx = Math.max(0, stages.indexOf(stakeholder.stage));
-  total += (idx / (stages.length - 1)) * 30;
+  total += (Math.max(0, stageIndex(stakeholder.stage)) / (STAGES.length - 1)) * 30;
   const score = Math.min(100, Math.round(total));
   return { score, band: score >= 40 ? 'hot' : score >= 15 ? 'warm' : 'cold' };
 }
@@ -153,4 +180,13 @@ export function engagementScore(stakeholder, activities, now = new Date()) {
 export function priority(stakeholder) {
   const stanceGap = 4 - Math.max(0, STANCES.indexOf(stakeholder.stance ?? 'neutral'));
   return (stakeholder.influence ?? 3) * (stanceGap + 1);
+}
+
+// How much a jurisdiction can move the IASB, 1 upwards.
+export function governanceWeight(j) {
+  return 1 + (j.monitoring_board ? 3 : 0) + (j.asaf ? 2 : 0) + (j.iosco_board ? 1 : 0);
+}
+
+export function jurisdictionPriority(j) {
+  return governanceWeight(j) * (j.receptiveness ?? 3);
 }

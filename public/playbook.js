@@ -1,0 +1,85 @@
+// Playbook content. Edit here without touching the application code.
+// Facts are sourced from primary documents where possible; see `sources` and `caveat`.
+
+export const PLAYBOOK = {
+  argument: [
+    'Paragraph 1.3 of the IFRS Conceptual Framework says investors\', lenders\' and other creditors\' decisions depend on the returns they expect, and that those expectations depend on the amount, timing and uncertainty of future net cash inflows to the entity and on management\'s stewardship. Harm the entity causes but is not made to pay for is invisible in that definition. So profit is reported before the cost of harm, and capital flows to activity that only looks profitable because someone else pays.',
+    'The people who pay include the investors themselves. A diversified institutional investor owns the economy. Harm one holding causes turns up as a loss in another, as a tax rise, or as a risk no insurer will cover. Returns earned before harm are borrowed from the same investors\' future returns. Insurers feel it first: the protection gap grows until risk becomes uninsurable.',
+    'The change is one sentence: investor expectations are expectations of financial returns after compensating for any harm done. It does not widen the users of financial statements. It corrects what those users actually need to know. The IASB did not fundamentally reconsider Chapter 1 when it revised the Framework in 2018, so the chapter is overdue a look.',
+    'The IASB will only move if the change looks inevitable and workable. So the campaign runs in order. First, evidence: businesses that already compensate for, provide for or disclose harm, and investors and insurers saying it must be done. Second, governance: jurisdictions and their regulators, through the Monitoring Board, ASAF and IOSCO, asking the IFRS Foundation to act. Third, the decision: a strong showing in the 2027 joint agenda consultation, a project on the work plan, then a Discussion Paper or Exposure Draft and a supermajority vote. Transition follows the amendment, not the other way round.',
+  ],
+  process: [
+    { step: 'Agenda consultation', detail: 'Every five years, minimum 120 days for comment. The next is a joint IASB and ISSB Request for Information in 2027. This is the main window.' },
+    { step: 'Research pipeline', detail: 'If feedback supports it, the IASB adds a research project. The Advisory Council and ASAF are consulted on agenda priorities.' },
+    { step: 'Discussion Paper', detail: 'Optional for Framework changes, normally at least 120 days for comment.' },
+    { step: 'Exposure Draft', detail: 'Changes to the Conceptual Framework are developed and exposed in the same way as Standards.' },
+    { step: 'Supermajority vote', detail: 'Currently 8 of up to 13 members, or 9 of 14. Proposed Constitution changes would move to simple majority plus one as the board shrinks to 10 by the end of 2028.' },
+    { step: 'Oversight', detail: 'The Trustees\' Due Process Oversight Committee checks due process. The Monitoring Board holds the Trustees to account.' },
+  ],
+  dates: [
+    { when: '1 Jan 2027', what: 'Steven Maijoor becomes Chair of the Trustees', note: 'New Advisory Council members start the same day.' },
+    { when: 'Late 2026', what: 'Boards start work on the joint agenda consultation', note: 'Staff papers at IASB and ISSB meetings will show the draft questions. Watch monthly.' },
+    { when: 'By mid 2027', what: 'Joint IASB and ISSB Request for Information published', note: 'Month not announced. The Constitution requires a consultation every five years from the last one, which concluded July 2022. Our planning date is Q2 2027.' },
+    { when: '120 days later', what: 'Comment period closes', note: 'If published in Q2 2027, closing in Q3 or Q4 2027. Submissions must be drafted before it opens.' },
+    { when: '2027', what: 'IFRS Foundation Constitution changes finalised', note: 'Board size and voting thresholds.' },
+    { when: '31 Dec 2027', what: 'Emmanuel Faber\'s term as ISSB Chair ends', note: '' },
+    { when: '2028', what: 'Agenda consultation concludes, new work plan set', note: 'This is when a paragraph 1.3 project would be added, or not.' },
+  ],
+  messages: {
+    proof: 'Every example makes the change look like codification, not invention. IAS 37 Illustrative Example 2B already shows a provision for clean-up where no law requires it, because the entity\'s published policy created a constructive obligation.',
+    investors: 'You own the economy. Harm one holding causes is a loss in another. Returns before harm are borrowed from your own future returns. This is the universal owner argument the PRI made in Active Ownership 2.0.',
+    insurers: 'EIOPA finds only around a quarter of EU natural catastrophe losses are insured. Unpriced harm widens that gap until risk cannot be insured at all. Accounting that ignores harm hides the problem from the people funding it.',
+    coalition: 'The agenda consultation is public. The number and quality of submissions in 2027 decide whether the IASB treats this as fringe or mainstream.',
+    jurisdictions: 'Governments already hold the seats. The UK endorsement test asks whether a standard is likely to be conducive to the long term public good and not contrary to a true and fair view. Ask them to use the seat they have.',
+    iosco: 'Under the 2025 Statement of Protocols, IOSCO Committee 1 meets the IASB and comments on its proposals. Returns overstated by unpriced harm are an investor protection issue, which is IOSCO\'s mandate.',
+    ifrs: 'Chapter 1 was not fundamentally reconsidered in 2018. The new IASB chair, Sam Woods, previously ran the PRA and has spoken about climate driving losses for banks and insurers. The door is more open than it has been.',
+  },
+  objections: [
+    {
+      objection: 'The Conceptual Framework is not a Standard. Nothing in it overrides any Standard.',
+      response: 'That is why the ask is proportionate. Change the description of returns now; Standards follow through normal due process, with transition. The Framework also guides every future Standard and is used where Standards are silent, so the change compounds.',
+    },
+    {
+      objection: 'The primary users are investors, lenders and creditors. We rejected widening the users in 2010 and 2018.',
+      response: 'We are not widening the users. We are correcting what those users expect. A diversified investor bears the harm through its other holdings, so its real expectation is returns after harm.',
+    },
+    {
+      objection: 'Standards should not encourage or discourage any type of investment.',
+      response: 'Reporting returns before harm already encourages harmful investment. Neutrality means showing the full cost.',
+    },
+    {
+      objection: 'Sustainability belongs with the ISSB.',
+      response: 'Sustainability disclosures inform. Only the financial statements set profit, distributions, covenants and pay. Connectivity between the two boards means they must agree on what a return is.',
+    },
+    {
+      objection: 'Harm cannot be measured reliably.',
+      response: 'IAS 37 already measures uncertain obligations using best estimates and expected values. Measurement uncertainty calls for disclosure, not omission.',
+    },
+    {
+      objection: 'Changing the Framework does not change anything on its own.',
+      response: 'Agreed, which is why the campaign plans the route through to Standards and transition. But no Standard will move while the objective says the opposite.',
+    },
+  ],
+  sources: [
+    { label: 'Conceptual Framework paragraphs 1.2 to 1.4 (AASB copy of the IASB text)', url: 'https://standards.aasb.gov.au/node/335' },
+    { label: 'Conceptual Framework Basis for Conclusions, BC0.11 and BC0.35 (AASB copy)', url: 'https://www.aasb.gov.au/admin/file/content105/c9/CF_BC_1-22.pdf' },
+    { label: 'IFRS Due Process Handbook, paragraphs 4.20 to 4.23', url: 'https://www.ifrs.org/content/dam/ifrs/about-us/legal-and-governance/constitution-docs/due-process-handbook.pdf' },
+    { label: 'IASB decision to join a 2027 joint agenda consultation (September 2025)', url: 'https://www.ifrs.org/content/dam/ifrs/meetings/2025/september/iasb/ap24-project-direction.pdf' },
+    { label: 'Fourth agenda consultation project page', url: 'https://www.ifrs.org/projects/work-plan/fourth-agenda-consultation/' },
+    { label: 'DPOC update on the IASB Fourth Agenda Consultation (September 2025)', url: 'https://www.ifrs.org/content/dam/ifrs/meetings/2025/september/dpoc/dp2-update-iasb-fourth-agenda-consultation.pdf' },
+    { label: 'ISSB Update July 2025: agenda consultation to begin late 2026', url: 'https://www.ifrs.org/news-and-events/updates/issb/2025/issb-update-july-2025/' },
+    { label: 'Steven Maijoor and Sam Woods appointments (August 2026)', url: 'https://www.ifrs.org/news-and-events/news/2026/08/steven-maijoor-chair-trustees-sam-woods-chair-iasb/' },
+    { label: 'Proposed amendments to the IFRS Foundation Constitution (2026)', url: 'https://www.ifrs.org/content/dam/ifrs/project/proposed-targeted-amendments-to-the-ifrs-foundation-constitution/ed-2026-ifrs-foundation-constitution.pdf' },
+    { label: 'ASAF membership 2025 to 2027', url: 'https://www.ifrs.org/news-and-events/news/2024/10/ifrs-foundation-trustees-announce-asaf-membership-2025-2027/' },
+    { label: 'IOSCO and IFRS Foundation Statement of Protocols (2025)', url: 'https://www.ifrs.org/content/dam/ifrs/around-the-world/memoranda/2025-iosco-statement-of-protocols.pdf' },
+    { label: 'UK endorsement criteria, SI 2019/685 regulation 7', url: 'https://www.legislation.gov.uk/uksi/2019/685/regulation/7' },
+    { label: 'IAS 37 Illustrative Examples', url: 'https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ias37-ie.html' },
+    { label: 'PRI, Active Ownership 2.0', url: 'https://www.unpri.org/download?ac=9721' },
+    { label: 'EIOPA, insurance protection gap for natural catastrophes', url: 'https://www.eiopa.europa.eu/tools-and-data/dashboard-insurance-protection-gap-natural-catastrophes_en' },
+    { label: 'Sam Woods, speech on climate risks for banks and insurers (2022)', url: 'https://www.bankofengland.co.uk/speech/2022/may/sam-woods-speech-on-the-results-of-the-climate-bes-exercise-on-financial-risks-from-climate-change' },
+    { label: 'GPIF, universal owner and externalities', url: 'https://www.gpif.go.jp/en/investment/GPIF_ESGReport_FY2022_E_02.pdf' },
+    { label: 'Social Value International, True and Fair: a legal imperative for the financial sector', url: 'https://www.socialvalueint.org/blog/true-and-fair-a-legal-imperative-for-the-financial-sector' },
+    { label: 'Jeremy Nicholls, The Accounting Paradox: How financial accounting is damaging the world (but can help repair it), Practical Inspiration Publishing', url: 'https://www.socialvalueint.org/blog/out-now-the-accounting-paradox-by-svi-co-founder-jeremy-nicholls' },
+  ],
+  caveat: 'Checked 4 December 2026. Not yet confirmed from primary sources: the exact month of the 2027 agenda consultation (the Q2 2027 planning date is our inference from the five-year rule); the full Monitoring Board membership (taken from a republished March 2026 release); the publication year of The Accounting Paradox (sources say 2025 and March 2026). Paragraph 1.3 is quoted from the Australian AASB\'s copy of the IASB text. Check wording against the source before using it externally.',
+};

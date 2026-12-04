@@ -1,7 +1,8 @@
 import { tx } from './db.js';
 import {
-  SEGMENTS, TRACKS, STAGE_LABELS, SUCCESS_STAGES, STANCES, CHANNELS, OUTCOMES, RECOGNITION_METHODS,
-  trackFor, stagesFor, stageIndex, engagementScore, priority,
+  GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
+  ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS,
+  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
 } from './domain.js';
 
 export class HttpError extends Error {
@@ -43,6 +44,13 @@ function toInt(value, field, { min, max, nullable = true } = {}) {
   return n;
 }
 
+function toNum(value, field) {
+  if (value === null || value === '' || value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) fail(`${field} must be a positive number`);
+  return n;
+}
+
 function toText(value, field, { required = false, max = 4000 } = {}) {
   if (value === null || value === undefined || String(value).trim() === '') {
     if (required) fail(`${field} is required`);
@@ -50,6 +58,12 @@ function toText(value, field, { required = false, max = 4000 } = {}) {
   }
   const s = String(value).trim();
   if (s.length > max) fail(`${field} is too long`);
+  return s;
+}
+
+function toUrl(value, field, opts) {
+  const s = toText(value, field, { ...opts, max: 500 });
+  if (s && !/^https?:\/\//i.test(s)) fail(`${field} must start with http:// or https://`);
   return s;
 }
 
@@ -62,7 +76,7 @@ function oneOf(value, allowed, field, fallback) {
   return value;
 }
 
-const bool = (v) => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
+const bool = (v) => (v === true || v === 1 || v === '1' || v === 'true' || v === 'yes' ? 1 : 0);
 
 // ---------- CSV ----------
 
@@ -118,6 +132,13 @@ export function createApi(db) {
     return m;
   };
 
+  const jurisdiction = (id) => {
+    if (id === null || id === undefined || id === '') return null;
+    const j = one('SELECT * FROM jurisdictions WHERE id = ?', toInt(id, 'jurisdiction'));
+    if (!j) fail('Unknown jurisdiction');
+    return j;
+  };
+
   const getStakeholder = (id) => {
     const s = one('SELECT * FROM stakeholders WHERE id = ?', id);
     if (!s) fail('Stakeholder not found', 404);
@@ -131,11 +152,23 @@ export function createApi(db) {
        LEFT JOIN team_members m ON m.id = a.team_member_id
       WHERE a.stakeholder_id = ? ORDER BY a.occurred_at DESC, a.id DESC`, id);
 
+  const recentByStakeholder = () => {
+    const recent = all(`SELECT stakeholder_id, outcome, direction, occurred_at FROM activities WHERE occurred_at >= date('now','-90 days')`);
+    const byId = new Map();
+    for (const a of recent) {
+      if (!byId.has(a.stakeholder_id)) byId.set(a.stakeholder_id, []);
+      byId.get(a.stakeholder_id).push(a);
+    }
+    return byId;
+  };
+
   const decorate = (s, acts) => {
     const engagement = engagementScore(s, acts.map((a) => ({ ...a, occurred_at: parseTs(a.occurred_at) })));
+    const ws = workstreamFor(s.segment);
     return {
       ...s,
-      track: trackFor(s.segment),
+      workstream: ws,
+      workstream_label: WORKSTREAMS[ws].label,
       segment_label: SEGMENTS[s.segment]?.label ?? s.segment,
       stage_label: STAGE_LABELS[s.stage] ?? s.stage,
       engagement,
@@ -148,8 +181,9 @@ export function createApi(db) {
 
   // ----- meta -----
   route('GET', '/api/meta', () => ({
-    segments: SEGMENTS, tracks: TRACKS, stage_labels: STAGE_LABELS, success_stages: SUCCESS_STAGES,
-    stances: STANCES, channels: CHANNELS, outcomes: OUTCOMES, recognition_methods: RECOGNITION_METHODS,
+    goal: GOAL, workstreams: WORKSTREAMS, segments: SEGMENTS, stages: STAGES, all_stages: ALL_STAGES,
+    stage_labels: STAGE_LABELS, support_stages: SUPPORT_STAGES, stances: STANCES, channels: CHANNELS,
+    outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
   }));
 
   // ----- team -----
@@ -158,7 +192,7 @@ export function createApi(db) {
     email: toText(b.email ?? existing.email, 'email', { max: 200 }),
     role: toText(b.role ?? existing.role, 'role', { max: 120 }),
     focus_segment: b.focus_segment === undefined ? existing.focus_segment ?? null
-      : b.focus_segment ? oneOf(b.focus_segment, Object.keys(SEGMENTS), 'focus_segment') : null,
+      : b.focus_segment ? oneOf(b.focus_segment, Object.keys(WORKSTREAMS), 'focus_segment') : null,
     weekly_target: toInt(b.weekly_target ?? existing.weekly_target ?? 15, 'weekly_target', { min: 0, max: 500, nullable: false }),
     active: b.active === undefined ? existing.active ?? 1 : bool(b.active),
   });
@@ -188,6 +222,7 @@ export function createApi(db) {
                      FROM activities WHERE team_member_id = ? AND occurred_at >= date('now', '-84 days')
                     GROUP BY week ORDER BY week`, m.id),
       owned: all('SELECT id, name, segment, stage FROM stakeholders WHERE owner_id = ? ORDER BY name', m.id),
+      jurisdictions: all('SELECT id, name FROM jurisdictions WHERE owner_id = ? ORDER BY name', m.id),
       open_tasks: all(`SELECT t.*, s.name AS stakeholder_name FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id
                         WHERE t.assigned_to = ? AND t.done = 0 ORDER BY t.due_date IS NULL, t.due_date`, m.id),
     };
@@ -216,23 +251,175 @@ export function createApi(db) {
     return { status: 201, body: one('SELECT * FROM checkins WHERE id = ?', r.lastInsertRowid) };
   });
 
+  // ----- jurisdictions -----
+  const jurisdictionFields = (b, e = {}) => {
+    const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
+    return {
+      name: toText(pick('name'), 'name', { required: true, max: 120 }),
+      code: toText(pick('code'), 'code', { max: 10 }),
+      region: toText(pick('region'), 'region', { max: 60 }),
+      ifrs_status: oneOf(pick('ifrs_status'), Object.keys(IFRS_STATUS), 'ifrs_status', 'required'),
+      monitoring_board: bool(pick('monitoring_board')),
+      asaf: bool(pick('asaf')),
+      iosco_board: bool(pick('iosco_board')),
+      receptiveness: toInt(pick('receptiveness') ?? 3, 'receptiveness', { min: 1, max: 5, nullable: false }),
+      stance: oneOf(pick('stance'), STANCES, 'stance', 'neutral'),
+      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      key_bodies: toText(pick('key_bodies'), 'key_bodies'),
+      route: toText(pick('route'), 'route'),
+      notes: toText(pick('notes'), 'notes', { max: 20000 }),
+    };
+  };
+
+  const jurisdictionRollup = () => {
+    const rows = all(`SELECT j.*, m.name AS owner_name FROM jurisdictions j LEFT JOIN team_members m ON m.id = j.owner_id ORDER BY j.name`);
+    const st = all('SELECT jurisdiction_id, stage FROM stakeholders WHERE jurisdiction_id IS NOT NULL');
+    return rows.map((j) => {
+      const mine = st.filter((s) => s.jurisdiction_id === j.id);
+      const best = mine.filter((s) => s.stage !== 'declined').reduce((b, s) => Math.max(b, stageIndex(s.stage)), -1);
+      return {
+        ...j,
+        stakeholders: mine.length,
+        supportive: mine.filter((s) => SUPPORT_STAGES.includes(s.stage)).length,
+        acted: mine.filter((s) => s.stage === 'acted').length,
+        best_stage: best >= 0 ? STAGES[best] : null,
+        best_stage_label: best >= 0 ? STAGE_LABELS[STAGES[best]] : 'No contact',
+        weight: governanceWeight(j),
+        priority: jurisdictionPriority(j),
+      };
+    });
+  };
+
+  route('GET', '/api/jurisdictions', () => jurisdictionRollup().sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)));
+
+  route('POST', '/api/jurisdictions', ({ body }) => {
+    const f = jurisdictionFields(body);
+    try {
+      const r = run(`INSERT INTO jurisdictions (name,code,region,ifrs_status,monitoring_board,asaf,iosco_board,receptiveness,stance,owner_id,key_bodies,route,notes)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        f.name, f.code, f.region, f.ifrs_status, f.monitoring_board, f.asaf, f.iosco_board, f.receptiveness, f.stance, f.owner_id, f.key_bodies, f.route, f.notes);
+      return { status: 201, body: one('SELECT * FROM jurisdictions WHERE id = ?', r.lastInsertRowid) };
+    } catch (e) {
+      if (String(e.message).includes('UNIQUE')) fail('That jurisdiction already exists');
+      throw e;
+    }
+  });
+
+  route('GET', '/api/jurisdictions/:id', ({ params }) => {
+    const j = jurisdictionRollup().find((x) => x.id === params.id);
+    if (!j) fail('Jurisdiction not found', 404);
+    const byId = recentByStakeholder();
+    const people = all(`SELECT s.*, m.name AS owner_name FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id
+                         WHERE s.jurisdiction_id = ? ORDER BY s.influence DESC, s.name`, j.id).map((s) => decorate(s, byId.get(s.id) ?? []));
+    return { ...j, stakeholders_list: people };
+  });
+
+  route('PATCH', '/api/jurisdictions/:id', ({ params, body }) => {
+    const j = one('SELECT * FROM jurisdictions WHERE id = ?', params.id);
+    if (!j) fail('Jurisdiction not found', 404);
+    const f = jurisdictionFields(body, j);
+    run(`UPDATE jurisdictions SET name=?, code=?, region=?, ifrs_status=?, monitoring_board=?, asaf=?, iosco_board=?, receptiveness=?, stance=?,
+                owner_id=?, key_bodies=?, route=?, notes=? WHERE id=?`,
+      f.name, f.code, f.region, f.ifrs_status, f.monitoring_board, f.asaf, f.iosco_board, f.receptiveness, f.stance, f.owner_id, f.key_bodies, f.route, f.notes, j.id);
+    return one('SELECT * FROM jurisdictions WHERE id = ?', j.id);
+  });
+
+  // ----- milestones -----
+  const metricValue = (metric) => {
+    if (!metric) return null;
+    if (metric === 'aum') {
+      return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders
+                   WHERE segment IN ('investor_institutional','investor_portfolio','insurer') AND stage IN ('supportive','committed','acted')`).v;
+    }
+    if (metric === 'jurisdictions_acted') {
+      return one(`SELECT COUNT(DISTINCT jurisdiction_id) AS v FROM stakeholders
+                   WHERE jurisdiction_id IS NOT NULL AND stage = 'acted' AND segment IN ('government','securities_regulator','standard_setter','politician')`).v;
+    }
+    const [kind, ws] = metric.split(':');
+    const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === ws);
+    if (!segs.length) return null;
+    const stages = kind === 'acted' ? ['acted'] : SUPPORT_STAGES;
+    return one(`SELECT COUNT(*) AS v FROM stakeholders WHERE segment IN (${segs.map(() => '?').join(',')})
+                 AND stage IN (${stages.map(() => '?').join(',')})`, ...segs, ...stages).v;
+  };
+
+  const decorateMilestone = (m) => {
+    const value = metricValue(m.metric);
+    const progress = m.status === 'done' ? 1 : value !== null && m.target_value ? Math.min(1, value / m.target_value) : null;
+    const overdue = m.status !== 'done' && m.target_date && m.target_date < new Date().toISOString().slice(0, 10);
+    return { ...m, value, progress, overdue, workstream_label: WORKSTREAMS[m.workstream]?.label ?? null, metric_label: METRICS[m.metric] ?? null };
+  };
+
+  const milestoneFields = (b, e = {}) => {
+    const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
+    const metric = pick('metric') || null;
+    if (metric && !METRICS[metric]) fail('Unknown metric');
+    return {
+      sequence: toInt(pick('sequence') ?? 0, 'sequence', { min: 0, max: 10000, nullable: false }),
+      title: toText(pick('title'), 'title', { required: true, max: 200 }),
+      workstream: pick('workstream') ? oneOf(pick('workstream'), Object.keys(WORKSTREAMS), 'workstream') : null,
+      description: toText(pick('description'), 'description'),
+      status: oneOf(pick('status'), MILESTONE_STATUS, 'status', 'not_started'),
+      target_date: toDate(pick('target_date'), 'target_date'),
+      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      metric,
+      target_value: toNum(pick('target_value'), 'target_value'),
+      evidence_url: toUrl(pick('evidence_url'), 'evidence_url'),
+    };
+  };
+
+  route('GET', '/api/milestones', () =>
+    all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`).map(decorateMilestone));
+
+  route('POST', '/api/milestones', ({ body }) => {
+    const f = milestoneFields(body);
+    if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
+    const r = run(`INSERT INTO milestones (sequence,title,workstream,description,status,target_date,owner_id,metric,target_value,evidence_url,completed_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      f.sequence, f.title, f.workstream, f.description, f.status, f.target_date, f.owner_id, f.metric, f.target_value, f.evidence_url,
+      f.status === 'done' ? toTs() : null);
+    return { status: 201, body: decorateMilestone(one('SELECT * FROM milestones WHERE id = ?', r.lastInsertRowid)) };
+  });
+
+  route('PATCH', '/api/milestones/:id', ({ params, body }) => {
+    const m = one('SELECT * FROM milestones WHERE id = ?', params.id);
+    if (!m) fail('Milestone not found', 404);
+    const f = milestoneFields(body, m);
+    if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
+    run(`UPDATE milestones SET sequence=?, title=?, workstream=?, description=?, status=?, target_date=?, owner_id=?, metric=?, target_value=?,
+                evidence_url=?, completed_at=? WHERE id=?`,
+      f.sequence, f.title, f.workstream, f.description, f.status, f.target_date, f.owner_id, f.metric, f.target_value, f.evidence_url,
+      f.status === 'done' ? m.completed_at ?? toTs() : null, m.id);
+    return decorateMilestone(one('SELECT * FROM milestones WHERE id = ?', m.id));
+  });
+
   // ----- stakeholders -----
   const stakeholderFields = (b, existing = {}) => {
     const pick = (k) => (b[k] === undefined ? existing[k] : b[k]);
     const segment = oneOf(pick('segment'), Object.keys(SEGMENTS), 'segment');
-    const owner = member(pick('owner_id'), 'owner');
+    const j = jurisdiction(pick('jurisdiction_id'));
     return {
       name: toText(pick('name'), 'name', { required: true, max: 200 }),
       kind: oneOf(pick('kind'), ['organisation', 'individual'], 'kind', 'organisation'),
       segment,
-      country: toText(pick('country'), 'country', { max: 80 }),
+      jurisdiction_id: j?.id ?? null,
+      country: toText(pick('country'), 'country', { max: 80 }) ?? j?.name ?? null,
       influence: toInt(pick('influence') ?? 3, 'influence', { min: 1, max: 5, nullable: false }),
       stance: oneOf(pick('stance'), STANCES, 'stance', 'neutral'),
-      owner_id: owner?.id ?? null,
+      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
       ask: toText(pick('ask'), 'ask'),
-      website: toText(pick('website'), 'website', { max: 300 }),
+      website: toUrl(pick('website'), 'website'),
+      aum_bn: toNum(pick('aum_bn'), 'aum_bn'),
       notes: toText(pick('notes'), 'notes', { max: 20000 }),
     };
+  };
+  const STAKEHOLDER_COLS = ['name', 'kind', 'segment', 'jurisdiction_id', 'country', 'influence', 'stance', 'owner_id', 'ask', 'website', 'aum_bn', 'notes'];
+
+  const insertStakeholder = (f, byId, note) => {
+    const r = run(`INSERT INTO stakeholders (${STAKEHOLDER_COLS.join(',')}) VALUES (${STAKEHOLDER_COLS.map(() => '?').join(',')})`,
+      ...STAKEHOLDER_COLS.map((c) => (c === 'ask' ? f.ask ?? SEGMENTS[f.segment].ask : f[c])));
+    recordStage(r.lastInsertRowid, null, 'identified', byId, note);
+    return r.lastInsertRowid;
   };
 
   route('GET', '/api/stakeholders', ({ query }) => {
@@ -241,19 +428,18 @@ export function createApi(db) {
     if (query.get('segment')) { where.push('s.segment = ?'); p.push(query.get('segment')); }
     if (query.get('stage')) { where.push('s.stage = ?'); p.push(query.get('stage')); }
     if (query.get('owner')) { where.push('s.owner_id = ?'); p.push(Number(query.get('owner'))); }
-    if (query.get('track')) {
-      const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].track === query.get('track'));
+    if (query.get('jurisdiction')) { where.push('s.jurisdiction_id = ?'); p.push(Number(query.get('jurisdiction'))); }
+    if (query.get('workstream')) {
+      const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === query.get('workstream'));
       where.push(`s.segment IN (${segs.map(() => '?').join(',') || "''"})`); p.push(...segs);
     }
-    const rows = all(`SELECT s.*, m.name AS owner_name,
+    const rows = all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name,
                              (SELECT MAX(occurred_at) FROM activities a WHERE a.stakeholder_id = s.id) AS last_touch,
                              (SELECT COUNT(*) FROM contacts c WHERE c.stakeholder_id = s.id) AS contact_count
-                        FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id
+                        FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN jurisdictions j ON j.id = s.jurisdiction_id
                         ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                        ORDER BY s.name`, ...p);
-    const recent = all(`SELECT stakeholder_id, outcome, direction, occurred_at FROM activities WHERE occurred_at >= date('now','-90 days')`);
-    const byId = new Map();
-    for (const a of recent) (byId.get(a.stakeholder_id) ?? byId.set(a.stakeholder_id, []).get(a.stakeholder_id)).push(a);
+    const byId = recentByStakeholder();
     let out = rows.map((s) => decorate(s, byId.get(s.id) ?? []));
     if (query.get('band')) out = out.filter((s) => s.engagement.band === query.get('band'));
     return out;
@@ -263,11 +449,8 @@ export function createApi(db) {
     const f = stakeholderFields(body);
     const by = member(body.changed_by, 'changed_by');
     return tx(db, () => {
-      const r = run(`INSERT INTO stakeholders (name,kind,segment,country,influence,stance,owner_id,ask,website,notes)
-                     VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        f.name, f.kind, f.segment, f.country, f.influence, f.stance, f.owner_id, f.ask ?? SEGMENTS[f.segment].ask, f.website, f.notes);
-      recordStage(r.lastInsertRowid, null, 'identified', by?.id, 'Added to campaign');
-      return { status: 201, body: decorate(getStakeholder(r.lastInsertRowid), []) };
+      const id = insertStakeholder(f, by?.id, 'Added to campaign');
+      return { status: 201, body: decorate(getStakeholder(id), []) };
     });
   });
 
@@ -276,9 +459,10 @@ export function createApi(db) {
     const acts = activitiesFor(s.id);
     return {
       ...decorate(s, acts),
+      acted_definition: WORKSTREAMS[workstreamFor(s.segment)].acted,
       owner: s.owner_id ? one('SELECT id, name FROM team_members WHERE id = ?', s.owner_id) : null,
       verifier: s.verified_by ? one('SELECT id, name FROM team_members WHERE id = ?', s.verified_by) : null,
-      stages: stagesFor(s.segment),
+      jurisdiction: s.jurisdiction_id ? one('SELECT id, name FROM jurisdictions WHERE id = ?', s.jurisdiction_id) : null,
       contacts: all('SELECT * FROM contacts WHERE stakeholder_id = ? ORDER BY decision_maker DESC, name', s.id),
       activities: acts,
       history: all(`SELECT h.*, m.name AS changed_by_name FROM stage_history h LEFT JOIN team_members m ON m.id = h.changed_by
@@ -292,10 +476,8 @@ export function createApi(db) {
     const s = getStakeholder(params.id);
     if (body.stage !== undefined && body.stage !== s.stage) fail('Use the stage endpoint to move a stakeholder through the campaign');
     const f = stakeholderFields(body, s);
-    if (!stagesFor(f.segment).includes(s.stage)) fail(`Stage "${STAGE_LABELS[s.stage]}" does not exist for ${SEGMENTS[f.segment].label}. Move the stage first.`);
-    run(`UPDATE stakeholders SET name=?, kind=?, segment=?, country=?, influence=?, stance=?, owner_id=?, ask=?, website=?, notes=?,
-                 updated_at = datetime('now') WHERE id = ?`,
-      f.name, f.kind, f.segment, f.country, f.influence, f.stance, f.owner_id, f.ask, f.website, f.notes, s.id);
+    run(`UPDATE stakeholders SET ${STAKEHOLDER_COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+      ...STAKEHOLDER_COLS.map((c) => f[c]), s.id);
     return decorate(getStakeholder(s.id), activitiesFor(s.id));
   });
 
@@ -307,46 +489,30 @@ export function createApi(db) {
 
   route('POST', '/api/stakeholders/:id/stage', ({ params, body }) => {
     const s = getStakeholder(params.id);
-    const valid = stagesFor(s.segment);
-    const to = oneOf(body.to_stage, valid, 'to_stage');
+    const to = oneOf(body.to_stage, ALL_STAGES, 'to_stage');
     if (to === s.stage) fail('Stakeholder is already at that stage');
     const by = member(body.changed_by, 'changed_by');
-    const u = { stage: to };
+    const u = { stage: to, decline_reason: null };
 
-    if (to === 'declined') {
-      u.decline_reason = toText(body.decline_reason, 'decline_reason', { required: true });
-    } else {
-      u.decline_reason = null;
-    }
+    if (to === 'declined') u.decline_reason = toText(body.decline_reason, 'decline_reason', { required: true });
 
-    if (to === 'in_accounts') {
-      u.accounts_period = toText(body.accounts_period ?? s.accounts_period, 'accounts_period', { required: true, max: 40 });
-      u.harm_area = toText(body.harm_area ?? s.harm_area, 'harm_area', { required: true, max: 300 });
-      u.recognition_method = oneOf(body.recognition_method ?? s.recognition_method, Object.keys(RECOGNITION_METHODS), 'recognition_method');
-      const amt = body.provision_amount ?? s.provision_amount;
-      if (amt !== null && amt !== undefined && amt !== '') {
-        const n = Number(amt);
-        if (!Number.isFinite(n) || n < 0) fail('provision_amount must be a positive number');
-        u.provision_amount = n;
-      }
-      u.evidence_url = toText(body.evidence_url ?? s.evidence_url, 'evidence_url', { max: 500 });
-      u.in_accounts_at = s.in_accounts_at ?? toTs();
-      u.verified_by = null;
-      u.verified_at = null;
-    }
-
-    if (to === 'assured') {
-      if (s.stage !== 'in_accounts') fail('Only a stakeholder with harm recognised in the accounts can be assured');
+    if (to === 'acted') {
+      // The campaign's evidence base is only as good as its weakest claim. Every action is
+      // evidenced and checked by someone other than the relationship owner.
+      u.action_type = oneOf(body.action_type, Object.keys(ACTION_TYPES), 'action_type');
+      u.action_date = toDate(body.action_date, 'action_date') ?? new Date().toISOString().slice(0, 10);
+      u.action_summary = toText(body.action_summary, 'action_summary', { required: true, max: 2000 });
+      u.evidence_url = toUrl(body.evidence_url, 'evidence_url', { required: true });
+      u.harm_area = toText(body.harm_area, 'harm_area', { max: 300 });
+      u.amount = toNum(body.amount, 'amount');
+      if (workstreamFor(s.segment) === 'proof' && !u.harm_area) fail('harm_area is required for a proof point');
       const verifier = member(body.verified_by, 'verified_by');
       if (!verifier) fail('verified_by is required');
-      if (verifier.id === s.owner_id) fail('Assurance needs a second pair of eyes: the verifier cannot be the relationship owner');
-      u.evidence_url = toText(body.evidence_url ?? s.evidence_url, 'evidence_url', { required: true, max: 500 });
+      if (verifier.id === s.owner_id) fail('Evidence needs a second pair of eyes: the verifier cannot be the relationship owner');
       u.verified_by = verifier.id;
       u.verified_at = toTs();
-    }
-
-    if (trackFor(s.segment) === 'adoption' && stageIndex(s.segment, to) < stageIndex(s.segment, 'in_accounts')) {
-      Object.assign(u, { in_accounts_at: null, verified_by: null, verified_at: null });
+    } else if (s.stage === 'acted') {
+      Object.assign(u, { action_type: null, action_date: null, action_summary: null, evidence_url: null, harm_area: null, amount: null, verified_by: null, verified_at: null });
     }
 
     return tx(db, () => {
@@ -399,7 +565,10 @@ export function createApi(db) {
     const where = [], p = [];
     if (query.get('member')) { where.push('a.team_member_id = ?'); p.push(Number(query.get('member'))); }
     if (query.get('channel')) { where.push('a.channel = ?'); p.push(query.get('channel')); }
-    if (query.get('segment')) { where.push('s.segment = ?'); p.push(query.get('segment')); }
+    if (query.get('workstream')) {
+      const segs = Object.keys(SEGMENTS).filter((k) => SEGMENTS[k].workstream === query.get('workstream'));
+      where.push(`s.segment IN (${segs.map(() => '?').join(',') || "''"})`); p.push(...segs);
+    }
     const limit = Math.min(500, Number(query.get('limit')) || 100);
     return all(`SELECT a.*, s.name AS stakeholder_name, s.segment, c.name AS contact_name, m.name AS member_name
                   FROM activities a JOIN stakeholders s ON s.id = a.stakeholder_id
@@ -432,15 +601,12 @@ export function createApi(db) {
                      VALUES (?,?,?,?,?,?,?,?)`,
         s.id, contact?.id ?? null, who?.id ?? null, channel, direction, outcome, toText(body.summary, 'summary', { max: 10000 }), occurred);
 
-      // Move the stakeholder forward when the conversation clearly has. Never backwards, never out of declined.
+      // Move forward when the conversation clearly has. Never backwards, never out of declined,
+      // never into acted: that needs evidence.
       let target = null;
       if (s.stage !== 'declined') {
-        const track = trackFor(s.segment);
-        const idx = stageIndex(s.segment, s.stage);
-        const want = outcome === 'agreed' ? (track === 'adoption' ? 'committed' : 'supportive')
-          : ['interested'].includes(outcome) ? 'engaged'
-            : 'contacted';
-        if (stageIndex(s.segment, want) > idx) target = want;
+        const want = outcome === 'agreed' ? 'committed' : outcome === 'interested' ? 'engaged' : 'contacted';
+        if (stageIndex(want) > stageIndex(s.stage)) target = want;
       }
       if (target) {
         run(`UPDATE stakeholders SET stage = ?, updated_at = datetime('now') WHERE id = ?`, target, s.id);
@@ -493,31 +659,25 @@ export function createApi(db) {
 
   // ----- dashboard -----
   route('GET', '/api/dashboard', () => {
-    const stakeholders = all('SELECT * FROM stakeholders');
-    const recent = all(`SELECT stakeholder_id, outcome, direction, occurred_at FROM activities WHERE occurred_at >= date('now','-90 days')`);
-    const byId = new Map();
-    for (const a of recent) (byId.get(a.stakeholder_id) ?? byId.set(a.stakeholder_id, []).get(a.stakeholder_id)).push(a);
-    const decorated = stakeholders.map((s) => decorate(s, byId.get(s.id) ?? []));
+    const byId = recentByStakeholder();
+    const decorated = all('SELECT * FROM stakeholders').map((s) => decorate(s, byId.get(s.id) ?? []));
 
-    const funnels = {};
-    for (const [track, stages] of Object.entries(TRACKS)) {
-      const inTrack = decorated.filter((s) => s.track === track);
-      funnels[track] = {
-        total: inTrack.length,
-        declined: inTrack.filter((s) => s.stage === 'declined').length,
-        stages: stages.map((stage, i) => ({
+    const workstreams = Object.entries(WORKSTREAMS).map(([key, ws]) => {
+      const list = decorated.filter((s) => s.workstream === key);
+      const live = list.filter((s) => s.stage !== 'declined');
+      return {
+        key, label: ws.label, phase: ws.phase, summary: ws.summary, acted_definition: ws.acted,
+        total: list.length,
+        declined: list.length - live.length,
+        supportive: live.filter((s) => SUPPORT_STAGES.includes(s.stage)).length,
+        acted: live.filter((s) => s.stage === 'acted').length,
+        hot: live.filter((s) => s.engagement.band === 'hot').length,
+        stages: STAGES.map((stage, i) => ({
           stage, label: STAGE_LABELS[stage],
-          at: inTrack.filter((s) => s.stage === stage).length,
-          reached: inTrack.filter((s) => s.stage !== 'declined' && stages.indexOf(s.stage) >= i).length,
+          at: live.filter((s) => s.stage === stage).length,
+          reached: live.filter((s) => stageIndex(s.stage) >= i).length,
         })),
       };
-    }
-
-    const segments = Object.entries(SEGMENTS).map(([key, seg]) => {
-      const list = decorated.filter((s) => s.segment === key);
-      const wins = list.filter((s) => SUCCESS_STAGES[seg.track].includes(s.stage)).length;
-      return { segment: key, label: seg.label, track: seg.track, total: list.length, wins,
-        hot: list.filter((s) => s.engagement.band === 'hot').length };
     });
 
     const channels = all(`SELECT channel, COUNT(*) AS touches,
@@ -531,7 +691,7 @@ export function createApi(db) {
     const team = all(`SELECT m.id, m.name, m.role, m.weekly_target,
           (SELECT COUNT(*) FROM activities a WHERE a.team_member_id = m.id AND a.occurred_at >= date('now','-6 days','weekday 1')) AS this_week,
           (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id) AS owned,
-          (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id AND s.stage IN ('in_accounts','assured','supportive','champion')) AS wins,
+          (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id AND s.stage IN ('supportive','committed','acted')) AS wins,
           (SELECT COUNT(*) FROM tasks t WHERE t.assigned_to = m.id AND t.done = 0) AS open_tasks,
           (SELECT COUNT(*) FROM tasks t WHERE t.assigned_to = m.id AND t.done = 0 AND t.due_date < date('now')) AS overdue,
           (SELECT wellbeing FROM checkins c WHERE c.team_member_id = m.id ORDER BY checkin_date DESC, id DESC LIMIT 1) AS wellbeing,
@@ -548,19 +708,17 @@ export function createApi(db) {
       });
 
     const lastTouch = new Map(all('SELECT stakeholder_id, MAX(occurred_at) AS t FROM activities GROUP BY stakeholder_id').map((r) => [r.stakeholder_id, r.t]));
-    const terminal = ['declined', 'assured', 'champion'];
-    const stale = decorated
-      .filter((s) => !terminal.includes(s.stage))
+    const open = decorated.filter((s) => !['declined', 'acted'].includes(s.stage));
+    const stale = open
       .map((s) => ({ id: s.id, name: s.name, segment_label: s.segment_label, stage_label: s.stage_label, influence: s.influence, last_touch: lastTouch.get(s.id) ?? null }))
       .filter((s) => !s.last_touch || (Date.now() - parseTs(s.last_touch)) / 86_400_000 > 21)
       .sort((a, b) => b.influence - a.influence || (a.last_touch ?? '').localeCompare(b.last_touch ?? ''))
       .slice(0, 8);
 
-    const priorities = decorated
-      .filter((s) => !terminal.includes(s.stage))
+    const priorities = open
       .sort((a, b) => b.priority - a.priority || b.engagement.score - a.engagement.score)
       .slice(0, 8)
-      .map((s) => ({ id: s.id, name: s.name, segment_label: s.segment_label, stance: s.stance, influence: s.influence, stage_label: s.stage_label, engagement: s.engagement }));
+      .map((s) => ({ id: s.id, name: s.name, segment_label: s.segment_label, workstream_label: s.workstream_label, stance: s.stance, influence: s.influence, stage_label: s.stage_label, engagement: s.engagement }));
 
     const matrix = {};
     for (const s of decorated) {
@@ -573,26 +731,30 @@ export function createApi(db) {
                           FROM activities WHERE occurred_at >= date('now','-6 days','weekday 1','-77 days')
                          GROUP BY week ORDER BY week`);
 
-    const inAccounts = decorated.filter((s) => ['in_accounts', 'assured'].includes(s.stage));
+    const milestones = all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`).map(decorateMilestone);
+    const jurisdictions = jurisdictionRollup().sort((a, b) => b.priority - a.priority).slice(0, 10);
+
     const totals = {
       stakeholders: decorated.length,
-      in_accounts: inAccounts.length,
-      assured: decorated.filter((s) => s.stage === 'assured').length,
-      provisions: inAccounts.reduce((sum, s) => sum + (s.provision_amount ?? 0), 0),
-      supporters: decorated.filter((s) => ['supportive', 'champion'].includes(s.stage)).length,
-      champions: decorated.filter((s) => s.stage === 'champion').length,
+      acted: decorated.filter((s) => s.stage === 'acted').length,
+      supporters: decorated.filter((s) => SUPPORT_STAGES.includes(s.stage)).length,
+      proof_points: workstreams.find((w) => w.key === 'proof').acted,
+      aum_bn: metricValue('aum'),
+      jurisdictions_acted: metricValue('jurisdictions_acted'),
+      jurisdictions_engaged: jurisdictionRollup().filter((j) => j.best_stage && stageIndex(j.best_stage) >= stageIndex('engaged')).length,
+      milestones_done: milestones.filter((m) => m.status === 'done').length,
+      milestones_total: milestones.length,
       touches_this_week: one(`SELECT COUNT(*) AS n FROM activities WHERE occurred_at >= date('now','-6 days','weekday 1')`).n,
       overdue_tasks: one(`SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND due_date < date('now')`).n,
-      hot: decorated.filter((s) => s.engagement.band === 'hot').length,
     };
 
     const recentWins = all(`SELECT h.*, s.name, s.segment, m.name AS changed_by_name FROM stage_history h
                               JOIN stakeholders s ON s.id = h.stakeholder_id LEFT JOIN team_members m ON m.id = h.changed_by
-                             WHERE h.to_stage IN ('committed','in_accounts','assured','supportive','champion')
+                             WHERE h.to_stage IN ('supportive','committed','acted')
                              ORDER BY h.changed_at DESC, h.id DESC LIMIT 6`)
       .map((h) => ({ ...h, stage_label: STAGE_LABELS[h.to_stage], segment_label: SEGMENTS[h.segment]?.label }));
 
-    return { totals, funnels, segments, channels, team, stale, priorities, matrix, weekly, recent_wins: recentWins };
+    return { goal: GOAL, totals, workstreams, milestones, jurisdictions, channels, team, stale, priorities, matrix, weekly, recent_wins: recentWins };
   });
 
   // ----- import / export -----
@@ -602,6 +764,7 @@ export function createApi(db) {
     const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
     if (!header.includes('name') || !header.includes('segment')) fail('CSV header must include name and segment');
     const members = new Map(all('SELECT id, lower(name) AS n, lower(email) AS e FROM team_members').flatMap((m) => [[m.n, m.id], [m.e, m.id]]));
+    const juris = new Map(all('SELECT id, lower(name) AS n, lower(code) AS c FROM jurisdictions').flatMap((j) => [[j.n, j.id], [j.c, j.id]]));
     const segmentByLabel = new Map(Object.entries(SEGMENTS).flatMap(([k, v]) => [[k, k], [v.label.toLowerCase(), k]]));
     const errors = [];
     let created = 0;
@@ -612,13 +775,13 @@ export function createApi(db) {
           const segment = segmentByLabel.get(rec.segment.toLowerCase()) ?? rec.segment;
           const ownerId = rec.owner ? members.get(rec.owner.toLowerCase()) : undefined;
           if (rec.owner && !ownerId) fail(`owner "${rec.owner}" is not on the team`);
-          const f = stakeholderFields({ ...rec, segment, owner_id: ownerId, stance: rec.stance?.toLowerCase() || undefined, kind: rec.kind?.toLowerCase() || undefined });
-          const r = run(`INSERT INTO stakeholders (name,kind,segment,country,influence,stance,owner_id,ask,website,notes) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-            f.name, f.kind, f.segment, f.country, f.influence, f.stance, f.owner_id, f.ask ?? SEGMENTS[f.segment].ask, f.website, f.notes);
-          recordStage(r.lastInsertRowid, null, 'identified', null, 'Imported');
+          const jId = rec.jurisdiction ? juris.get(rec.jurisdiction.toLowerCase()) : undefined;
+          if (rec.jurisdiction && !jId) fail(`jurisdiction "${rec.jurisdiction}" is not set up`);
+          const f = stakeholderFields({ ...rec, segment, owner_id: ownerId, jurisdiction_id: jId, stance: rec.stance?.toLowerCase() || undefined, kind: rec.kind?.toLowerCase() || undefined });
+          const id = insertStakeholder(f, null, 'Imported');
           if (rec.contact_name) {
             run('INSERT INTO contacts (stakeholder_id, name, role, email, phone, decision_maker) VALUES (?,?,?,?,?,1)',
-              r.lastInsertRowid, rec.contact_name, rec.contact_role || null, rec.contact_email || null, rec.contact_phone || null);
+              id, rec.contact_name, rec.contact_role || null, rec.contact_email || null, rec.contact_phone || null);
           }
           created++;
         } catch (e) {
@@ -631,13 +794,14 @@ export function createApi(db) {
   });
 
   route('GET', '/api/export/stakeholders.csv', () => {
-    const rows = all(`SELECT s.id, s.name, s.kind, s.segment, s.country, s.influence, s.stance, s.stage, m.name AS owner,
-                             s.accounts_period, s.harm_area, s.recognition_method, s.provision_amount, s.evidence_url,
-                             s.in_accounts_at, v.name AS verified_by, s.verified_at, s.decline_reason
+    const rows = all(`SELECT s.id, s.name, s.kind, s.segment, j.name AS jurisdiction, s.influence, s.stance, s.stage, m.name AS owner, s.aum_bn,
+                             s.action_type, s.action_date, s.action_summary, s.harm_area, s.amount, s.evidence_url,
+                             v.name AS verified_by, s.verified_at, s.decline_reason
                         FROM stakeholders s LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN team_members v ON v.id = s.verified_by
+                        LEFT JOIN jurisdictions j ON j.id = s.jurisdiction_id
                        ORDER BY s.name`);
-    const cols = ['id', 'name', 'kind', 'segment', 'country', 'influence', 'stance', 'stage', 'owner', 'accounts_period', 'harm_area',
-      'recognition_method', 'provision_amount', 'evidence_url', 'in_accounts_at', 'verified_by', 'verified_at', 'decline_reason'];
+    const cols = ['id', 'name', 'kind', 'segment', 'jurisdiction', 'influence', 'stance', 'stage', 'owner', 'aum_bn', 'action_type', 'action_date',
+      'action_summary', 'harm_area', 'amount', 'evidence_url', 'verified_by', 'verified_at', 'decline_reason'];
     const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n');
     return { status: 200, raw: csv, type: 'text/csv; charset=utf-8', headers: { 'Content-Disposition': 'attachment; filename="true-and-fair-stakeholders.csv"' } };
   });
