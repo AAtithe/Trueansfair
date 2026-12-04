@@ -2,8 +2,6 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-
-
 ## 0.10.0 (4 December 2026): Pending messages
 
 - New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.
@@ -13,6 +11,11 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Sent messages are read-only apart from notes, and cannot be deleted. Drafts loaded from `docs/drafts` are cancelled, not deleted.
 - Source of truth stays in `docs/drafts`. `npm run build:outreach` rebuilds `src/outreach-data.js`; the test suite fails if the two drift. Each deploy adds new drafts and refreshes drafts nobody has touched; anything edited, marked ready, sent or cancelled in the CRM is left alone.
 - Schema version 6: `outreach_messages`. Version 4 and 5 databases upgrade in place.
+
+## 0.9.3 (4 December 2026): previews cannot upgrade the shared database
+
+- A preview deployment refuses to upgrade an existing database and its build fails instead. Why: preview and production share one Neon database, and a preview upgrade took production down for six minutes earlier today. Set `ALLOW_PREVIEW_MIGRATIONS=1` on Preview once Neon preview branches are on.
+- Sign-in still needs `https://trueandfair.vercel.app` on Neon Auth's trusted domains. Confirmed by test: Neon Auth answers INVALID_ORIGIN for the production origin and accepts localhost. Presenting a localhost origin from the proxy was considered and rejected as getting around Neon's control; adding the domain through the Neon API was declined (no API key). It stays a console step.
 
 ## 0.9.2 (4 December 2026): follow-up notes
 
@@ -36,6 +39,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - On Vercel, a deployment without Neon Auth configured serves no data (503). Locally and in tests, sign-in is off unless `NEON_AUTH_BASE_URL` is set.
 - Schema version 5: `team_members.is_admin` and `team_members.auth_sub`, and case-insensitive unique emails. Version 4 databases upgrade in place.
 - No new dependency: token checks use Node's own crypto.
+- First live sign-in refused by Neon Auth with "Invalid origin": the production domain is not yet on Neon Auth's trusted-domain list. Console setting, no code change.
+- Live in production from 17:51 UTC on 4 December 2026, after a six-minute outage caused by the preview build upgrading the shared database first.
 
 
 ## 0.8.5 (4 December 2026): tier 2 notes

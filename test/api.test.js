@@ -206,6 +206,23 @@ test('refuses a database at an older or newer schema version, and drops nothing'
   await other.close();
 });
 
+test('a preview deployment will not upgrade an existing database', async () => {
+  const other = await openDb({ memory: true });
+  await other.query('UPDATE schema_meta SET version = ?', [MIN_UPGRADABLE]);
+  process.env.VERCEL_ENV = 'preview';
+  try {
+    await assert.rejects(migrate(other), /Preview deployments do not upgrade/);
+    assert.equal((await other.query('SELECT version FROM schema_meta'))[0].version, MIN_UPGRADABLE);
+    process.env.ALLOW_PREVIEW_MIGRATIONS = '1';
+    await migrate(other);
+    assert.equal((await other.query('SELECT version FROM schema_meta'))[0].version, SCHEMA_VERSION);
+  } finally {
+    delete process.env.VERCEL_ENV;
+    delete process.env.ALLOW_PREVIEW_MIGRATIONS;
+    await other.close();
+  }
+});
+
 test('placeholders are numbered for Postgres', () => {
   assert.equal(numbered('SELECT * FROM t WHERE a = ? AND b IN (?,?)'), 'SELECT * FROM t WHERE a = $1 AND b IN ($2,$3)');
 });

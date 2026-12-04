@@ -292,6 +292,11 @@ async function openPglite(dir) {
   return wrap('pglite', pg, (fn) => pg.transaction(fn), () => pg.close());
 }
 
+// Preview deployments share production's database unless Neon preview branches are on. A preview
+// must never upgrade an existing database: production would then refuse it (4 December 2026 outage).
+// Set ALLOW_PREVIEW_MIGRATIONS=1 on Preview in Vercel once each preview has its own Neon branch.
+const previewMayNotUpgrade = () => process.env.VERCEL_ENV === 'preview' && process.env.ALLOW_PREVIEW_MIGRATIONS !== '1';
+
 export async function migrate(db) {
   await db.tx(async () => {
     // One migrator at a time, even when several functions start cold together.
@@ -308,6 +313,9 @@ export async function migrate(db) {
       throw new Error(`Database is schema version ${row.version}, newer than this build (${SCHEMA_VERSION}). Deploy the newer build.`);
     }
     if (row?.version === SCHEMA_VERSION) return;
+    if (row && previewMayNotUpgrade()) {
+      throw new Error(`Preview deployments do not upgrade a shared database (version ${row.version} to ${SCHEMA_VERSION}). Release this change to production first.`);
+    }
     await db.exec(SCHEMA);
     await db.query('INSERT INTO schema_meta (id, version) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version', [SCHEMA_VERSION]);
   });

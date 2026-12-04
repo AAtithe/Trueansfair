@@ -23,7 +23,8 @@
 - Preview and production deployments share one Neon database. Turn on Neon preview branches, or a preview deployment can change live data.
 - Production deploys from branch `claude/jolly-fermat-ql8lsc`; every push to it goes live, including the weekly watch task. Pick the production branch deliberately.
 - Neon free plan: confirm the restore window, and test one restore.
-- Neon Auth settings (founder, in the Neon console, Auth settings for project neon-charcoal-ocean): add `https://trueandfair.vercel.app` as a trusted domain, turn on email and password sign-up, turn on verify at sign-up with verification codes. Until the domain is trusted, sign-in calls may be refused by Neon Auth. Not yet confirmed.
+- Neon Auth trusted domain: confirmed needed. First sign-in on 4 December 2026 failed with "Invalid origin": Neon Auth only accepts sign-in and sign-up from origins on its trusted-domain list (localhost is pre-approved). Confirmed by test on 4 December 2026: production origin gets INVALID_ORIGIN, localhost is accepted. Founder to add `https://trueandfair.vercel.app` in the Neon console, Auth, Configuration, Domains. Source: https://neon.com/docs/auth/troubleshooting and https://neon.com/docs/auth/guides/configure-domains. Also turn on email and password sign-up, and verify at sign-up with verification codes.
+- Neon preview branches: founder asked to turn them on (4 December 2026). Done in Vercel, not by API: Storage, neon-charcoal-ocean, Projects, menu next to trueandfair, Update Project Connection, tick Preview under Create database branch for deployment. Previews then get their own database branch and their own Neon Auth, and preview URLs are trusted automatically. Source: https://neon.com/docs/guides/vercel-native-integration-previews. Not yet confirmed done. Until then, previews refuse to upgrade the database (0.9.3); once on, set ALLOW_PREVIEW_MIGRATIONS=1 for Preview.
 - First admin: the first verified sign-in after the 0.9.0 deploy becomes admin. The founder signs in first, then adds the team by email on the Team screen.
 - Password reset is not built. A member who forgets their password needs it reset in the Neon console until it is.
 - Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
@@ -31,6 +32,13 @@
 - UK GDPR: legitimate interests assessment, privacy notice, retention rule, data processing agreements with Vercel and Neon.
 
 ## Resolved
+
+- First live sign-in: the founder signed up, verified by emailed code and became admin on 4 December 2026. The full Neon Auth flow (sign-up, code, token check against the JWKS) works in production.
+
+- Neon Auth trusted domain added by the founder on 4 December 2026 (Better Auth, Configuration, Domains, branch main). Retest: a sign-in from `https://trueandfair.vercel.app` now reaches the password check (401 for an unknown account) instead of INVALID_ORIGIN.
+
+- Sign-in live in production from 4 December 2026 (commit 8abd5e9). Production was down from about 17:45 to 17:51 UTC: the preview build of the sign-in branch upgraded the shared database to schema 5, and the version 4 production build refused it (a production build of b7711a5 also failed at seed). Fixed by deploying the sign-in build. Health returns 200 with sign-in on, the API returns 401 without a token, and the sign-in proxy reaches Neon Auth.
+- Preview and production still share one database. Until Neon preview branches are on, any schema change must go to production in the same hour as its preview, or be held off the preview branch.
 
 - Live on Postgres: production (`trueandfair.vercel.app`) deployed from commit 850cb7d on 4 December 2026. Health check, every read route and the CSV export return 200 from London against Neon, with no runtime errors. Writes are proven by the test suite and locally, not yet by a real entry in production.
 

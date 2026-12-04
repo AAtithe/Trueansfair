@@ -28,8 +28,11 @@ What the founder asked for, in order. Key words quoted.
 24. Draft a direct note to Niklas Ekvall at AP4.
 25. Draft notes for the tier 2 asset owners.
 26. "add sign-in with Neon Auth now". Then, with production down after the preview upgraded the shared database: "push it to production now".
-26. Draft notes for the tier 3 asset owners.
-27. Update the PR description.
-28. Draft the follow-up notes for non-responders.
-29. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
-30. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.
+27. "turn on Neon preview branches now". Reported: sign-in fails with "Invalid origin".
+28. "fix it so i dont have to do this" (the trusted domain and preview branches). Declined to provide a Neon API key.
+29. Draft notes for the tier 3 asset owners.
+30. Update the PR description.
+31. Draft the follow-up notes for non-responders.
+32. Signed in as admin. "push the preview guard to production".
+33. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
+34. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.

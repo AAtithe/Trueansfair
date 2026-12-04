@@ -42,6 +42,7 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 - Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm start`, `npm test`.
 - Schema version 6 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
 - SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
+- Previews share production's Neon database; `migrate` refuses to upgrade an existing database when `VERCEL_ENV=preview` unless `ALLOW_PREVIEW_MIGRATIONS=1`.
 - Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
 - This cloud session's environment has its own `DATABASE_URL` for an unrelated database. Run local commands with `env -u DATABASE_URL -u DATABASE_URL_UNPOOLED`.
 - Sign-in: Neon Auth through `src/auth.js` (proxy at `/api/auth/*`, EdDSA token checked against the JWKS). The API takes identity from the token, never the body. Admin-only actions call `adminOnly()` in `src/api.js`. Tests sign their own tokens (`test/auth.test.js`).
