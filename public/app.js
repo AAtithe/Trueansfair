@@ -131,7 +131,7 @@ function routeMap(d) {
     curve(right('investors'), [nodes.ifrs.x, nodes.ifrs.y + 14], 'dashed'),
     curve(right('ifrs'), [goal.x, goal.y + goal.h / 2]),
   ];
-  const SHORT = { ifrs: 'IASB and Trustees', investors: 'Investors' };
+  const SHORT = { ifrs: 'IASB', investors: 'Investors' };
   const node = (k) => {
     const w = ws[k];
     const { x, y } = nodes[k];
