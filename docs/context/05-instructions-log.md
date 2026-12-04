@@ -17,5 +17,9 @@ What the founder asked for, in order. Key words quoted.
 13. Research Allianz and Aviva next.
 14. Draft the UN DESA introduction request for the tier 1 five.
 15. Draft a direct note to Thallinger at Allianz.
-16. Raise PR (PR #1 already open for the branch; description updated instead).
-17. Draft a direct note to Amanda Blanc at Aviva.
+16. Go-live items, "such as neonDB".
+17. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
+18. "do the migration to Neon now".
+19. "merge it into production and test live".
+20. Raise PR (PR #1 already open for the branch; description updated instead).
+21. Draft a direct note to Amanda Blanc at Aviva.

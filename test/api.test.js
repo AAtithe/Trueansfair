@@ -1,14 +1,11 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { DatabaseSync } from 'node:sqlite';
-import { openDb } from '../src/db.js';
+import { openDb, migrate, numbered, SCHEMA_VERSION } from '../src/db.js';
+import { makeHandler } from '../src/server.js';
 import { createApi, parseCsv } from '../src/api.js';
 import { engagementScore, governanceWeight } from '../src/domain.js';
 
-let api;
+let api, db;
 const call = async (method, path, body, query = '') => api(method, path, new URLSearchParams(query), body);
 const ok = async (...a) => (await call(...a)).body;
 const rejects = (p, re) => assert.rejects(p, (e) => { assert.match(e.message, re); return true; });
@@ -17,7 +14,8 @@ let owner, other, uk;
 const evidence = (extra = {}) => ({ to_stage: 'acted', action_type: 'public_statement', action_summary: 'Said it', evidence_url: 'https://example.com/e', verified_by: other.id, ...extra });
 
 before(async () => {
-  api = createApi(openDb(':memory:'));
+  db = await openDb({ memory: true });
+  api = createApi(db);
   owner = await ok('POST', '/api/team', { name: 'Owner', email: 'o@example.com' });
   other = await ok('POST', '/api/team', { name: 'Checker', email: 'c@example.com' });
   uk = await ok('POST', '/api/jurisdictions', { name: 'Testland', code: 'TL', monitoring_board: true, receptiveness: 4 });
@@ -149,12 +147,11 @@ test('csv export neutralises formula injection', async () => {
   assert.match(out.raw, /"'=HYPERLINK\(""x""\)"/);
 });
 
-test('refuses to open an old-schema database rather than dropping it', () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'tf-')), 'old.db');
-  const old = new DatabaseSync(file);
-  old.exec('CREATE TABLE stakeholders (id INTEGER PRIMARY KEY)');
-  old.close();
-  assert.throws(() => openDb(file), /schema version 0/);
+test('refuses a database that has tables but no recorded version', async () => {
+  const other = await openDb({ memory: true });
+  await other.query('DELETE FROM schema_meta');
+  await assert.rejects(migrate(other), /no recorded schema version/);
+  await other.close();
 });
 
 test('parseCsv handles quotes and CRLF', () => {
@@ -192,15 +189,50 @@ test('legal route: each status needs its evidence, and only a supported breach i
   assert.equal(ms.progress, 0.05);
 });
 
-test('opens a version 2 database and adds the legal table in place', () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'tf-')), 'v2.db');
-  openDb(file).close();
-  const old = new DatabaseSync(file);
-  old.exec('DROP TABLE legal_reviews; PRAGMA user_version = 2;');
-  old.close();
-  const db = openDb(file);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'legal_reviews'").get().n, 1);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+test('migration records the schema version and is safe to run twice', async () => {
+  await migrate(db);
+  assert.equal((await db.query('SELECT version FROM schema_meta'))[0].version, SCHEMA_VERSION);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_name = 'legal_reviews'"))[0].n, 1);
+});
+
+test('refuses a database at an older or newer schema version, and drops nothing', async () => {
+  const other = await openDb({ memory: true });
+  await other.query('INSERT INTO team_members (name) VALUES (?)', ['Keep me']);
+  await other.query('UPDATE schema_meta SET version = ?', [SCHEMA_VERSION - 1]);
+  await assert.rejects(migrate(other), /Back it up/);
+  await other.query('UPDATE schema_meta SET version = ?', [SCHEMA_VERSION + 1]);
+  await assert.rejects(migrate(other), /newer than this build/);
+  assert.equal((await other.query('SELECT COUNT(*) AS n FROM team_members'))[0].n, 1);
+  await other.close();
+});
+
+test('placeholders are numbered for Postgres', () => {
+  assert.equal(numbered('SELECT * FROM t WHERE a = ? AND b IN (?,?)'), 'SELECT * FROM t WHERE a = $1 AND b IN ($2,$3)');
+});
+
+test('a failed write inside a transaction leaves nothing behind', async () => {
+  const before = (await db.query('SELECT COUNT(*) AS n FROM stakeholders'))[0].n;
+  await assert.rejects(db.tx(async () => {
+    await db.query("INSERT INTO stakeholders (name, segment) VALUES ('Ghost', 'media')");
+    await db.query('INSERT INTO stage_history (stakeholder_id, to_stage) VALUES (?, ?)', [-1, 'identified']);
+  }));
+  assert.equal((await db.query('SELECT COUNT(*) AS n FROM stakeholders'))[0].n, before);
+});
+
+test('HTTP handler serves health, the API and the app shell', async () => {
+  const handler = makeHandler(db);
+  const request = (path) => new Promise((resolve) => {
+    const res = { status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h; }, end(b) { this.body = b ? String(b) : ''; resolve(this); } };
+    handler({ url: path, method: 'GET', headers: {} }, res);
+  });
+  const health = await request('/api/health');
+  assert.equal(health.status, 200);
+  assert.equal(JSON.parse(health.body).database, 'pglite');
+  assert.equal((await request('/api/meta')).status, 200);
+  const shell = await request('/some/client/route');
+  assert.equal(shell.status, 200);
+  assert.match(shell.body, /<html/i);
+  assert.equal((await request('/api/nope')).status, 404);
 });
 
 test('survey request: only verified signatures count, with their assets', async () => {

@@ -6,13 +6,20 @@ Campaign knowledge, decisions and open questions live in `CLAUDE.md` and `docs/c
 
 ## Run it
 
-Node 22 or later, no dependencies.
+Node 22 or later.
 
 ```
-npm run seed    # load reference data and demo records into data/crm.db
-npm start       # http://127.0.0.1:3000
+npm install
+npm run seed              # reference data and demo records, into a local Postgres (PGlite) in data/pglite
+npm start                 # http://127.0.0.1:3000
 npm test
 ```
+
+With `DATABASE_URL` set, the app uses that Postgres database (Neon in production) instead of the local one. `npm run seed:reference` loads reference data only, with no demo records: use it for a live database.
+
+## Deploy
+
+Vercel, with the Neon integration supplying `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. Each build runs the migrations and loads reference data if the database is empty. Functions run in London (`vercel.json`), next to the database. `GET /api/health` confirms the database connection.
 
 ## What it tracks
 
@@ -28,4 +35,4 @@ npm test
 
 Jurisdictions, regulator names, statutory remits and milestones are reference data; check them before use. Team members and stakeholders marked (demo) are fictional. Playbook content lives in `public/playbook.js`. A weekly watch agent records IFRS and IOSCO developments in `docs/watch-log.md`.
 
-Schema version 3. A version 2 database is upgraded in place; anything older is refused rather than overwritten.
+Schema version 4, the first Postgres schema. A database at another version is refused rather than overwritten.

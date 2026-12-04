@@ -39,8 +39,11 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 
 ## Technical notes
 
-- Node 22, zero dependencies, `node:sqlite`. `npm run seed`, `npm start`, `npm test`.
-- Schema version 3 in `src/db.js`. Additive changes bump the version and upgrade in place; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm start`, `npm test`.
+- Schema version 4 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
+- Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
+- This cloud session's environment has its own `DATABASE_URL` for an unrelated database. Run local commands with `env -u DATABASE_URL -u DATABASE_URL_UNPOOLED`.
 - Domain constants in `src/domain.js`; API in `src/api.js`; front end in `public/` (no build step).
 - Controls enforced in the API, with tests: "acted" needs evidence and a second verifier; milestones close only with evidence; legal status steps need their evidence; a regulator is put on notice only with a final opinion supporting a breach.
 - Work on branch `claude/jolly-fermat-ql8lsc`. No pull requests unless asked.
