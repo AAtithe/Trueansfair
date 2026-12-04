@@ -28,3 +28,4 @@ What the founder asked for, in order. Key words quoted.
 24. Draft a direct note to Niklas Ekvall at AP4.
 25. Draft notes for the tier 2 asset owners.
 26. "add sign-in with Neon Auth now". Then, with production down after the preview upgraded the shared database: "push it to production now".
+26. Draft notes for the tier 3 asset owners.

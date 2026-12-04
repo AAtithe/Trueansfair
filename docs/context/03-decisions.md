@@ -2,6 +2,15 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+
+## 4 December 2026 (tier 3 notes)
+
+- Tier 3 notes are modular: a fund-specific opening in its own words, a common core identical across funds, and a fund-specific close. Why: cold notes survive only on the recipient's own words, and funds that compare notes should find the same request and figures.
+- Three waves from 1 February 2027: UK first (survey country, strongest fit, shared regulator), then North America and Europe, then Asia-Pacific and Brazil (translations, formal letters).
+- Caisse des Depots and FRR get one note to Olivier Sichel asking for two signatures.
+- NBIM is offered an alternative: its own letter to the IFRS Foundation supporting the survey. GIC is asked for its view, not a signature.
+- Pools are asked for advice on whether they can sign, not assumed to sign for partner funds.
+
 ## 4 December 2026 (sign-in)
 
 - Neon Auth, already provisioned with the database, over a separate provider. Why: no new vendor, users sit in the same Neon project, and no client library is needed.

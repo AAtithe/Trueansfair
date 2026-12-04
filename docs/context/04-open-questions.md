@@ -11,6 +11,7 @@
 - ABP: confirm van Wijnen and Bril in post on abp.nl; who now represents APG on the GISD Alliance; whether the UN DESA contact knows Bril.
 - AP4: who runs the Swedish Investors for Sustainable Development seat on the GISD Alliance, and whether it reaches the other Swedish funds.
 - Tier 2: AP7's GISD membership from a primary source; La Caisse's membership end date; Aware Super CIO (Simon Warner from December 2025) on the page; whether anyone can introduce us to GPIF through the ISSB Investor Advisory Group.
+- Tier 3: whether an LGPS pool can sign for its partner funds; FRR executive board on the official page; whether NZ Super's chief executive is stepping down; CalSTRS letters to the IFRS Foundation (2020, 2021, 2023); Adam Matthews still at the Church of England Pensions Board; Railpen's CIO.
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
