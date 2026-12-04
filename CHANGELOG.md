@@ -3,6 +3,11 @@
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
 
+
+## 0.8.4 (4 December 2026): direct note to Ekvall
+
+- Draft in `docs/drafts/ap4-ekvall-note.md`: email and LinkedIn versions to Niklas Ekvall, AP4, built on AP4's Sustainability Policy of 11 December 2025 (read in full). Ekvall confirmed in post from the August 2026 half-year report. All five tier 1 notes now drafted.
+
 ## 0.8.3 (4 December 2026): ABP notes and Wuijster correction
 
 - Ronald Wuijster left APG on 1 March 2026 and has led Anthos Fund & Asset Management since 10 August 2026. The UN DESA request named him for ABP; corrected to Harmen van Wijnen, chair of ABP's executive board.

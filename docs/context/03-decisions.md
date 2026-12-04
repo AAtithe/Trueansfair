@@ -3,6 +3,13 @@
 Newest first. Each says what was decided, why, and what it rules out.
 
 
+
+## 4 December 2026 (Ekvall note)
+
+- Lead with consistency, not principle: AP4's policy already advocates "transparent and suitable reporting" from "all pertinent parties" and commits it to influencing policymakers. The request applies AP4's own policy to the accounts.
+- Same sequencing as Aviva, CalPERS and ABP: follow-up to a UN DESA introduction, or direct if none by 15 January 2027.
+- The wider Swedish route (AP2, AP3, AP7) is raised on a call only. The reported procurement fine is not mentioned; it is a reason to keep the ask to evidence.
+
 ## 4 December 2026 (ABP notes)
 
 - No note to Wuijster as APG: he left on 1 March 2026. The target was always ABP, so the main note goes to Harmen van Wijnen with a handover to Herman Bril. Wuijster gets a short advice note at Anthos, because he held APG's GISD seat and knows the people. Anthos is not asked to sign.

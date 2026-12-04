@@ -25,3 +25,4 @@ What the founder asked for, in order. Key words quoted.
 21. Draft a direct note to Amanda Blanc at Aviva.
 22. Draft a direct note to Marcie Frost at CalPERS.
 23. Draft a direct note to Ronald Wuijster at APG (he left APG on 1 March 2026; redirected to ABP, with an advice note to him at Anthos).
+24. Draft a direct note to Niklas Ekvall at AP4.
