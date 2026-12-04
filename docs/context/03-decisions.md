@@ -2,6 +2,15 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Projects improvements)
+
+- Founder: "Improve", after Projects went live. Read as improving Projects, the work just shipped. Chosen to close gaps in control and daily use rather than add surface.
+- A stuck item needs a named blocker, enforced in the API. Why: "Stuck" with no reason tells nobody what to fix; the blocker is the useful fact. It follows the CRM's existing pattern that state changes carry evidence (acted, milestones, legal steps). Only the move into Stuck needs it; edits to an item already stuck do not.
+- The update thread is the audit trail: owner, due date, priority, group and name changes are logged with the member who made them. Why: when a deadline slips, the record should show who moved it and when, without asking. Notes are not logged; they change too often to be signal.
+- An item with any update is deleted only by an admin. Why: once work has a history it is part of the campaign record, the same reasoning as archiving boards. Fresh items stay deletable by anyone so typos do not need an admin.
+- Filters are kept in the browser for the session, not in the URL or the database. Why: they are a personal view, not shared state.
+- My work buckets use weeks ending Sunday. Why: the team plans by the working week; Monday's own My work uses the same buckets.
+
 ## 4 December 2026 (Projects, in the CRM only)
 
 - Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and never reached production.

@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.16.0 (4 December 2026): Projects, sharper controls and filters
+
+- Stuck needs a blocker. Setting an item to Stuck asks what is blocking it, and the reason goes into the item's updates. The API refuses Stuck without one, from the screens and the assistant alike.
+- Full activity log. Every change to owner, due date, priority, group or name now writes a line to the item's updates, with who made it, not only status changes. Notes edits log nothing.
+- Deleting an item with a history (any update) is admin only. Everyone else marks it done. A fresh item with no history can still be deleted by anyone, to clear typos.
+- Board filters: search (name, notes, stakeholder, owner), person (Me, Unassigned or a member), status (including Overdue) and Hide done. They apply to all four views and hold while you work on the board; "Showing N of M items" says when a filter is on.
+- My work is grouped by when items are due: Overdue, Today, This week, Next week, Later, No date, with weeks ending Sunday. Previously a flat list cut at 12.
+
 ## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
 
 - New Projects screen. Boards made of coloured groups and items, each item with owner, status (Not started, Working on it, Stuck, Done), priority (Low to Critical), start and due dates, a linked stakeholder, notes and an update thread. Edit in place in the main table; type in "+ Add item" to add.

@@ -52,3 +52,4 @@ What the founder asked for, in order. Key words quoted.
 48. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
 49. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.
 50. "push it to production and test live". Merged into the production branch with Projects renumbered to schema version 10.
+51. "Improve", after Projects went live. Taken as improving Projects: stuck needs a blocker, a full activity log, admin-only deletion of items with history, board filters, and My work grouped by due date (0.16.0).

@@ -1275,6 +1275,29 @@ const battery = (items) => {
     ${join(STATUS_ORDER, (s) => { const c = items.filter((i) => i.status === s).length; return c ? html`<i class="st-${s}" style="width:${(c / n) * 100}%"></i>` : ''; })}</div>`;
 };
 const overdue = (i) => i.status !== 'done' && i.due_date && i.due_date < today();
+// Monday's My work: open items bucketed by when they are due, weeks ending Sunday.
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+function dueBucket(due) {
+  const t = today();
+  const endWeek = addDays(t, (7 - new Date(`${t}T00:00:00Z`).getUTCDay()) % 7);
+  if (!due) return 'No date';
+  if (due < t) return 'Overdue';
+  if (due === t) return 'Today';
+  if (due <= endWeek) return 'This week';
+  if (due <= addDays(endWeek, 7)) return 'Next week';
+  return 'Later';
+}
+const DUE_BUCKETS = ['Overdue', 'Today', 'This week', 'Next week', 'Later', 'No date'];
+
+// A stuck item needs a named blocker. Resolves with the reason, or null if cancelled.
+const askBlocker = (itemName) => new Promise((resolve) => {
+  let given = false;
+  openModal(html`<h2>What is blocking it?</h2><p class="cell-sub">${itemName}. Stuck with no named blocker tells nobody what to fix. Name it, and who or what can clear it.</p>
+    <label class="field full">Blocker<textarea name="reason" rows="3" required maxlength="2000"></textarea></label>${raw(modalFoot('Mark stuck'))}`,
+  async (d) => { given = true; resolve(d.reason); });
+  $('#modal').addEventListener('close', () => { if (!given) resolve(null); }, { once: true });
+});
+
 async function projectsView() {
   const [list, mine] = await Promise.all([api('/api/boards'), api(`/api/my-work${whoQuery()}`)]);
   const sum = (k) => list.boards.reduce((n, b) => n + b[k], 0);
@@ -1283,8 +1306,10 @@ async function projectsView() {
     <section class="grid g-2" style="margin-bottom:24px">
       <article class="card">
         <div class="card-head"><div><div class="eyebrow">My work</div><h2>${mine.length} open item${mine.length === 1 ? '' : 's'} assigned to you</h2></div></div>
-        ${mine.length ? html`<div class="table-wrap"><table><thead><tr><th>Item</th><th>Board</th><th>Status</th><th>Due</th></tr></thead><tbody>
-          ${join(mine.slice(0, 12), (i) => html`<tr class="row-link" data-href="#/projects/${i.board_id}?item=${i.id}"><td><span class="gdot g-${i.group_colour}"></span>${i.name}</td><td class="cell-sub">${i.board_name}, ${i.group_name}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtShort(i.due_date) : ''}</td></tr>`)}
+        ${mine.length ? html`<div class="table-wrap"><table class="mywork"><thead><tr><th>Item</th><th>Board</th><th>Status</th><th>Due</th></tr></thead><tbody>
+          ${join(DUE_BUCKETS.filter((k) => mine.some((i) => dueBucket(i.due_date) === k)), (k) => { const rows = mine.filter((i) => dueBucket(i.due_date) === k); return html`
+            <tr class="bucket ${k === 'Overdue' ? 'harm-text' : ''}"><th colspan="4">${k} <span class="cell-sub">${rows.length}</span></th></tr>
+            ${join(rows, (i) => html`<tr class="row-link" data-href="#/projects/${i.board_id}?item=${i.id}"><td><span class="gdot g-${i.group_colour}"></span>${i.name}</td><td class="cell-sub">${i.board_name}, ${i.group_name}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtShort(i.due_date) : ''}</td></tr>`)}`; })}
         </tbody></table></div>` : raw('<p class="empty">Nothing assigned to you. Items you own on any board show here.</p>')}
       </article>
       <article class="card">
@@ -1322,14 +1347,31 @@ async function projectsView() {
   });
 }
 
-async function boardView(params, id) {
+// Filters per board, kept for the session so they survive every redraw.
+const BOARD_FILTERS = {};
+let BOARD_CACHE = null;
+async function boardView(params, id, cached = false) {
   const tab = BOARD_VIEWS.some(([k]) => k === params.get('view')) ? params.get('view') : 'table';
-  const b = await api(`/api/boards/${id}`);
-  const byGroup = (g) => b.items.filter((i) => i.group_id === g.id);
+  const b = cached && BOARD_CACHE?.id === Number(id) ? BOARD_CACHE : (BOARD_CACHE = await api(`/api/boards/${id}`));
+  const F = (BOARD_FILTERS[id] ??= { q: '', owner: '', status: '', hideDone: false });
+  const filtering = Boolean(F.q || F.owner || F.status || F.hideDone);
+  const q = F.q.trim().toLowerCase();
+  const shown = b.items.filter((i) => (!q || [i.name, i.notes, i.stakeholder_name, i.owner_name].some((t) => t?.toLowerCase().includes(q)))
+    && (!F.owner || (F.owner === 'me' ? i.owner_id === actingAs() : F.owner === 'none' ? !i.owner_id : i.owner_id === Number(F.owner)))
+    && (!F.status || (F.status === 'overdue' ? overdue(i) : i.status === F.status))
+    && (!F.hideDone || i.status !== 'done'));
+  const byGroup = (g) => shown.filter((i) => i.group_id === g.id);
   const patch = async (itemId, body, rerender = false) => {
+    if (body.status === 'stuck' && b.items.find((x) => x.id === Number(itemId))?.status !== 'stuck') {
+      const reason = await askBlocker(b.items.find((x) => x.id === Number(itemId))?.name ?? 'This item');
+      if (!reason) return boardView(params, id);
+      body = { ...body, reason };
+      rerender = true;
+    }
     try {
       await api(`/api/board-items/${itemId}`, { method: 'PATCH', body: { ...body, updated_by: actingAs() } });
       if (rerender) boardView(params, id);
+      else BOARD_CACHE = null;
     } catch (err) { toast(err.message, true); boardView(params, id); }
   };
 
@@ -1356,7 +1398,7 @@ async function boardView(params, id) {
   });
 
   const kanbanView = () => html`<div class="kanban">${join(STATUS_ORDER, (s) => {
-    const items = b.items.filter((i) => i.status === s);
+    const items = shown.filter((i) => i.status === s);
     return html`<section class="kcol" data-status="${s}"><header class="khead st-${s}">${statusLabel(s)} <span>${items.length}</span></header>
       ${join(items, (i) => { const g = b.groups.find((x) => x.id === i.group_id); return html`<article class="kcard" draggable="true" data-kitem="${i.id}" data-open="${i.id}">
         <div class="kcard-top"><span class="gdot g-${g?.colour}"></span><span class="cell-sub">${g?.name ?? ''}</span></div>
@@ -1366,7 +1408,7 @@ async function boardView(params, id) {
   })}</div>`;
 
   const timelineView = () => {
-    const dated = b.items.filter((i) => i.start_date || i.due_date);
+    const dated = shown.filter((i) => i.start_date || i.due_date);
     if (!dated.length) return raw('<p class="empty">No items have dates yet. Add a start or due date in the main table.</p>');
     const day = 86400000;
     const ds = dated.flatMap((i) => [i.start_date, i.due_date].filter(Boolean)).map((d) => Date.parse(d));
@@ -1382,22 +1424,22 @@ async function boardView(params, id) {
           <button class="tl-label link-btn" data-open="${i.id}">${i.name}</button>
           <div class="tl-track"><i class="tl-today" style="left:${x(today())}%"></i><span class="tl-bar g-${g.colour} ${i.status === 'done' ? 'done' : ''}" style="left:${x(s)}%;width:${Math.max(x(e) + (100 * day) / span - x(s), 0.8)}%" title="${fmtDate(s)} to ${fmtDate(e)}, ${statusLabel(i.status)}"></span></div></div>`; })}
       </div>`)}
-      ${b.items.length > dated.length ? html`<p class="cell-sub">${b.items.length - dated.length} item${b.items.length - dated.length === 1 ? ' has' : 's have'} no dates and ${b.items.length - dated.length === 1 ? 'is' : 'are'} not shown.</p>` : ''}
+      ${shown.length > dated.length ? html`<p class="cell-sub">${shown.length - dated.length} item${shown.length - dated.length === 1 ? ' has' : 's have'} no dates and ${shown.length - dated.length === 1 ? 'is' : 'are'} not shown.</p>` : ''}
     </div>`;
   };
 
   const dashboardView = () => {
-    const n = b.items.length;
-    const owners = [...new Set(b.items.map((i) => i.owner_name ?? 'Unassigned'))].sort();
+    const n = shown.length;
+    const owners = [...new Set(shown.map((i) => i.owner_name ?? 'Unassigned'))].sort();
     return html`<div class="grid g-4" style="margin-bottom:18px">
-        ${join(STATUS_ORDER, (s) => html`<article class="card stat"><div class="eyebrow">${statusLabel(s)}</div><div class="stat-num"><span class="st-dot st-${s}"></span>${b.items.filter((i) => i.status === s).length}</div></article>`)}
+        ${join(STATUS_ORDER, (s) => html`<article class="card stat"><div class="eyebrow">${statusLabel(s)}</div><div class="stat-num"><span class="st-dot st-${s}"></span>${shown.filter((i) => i.status === s).length}</div></article>`)}
       </div>
       <div class="grid g-2">
         <article class="card"><div class="eyebrow">By group</div>${n ? join(b.groups, (g) => html`<div class="dash-row"><span><span class="gdot g-${g.colour}"></span>${g.name}</span><span class="cell-sub">${byGroup(g).filter((i) => i.status === 'done').length} of ${byGroup(g).length} done</span>${battery(byGroup(g))}</div>`) : raw('<p class="empty">No items yet.</p>')}</article>
-        <article class="card"><div class="eyebrow">Workload by owner</div>${n ? join(owners, (o) => { const mine = b.items.filter((i) => (i.owner_name ?? 'Unassigned') === o); return html`<div class="dash-row"><span>${o}</span><span class="cell-sub">${mine.filter((i) => i.status !== 'done').length} open, ${mine.filter(overdue).length} overdue</span>${battery(mine)}</div>`; }) : raw('<p class="empty">No items yet.</p>')}</article>
+        <article class="card"><div class="eyebrow">Workload by owner</div>${n ? join(owners, (o) => { const mine = shown.filter((i) => (i.owner_name ?? 'Unassigned') === o); return html`<div class="dash-row"><span>${o}</span><span class="cell-sub">${mine.filter((i) => i.status !== 'done').length} open, ${mine.filter(overdue).length} overdue</span>${battery(mine)}</div>`; }) : raw('<p class="empty">No items yet.</p>')}</article>
       </div>
       <article class="card" style="margin-top:18px"><div class="eyebrow">Overdue and stuck</div>
-        ${b.items.some((i) => overdue(i) || i.status === 'stuck') ? html`<div class="table-wrap"><table><tbody>${join(b.items.filter((i) => overdue(i) || i.status === 'stuck'), (i) => html`<tr class="row-link" data-open="${i.id}"><td>${i.name}</td><td>${i.owner_name ?? 'Unassigned'}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtDate(i.due_date) : ''}</td></tr>`)}</tbody></table></div>` : raw('<p class="empty">Nothing overdue or stuck.</p>')}
+        ${shown.some((i) => overdue(i) || i.status === 'stuck') ? html`<div class="table-wrap"><table><tbody>${join(shown.filter((i) => overdue(i) || i.status === 'stuck'), (i) => html`<tr class="row-link" data-open="${i.id}"><td>${i.name}</td><td>${i.owner_name ?? 'Unassigned'}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtDate(i.due_date) : ''}</td></tr>`)}</tbody></table></div>` : raw('<p class="empty">Nothing overdue or stuck.</p>')}
       </article>`;
   };
 
@@ -1406,8 +1448,27 @@ async function boardView(params, id) {
     ${raw(pageHead('Projects', b.name, b.description ?? '', `<button class="btn ghost" id="board-edit">Edit board</button><button class="btn ghost" id="add-group">Add group</button><button class="btn" id="add-item">New item</button>`))}
     <div class="board-bar">
       <nav class="tabs">${join(BOARD_VIEWS, ([k, l]) => html`<a class="${k === tab ? 'active' : ''}" href="#/projects/${b.id}?view=${k}">${l}</a>`)}</nav>
+      <div class="board-filters">
+        <input type="search" id="bf-q" placeholder="Search items" value="${F.q}" aria-label="Search items">
+        <select id="bf-owner" aria-label="Person"><option value="">Everyone</option><option value="me" ${F.owner === 'me' ? 'selected' : ''}>Me</option><option value="none" ${F.owner === 'none' ? 'selected' : ''}>Unassigned</option>
+          ${raw(TEAM.filter((m) => m.active).map((m) => `<option value="${m.id}" ${String(m.id) === F.owner ? 'selected' : ''}>${esc(m.name)}</option>`).join(''))}</select>
+        <select id="bf-status" aria-label="Status"><option value="">Any status</option>${listOptions(STATUS_ORDER, F.status, statusLabel)}<option value="overdue" ${F.status === 'overdue' ? 'selected' : ''}>Overdue</option></select>
+        <label class="check"><input type="checkbox" id="bf-done" ${F.hideDone ? 'checked' : ''}> Hide done</label>
+      </div>
     </div>
+    ${filtering ? html`<p class="filter-note cell-sub">Showing ${shown.length} of ${b.items.length} items. <button class="link-btn" id="bf-clear" type="button">Clear filters</button></p>` : ''}
     <div class="board-body">${body}</div>`;
+
+  // Filters redraw from the cached board; the search box keeps focus while typing.
+  let typing;
+  $('#bf-q').addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(async () => {
+    F.q = e.target.value; await boardView(params, id, true);
+    const box = $('#bf-q'); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+  }, 200); });
+  $('#bf-owner').onchange = (e) => { F.owner = e.target.value; boardView(params, id, true); };
+  $('#bf-status').onchange = (e) => { F.status = e.target.value; boardView(params, id, true); };
+  $('#bf-done').onchange = (e) => { F.hideDone = e.target.checked; boardView(params, id, true); };
+  $('#bf-clear')?.addEventListener('click', () => { BOARD_FILTERS[id] = { q: '', owner: '', status: '', hideDone: false }; boardView(params, id, true); });
 
   // Inline edits.
   view.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('change', () => {
@@ -1504,6 +1565,7 @@ async function itemModal(b, itemId, params, boardId) {
       <label class="field full">Name<input name="name" required maxlength="300" value="${i.name}"></label>
       <label class="field">Group<select name="group_id">${raw(b.groups.map((g) => `<option value="${g.id}" ${g.id === i.group_id ? 'selected' : ''}>${esc(g.name)}</option>`).join(''))}</select></label>
       <label class="field">Status<select name="status">${listOptions(STATUS_ORDER, i.status, statusLabel)}</select></label>
+      <label class="field full" id="reason-field" hidden>What is blocking it?<textarea name="reason" rows="2" maxlength="2000" placeholder="Name the blocker, and who or what can clear it."></textarea></label>
       <label class="field">Owner<select name="owner_id">${memberOptions(i.owner_id)}</select></label>
       <label class="field">Priority<select name="priority"><option value="">None</option>${listOptions(PRIORITY_ORDER, i.priority, priorityLabel)}</select></label>
       <label class="field">Start<input type="date" name="start_date" value="${i.start_date ?? ''}"></label>
@@ -1530,6 +1592,10 @@ async function itemModal(b, itemId, params, boardId) {
     else await api(`/api/boards/${b.id}/items`, { method: 'POST', body: { ...d, created_by: actingAs() } });
     boardView(params, boardId);
   }, (form) => {
+    const statusSel = form.querySelector('[name=status]');
+    const showReason = () => { const need = statusSel.value === 'stuck' && i.status !== 'stuck'; form.querySelector('#reason-field').hidden = !need; form.querySelector('[name=reason]').required = need; };
+    statusSel.addEventListener('change', showReason);
+    showReason();
     form.querySelector('#update-post')?.addEventListener('click', async () => {
       const text = form.querySelector('#update-body').value.trim();
       if (!text) return;
@@ -1537,7 +1603,7 @@ async function itemModal(b, itemId, params, boardId) {
     });
     form.querySelector('#item-delete')?.addEventListener('click', async () => {
       if (!confirm(`Delete "${i.name}"?`)) return;
-      await api(`/api/board-items/${itemId}`, { method: 'DELETE' }); $('#modal').close(); boardView(params, boardId);
+      try { await api(`/api/board-items/${itemId}`, { method: 'DELETE' }); $('#modal').close(); boardView(params, boardId); } catch (err) { toast(err.message, true); }
     });
   });
 }

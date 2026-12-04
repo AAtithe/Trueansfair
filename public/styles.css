@@ -627,3 +627,14 @@ details summary { cursor: pointer; font-weight: 500; }
 .link-row { display: flex; gap: 14px; flex-wrap: wrap; }
 .proj-link { display: block; color: inherit; text-decoration: none; }
 .proj-link:hover strong, .proj-link:hover .proj-top > span { text-decoration: underline; }
+
+/* Projects: board filters and My work buckets */
+.board-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-bottom: 8px; }
+.board-filters select, .board-filters input[type=search] { width: auto; max-width: 190px; padding: 6px 8px; font-size: 13px; }
+.board-filters input[type=search] { width: 170px; }
+.board-filters .check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; margin: 0; }
+.board-filters .check input { width: auto; }
+.filter-note { margin: 10px 0 0; }
+.mywork tr.bucket th { text-align: left; padding-top: 14px; font-size: 12px; letter-spacing: .02em; border-bottom: 1px solid var(--rule); }
+.mywork tr.bucket.harm-text th { color: var(--harm); }
+.mywork td:last-child { white-space: nowrap; }
