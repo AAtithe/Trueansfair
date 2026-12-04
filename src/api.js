@@ -6,7 +6,7 @@ import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
   MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
-  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
+  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority, openSignupUntil, accessEnded,
 } from './domain.js';
 import { registerNotion } from './notion-routes.js';
 
@@ -253,12 +253,14 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     adminOnly();
     const f = memberFields(body, m);
     f.is_admin = body.is_admin === undefined ? m.is_admin : bool(body.is_admin);
+    // Clearing access_until keeps a guest on the team after open sign-up ends.
+    f.access_until = body.access_until === undefined ? m.access_until : body.access_until ? toTs(body.access_until) : null;
     if (me()?.id === m.id && (!f.is_admin || !f.active)) fail('You cannot remove your own admin rights or deactivate yourself; ask another admin');
     // A changed email is a different person: the sign-in binding is cleared and rebinds on their first sign-in.
     const sub = (f.email ?? '').toLowerCase() === (m.email ?? '').toLowerCase() ? m.auth_sub : null;
     try {
-      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=? WHERE id=?',
-        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, m.id);
+      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=?, access_until=? WHERE id=?',
+        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, f.access_until, m.id);
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
@@ -1497,6 +1499,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     const fast = await one('SELECT * FROM team_members WHERE auth_sub = ?', sub);
     if (fast) {
       if (!fast.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      if (accessEnded(fast)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
       return fast;
     }
     const email = String(claims.email ?? '').trim().toLowerCase();
@@ -1507,13 +1510,21 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
       const hasAdmin = (await one('SELECT COUNT(*) AS n FROM team_members WHERE is_admin = 1 AND active = 1')).n > 0;
       let m = await one('SELECT * FROM team_members WHERE lower(email) = ?', email);
       if (m?.auth_sub && m.auth_sub !== sub) fail('This email is already linked to another sign-in. Ask an admin.', 403);
+      const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
+      if (!m && hasAdmin) {
+        // Open sign-up: a verified stranger joins as a guest whose access ends with the window.
+        const until = openSignupUntil();
+        if (!until) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
+        const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub, access_until) VALUES (?,?,?,0,?,?)',
+          name, email, 'Guest (open sign-up)', sub, until);
+        return one('SELECT * FROM team_members WHERE id = ?', id);
+      }
       if (!m) {
-        if (hasAdmin) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
-        const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
         const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub) VALUES (?,?,?,1,?)', name, email, 'Admin', sub);
         return one('SELECT * FROM team_members WHERE id = ?', id);
       }
       if (!m.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      if (accessEnded(m)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
       await run('UPDATE team_members SET auth_sub = ?, is_admin = ? WHERE id = ?', sub, hasAdmin ? m.is_admin : 1, m.id);
       return one('SELECT * FROM team_members WHERE id = ?', m.id);
     });
@@ -1522,4 +1533,4 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
 }
 
 const withoutSub = ({ auth_sub, ...m }) => ({ ...m, signed_in: auth_sub ? 1 : 0 });
-const publicMember = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, is_admin: m.is_admin });
+const publicMember = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, is_admin: m.is_admin, access_until: m.access_until ?? null });

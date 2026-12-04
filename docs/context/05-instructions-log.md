@@ -42,3 +42,6 @@ What the founder asked for, in order. Key words quoted.
 38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
 39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
 40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
+41. Ben refused as "not on the campaign team" when registering (expected: add him on the Team screen first).
+42. "Raise PR run test merge and approved": nothing left to merge; tests run on production (56 pass).
+43. "Can you make it so that anybody with any email can log in for the next 2 weeks?" Built as open sign-up until 18 December 2026.

@@ -18,6 +18,9 @@ function jwt(claims = {}, { key = privateKey, kid = 'k1' } = {}) {
   return `${head}.${body}.${sign(null, Buffer.from(`${head}.${body}`), key).toString('base64url')}`;
 }
 
+// Open sign-up is tested on its own below; every other test runs with it closed.
+process.env.OPEN_SIGNUP_UNTIL = '';
+
 let db, handler, upstream;
 const auth = createAuth({
   baseUrl: BASE,
@@ -49,16 +52,16 @@ before(async () => {
   handler = makeHandler(db, { auth });
 });
 
-test('schema version 8 upgrades a version 4 database in place: sign-in, pending messages, mail, Notion', async () => {
-  assert.equal(SCHEMA_VERSION, 8);
+test('schema version 9 upgrades a version 4 database in place: sign-in, pending messages, mail, Notion, guest access', async () => {
+  assert.equal(SCHEMA_VERSION, 9);
   const old = await openDb({ memory: true });
   await old.query('INSERT INTO team_members (name, email) VALUES (?, ?)', ['Kept', 'k@example.com']);
-  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes');
+  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; ALTER TABLE team_members DROP COLUMN access_until; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes');
   await old.query('UPDATE schema_meta SET version = 4');
   await migrate(old);
-  const [m] = await old.query('SELECT name, is_admin, auth_sub FROM team_members');
-  assert.deepEqual(m, { name: 'Kept', is_admin: 0, auth_sub: null });
-  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 8);
+  const [m] = await old.query('SELECT name, is_admin, auth_sub, access_until FROM team_members');
+  assert.deepEqual(m, { name: 'Kept', is_admin: 0, auth_sub: null, access_until: null });
+  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 9);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM outreach_messages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM inbound_messages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM notion_pages'))[0].n, 0);
@@ -137,6 +140,36 @@ test('admin-only actions are refused for team members', async () => {
   // An admin cannot lock themselves out.
   const self = await request('/api/team/1', { method: 'PATCH', token: founder, body: { is_admin: false } });
   assert.equal(self.status, 422);
+});
+
+test('open sign-up: verified strangers join as guests until the window closes, then lose access', async () => {
+  const soon = new Date(Date.now() + 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+  process.env.OPEN_SIGNUP_UNTIL = soon;
+  try {
+    assert.equal((await request('/api/health')).json.open_signup_until, soon);
+    const unverified = await request('/api/session', { token: jwt({ sub: 'u-guest0', email: 'guest0@example.com', emailVerified: false }) });
+    assert.equal(unverified.status, 403);
+    const guest = jwt({ sub: 'u-guest', email: 'guest@example.com', name: 'Guest' });
+    const s = await request('/api/session', { token: guest });
+    assert.equal(s.status, 200);
+    assert.equal(s.json.user.is_admin, 0);
+    assert.equal(s.json.user.access_until, soon);
+    assert.equal((await request('/api/stakeholders', { token: guest })).status, 200);
+    assert.equal((await request('/api/export/stakeholders.csv', { token: guest })).status, 403);
+    // The window closes: no new guests, and existing guests are out.
+    process.env.OPEN_SIGNUP_UNTIL = '';
+    await db.query("UPDATE team_members SET access_until = '2000-01-01 00:00:00' WHERE email = 'guest@example.com'");
+    const after = await request('/api/stakeholders', { token: guest });
+    assert.equal(after.status, 403);
+    assert.match(after.json.error, /guest access .* has ended/);
+    assert.equal((await request('/api/session', { token: jwt({ sub: 'u-late', email: 'late@example.com' }) })).status, 403);
+    // An admin can keep a guest on: clearing access_until restores access.
+    const [{ id }] = await db.query("SELECT id FROM team_members WHERE email = 'guest@example.com'");
+    assert.equal((await request(`/api/team/${id}`, { method: 'PATCH', token: founder, body: { access_until: '' } })).status, 200);
+    assert.equal((await request('/api/stakeholders', { token: guest })).status, 200);
+  } finally {
+    process.env.OPEN_SIGNUP_UNTIL = '';
+  }
 });
 
 test('deactivated members lose access at once', async () => {

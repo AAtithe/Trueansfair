@@ -4,6 +4,19 @@
 // exists to create the pressure that gets it made: proof that it can be done, investors and
 // insurers saying it must be done, and jurisdictions and IOSCO carrying that to the IASB.
 
+// Open sign-up: until this UTC time, anyone with a verified email can sign in as a guest (not an
+// admin) and their access ends at the same moment. Founder's instruction of 4 December 2026: "anybody
+// with any email can log in for the next 2 weeks". OPEN_SIGNUP_UNTIL in the environment overrides it;
+// set it to an empty string to close sign-up early.
+export const OPEN_SIGNUP_UNTIL = '2026-12-18 23:59:59';
+export function openSignupUntil() {
+  const v = process.env.OPEN_SIGNUP_UNTIL ?? OPEN_SIGNUP_UNTIL;
+  if (!v) return null;
+  const end = Date.parse(v.replace(' ', 'T') + (v.endsWith('Z') ? '' : 'Z'));
+  return Number.isNaN(end) || end <= Date.now() ? null : v;
+}
+export const accessEnded = (m) => Boolean(m?.access_until) && Date.parse(m.access_until.replace(' ', 'T') + 'Z') <= Date.now();
+
 export const GOAL = {
   title: 'Amend paragraph 1.3 of the IFRS Conceptual Framework',
   current: 'Investors, lenders and other creditors decide on the returns they expect. Those expectations rest on the amount, timing and uncertainty of future net cash inflows to the entity, and on management\'s stewardship. Harm the entity causes but does not pay for sits outside that picture.',

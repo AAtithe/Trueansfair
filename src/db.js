@@ -12,8 +12,9 @@ import { mkdirSync } from 'node:fs';
 // team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
 // outreach_messages: drafted outbound messages waiting to be sent (Pending messages). Version 7 adds
 // messaging through Microsoft 365. Version 8 adds Notion linking: app_settings, notion_links (one per
-// member), notion_oauth_states and notion_pages (the library pulled in from Notion).
-export const SCHEMA_VERSION = 8;
+// member), notion_oauth_states and notion_pages (the library pulled in from Notion). Version 9 adds
+// team_members.access_until: guest access from open sign-up ends at that UTC time (null = no end).
+export const SCHEMA_VERSION = 9;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -196,6 +197,9 @@ ALTER TABLE team_members ADD COLUMN IF NOT EXISTS is_admin INTEGER NOT NULL DEFA
 ALTER TABLE team_members ADD COLUMN IF NOT EXISTS auth_sub TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_auth_sub ON team_members(auth_sub);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_email_ci ON team_members(lower(email));
+
+-- Version 9: time-limited guest access from open sign-up.
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS access_until TEXT;
 
 -- Version 6: pending messages. Drafted outreach, loaded from docs/drafts through src/outreach-data.js
 -- (slug set) or written in the app (no slug). Additive, so versions 4 and 5 upgrade in place.

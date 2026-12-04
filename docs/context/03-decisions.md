@@ -2,6 +2,11 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (open sign-up)
+
+- Open sign-up for two weeks, as the founder instructed, with four limits: email still verified, guests never admin, a fixed end date in code (18 December 2026, 23:59 UTC) rather than a promise to switch it off, and guest access ending on that date too, not just new sign-ups. Why: "log in for the next 2 weeks" means access for two weeks, not a permanent account opened in that window.
+- Guests see everything a member sees, including contact names, emails and phone numbers. Not restricted, because the instruction was full login; the exposure is recorded as an open question.
+
 ## 4 December 2026 (release of assistant and Notion)
 
 - Mail (Microsoft 365) reached production first as schema version 7, so the Notion tables become version 8. Why: a version number already live cannot be reused; production at 7 would otherwise skip the Notion tables.

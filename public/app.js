@@ -1094,8 +1094,11 @@ function memberForm(m) {
       <label class="field">Weekly touch target<input name="weekly_target" type="number" min="0" value="${m?.weekly_target ?? 15}"></label>
       ${m ? raw(`<label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Active</label>`) : ''}
       ${SESSION.auth ? raw(`<label class="check"><input type="checkbox" name="is_admin" ${m?.is_admin ? 'checked' : ''}> Admin <small class="muted">manages the team, imports, exports, closes milestones, raises regulators</small></label>`) : ''}
+      ${m?.access_until ? raw(`<label class="check"><input type="checkbox" name="keep_after"> Keep on the team <small class="muted">guest access otherwise ends ${esc(fmtDate(m.access_until))}</small></label>`) : ''}
     </div>${raw(modalFoot('Save'))}`,
   async (data) => {
+    if (data.keep_after) data.access_until = '';
+    delete data.keep_after;
     if (m) await api(`/api/team/${m.id}`, { method: 'PATCH', body: data });
     else await api('/api/team', { method: 'POST', body: data });
     await loadTeam();
@@ -1278,7 +1281,9 @@ function showSignIn(message = '', mode = signinMode) {
         <label class="field">Password<input name="password" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="8" required></label>
         <button class="btn" type="submit">${mode === 'up' ? 'Create account' : 'Sign in'}</button>`)}
       <p class="signin-switch">${mode === 'in' ? raw('New to the team? <a href="#" data-mode="up">Create your account</a>') : raw('Already have an account? <a href="#" data-mode="in">Sign in</a>')}</p>
-      <p class="muted signin-note">Access is for the campaign team. An admin adds your email to the team first.</p>
+      <p class="muted signin-note">${HEALTH.open_signup_until
+        ? `Sign-up is open until ${fmtDate(HEALTH.open_signup_until)}: anyone with a verified email can sign in as a guest until then.`
+        : 'Access is for the campaign team. An admin adds your email to the team first.'}</p>
     </form>`;
   box.querySelectorAll('[data-mode]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); showSignIn('', a.dataset.mode); }; });
   $('#resend')?.addEventListener('click', async () => {

@@ -39,4 +39,4 @@ Neon Auth, email and password with an emailed verification code. The browser tal
 
 Jurisdictions, regulator names, statutory remits and milestones are reference data; check them before use. Team members and stakeholders marked (demo) are fictional. Playbook content lives in `public/playbook.js`. A weekly watch agent records IFRS and IOSCO developments in `docs/watch-log.md`.
 
-Schema version 5 (version 4 was the first Postgres schema; 5 adds sign-in). A database at another version is refused rather than overwritten.
+Schema version 9 (version 4 was the first Postgres schema; 5 adds sign-in; 9 adds time-limited guest access). A database at another version is refused rather than overwritten.

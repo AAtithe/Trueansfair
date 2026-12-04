@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.14.0 (4 December 2026): open sign-up for two weeks
+
+- Until 23:59 UTC on 18 December 2026, anyone with a verified email can sign in. They join as a guest (role "Guest (open sign-up)"), never as admin, and their access ends at the same moment. After that the rule returns to team members only.
+- Email verification is still required. Guests cannot do admin-only actions (team, import, export, deletes, closing milestones, raising regulators).
+- To keep a guest after the window, an admin ticks "Keep on the team" on their Team record. To close sign-up early, set `OPEN_SIGNUP_UNTIL` to an empty value in Vercel and redeploy.
+- The sign-in screen says sign-up is open and until when. `/api/health` reports `open_signup_until`.
+- Schema version 9: `team_members.access_until`.
+
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
 
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
