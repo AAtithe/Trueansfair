@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (phones)
+
+- Phones (900 pixels and under) get a top bar and a Menu button instead of the sidebar. Why: 16 links wrapped across the top took most of the first screen before any content.
+- Wide tables scroll sideways inside their card rather than being rebuilt as stacked cards. Why: it fixes every table at once with no change to the screen code, and keeps the columns the team already reads. Stacked cards for the busiest tables (stakeholders, engagement log) remain an option if sideways scrolling proves awkward in use.
+- The assistant opens full screen on phones; on a phone the bar itself is the way in, as there is no Space key.
+- Phone rules are kept last in the stylesheet. Why: the earlier phone block sat above the rules it meant to override, which is why the assistant bar sat 248 pixels off screen on phones.
+
 ## 4 December 2026 (Projects, in the CRM only)
 
 - Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and never reached production.

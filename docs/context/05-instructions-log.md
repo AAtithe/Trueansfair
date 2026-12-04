@@ -55,3 +55,4 @@ What the founder asked for, in order. Key words quoted.
 51. "retire main and push the release note to production". "this also looks crap on mobile and doesnt work, overhaul so works on mobile".
 52. Confirmed: Ben added as admin.
 53. "push it to production" (the second-admin record).
+54. Mobile overhaul from 51 built and shipped as 0.15.1; `main` retirement left to the founder (this session cannot delete branches).
