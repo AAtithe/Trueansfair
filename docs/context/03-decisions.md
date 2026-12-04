@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+
+## 4 December 2026 (ABP notes)
+
+- No note to Wuijster as APG: he left on 1 March 2026. The target was always ABP, so the main note goes to Harmen van Wijnen with a handover to Herman Bril. Wuijster gets a short advice note at Anthos, because he held APG's GISD seat and knows the people. Anthos is not asked to sign.
+- ABP is pitched on risk and return, its own second sentence ("stand a greater risk"), not on values. Why: 2026 commentary reads Bril's arrival as a turn towards returns.
+- Ask UN DESA whether it knows Bril from his UN Joint Staff Pension Fund years: possibly a warmer route than the chair.
+
 ## 4 December 2026 (Frost note)
 
 - Same sequencing as Aviva: follow-up to the UN DESA introduction, or direct if none by 15 January 2027.

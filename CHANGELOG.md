@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+
+## 0.8.3 (4 December 2026): ABP notes and Wuijster correction
+
+- Ronald Wuijster left APG on 1 March 2026 and has led Anthos Fund & Asset Management since 10 August 2026. The UN DESA request named him for ABP; corrected to Harmen van Wijnen, chair of ABP's executive board.
+- Draft in `docs/drafts/abp-notes.md`: main note to van Wijnen (handover to Herman Bril, ABP investments) and a short advice note to Wuijster at Anthos.
+- ABP quote verified on page 5 of its March 2024 policy; anchor entry updated with the people now in post.
+
 ## 0.8.2 (4 December 2026): direct note to Frost
 
 - Draft in `docs/drafts/calpers-frost-note.md`: email and LinkedIn versions to Marcie Frost, CalPERS, built on her own 28 July 2026 letter to the SEC (read in full). Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
