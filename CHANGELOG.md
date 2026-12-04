@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.15.1 (4 December 2026): works on phones
+
+- Fixed the fault behind "looks crap on mobile": on narrow screens one wide table or chart widened the whole page (up to 1,400 pixels on a 390-pixel phone), so the browser zoomed everything out. The page now stays the width of the phone on all 18 screens; wide tables scroll sideways inside their card.
+- Phones get a slim top bar with a Menu button. The 16 screens open as a full-height list and the menu closes when you pick one. Desktop keeps the sidebar.
+- The assistant bar sits at the bottom of the phone. Tapping it opens the conversation full screen, sized to stay above the on-screen keyboard. On desktop, Space still opens it.
+- Fields and buttons are at least 44 pixels high, and fields use 16-point text so iPhones do not zoom in when you tap one.
+- Forms in pop-ups fit the screen, with Cancel and Save always visible at the bottom.
+- Tidied for small screens: stats strips in two columns, stage stepper as a three-column grid, screen tabs as a sideways strip, the legal chain in one column, toasts full width.
+
 ## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
 
 - New Projects screen. Boards made of coloured groups and items, each item with owner, status (Not started, Working on it, Stuck, Done), priority (Low to Critical), start and due dates, a linked stakeholder, notes and an update thread. Edit in place in the main table; type in "+ Add item" to add.

@@ -232,6 +232,7 @@ const routes = [
 
 async function router() {
   if ($('#modal').open) $('#modal').close();
+  setMenu(false);
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
   const params = new URLSearchParams(qs);
   for (const [re, nav, fn] of routes) {
@@ -1670,6 +1671,16 @@ view.addEventListener('click', (e) => {
 });
 $('#acting-as')?.addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
 window.addEventListener('hashchange', router);
+
+// Phones: the sidebar is a top bar; Menu opens the navigation over the page.
+function setMenu(open) {
+  if (open) document.documentElement.style.setProperty('--topbar', `${Math.round($('.sidebar-top').getBoundingClientRect().bottom + 10)}px`);
+  document.body.classList.toggle('menu-open', open);
+  $('#menu-toggle')?.setAttribute('aria-expanded', String(open));
+  if ($('#menu-toggle')) $('#menu-toggle').textContent = open ? 'Close' : 'Menu';
+}
+$('#menu-toggle')?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
 const HEALTH = await (await fetch('/api/health')).json().catch(() => ({}));
 SESSION.auth = Boolean(HEALTH.sign_in);
