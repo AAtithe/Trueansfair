@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
 
+
+## 0.9.2 (4 December 2026): follow-up notes
+
+- Draft in `docs/drafts/follow-ups.md`: follow-up sequence for non-responders across all three tiers. Three contacts 10 working days apart, each adding one new thing; the third goes to the working-level contact and closes the loop. Exceptions for formal institutions, GIC and NBIM, UN DESA introductions, and Allianz after Thallinger leaves.
+- Second verified lines prepared for each tier 1 and tier 2 fund; tier 3 follow-ups lean on signatories and the country point.
+
 ## 0.9.1 (4 December 2026): tier 3 notes
 
 - Draft in `docs/drafts/tier3-notes.md`: 20 notes for the 21 tier 3 asset owners (Caisse des Depots and FRR share one decision-maker), in three waves from 1 February 2027. Each note opens with the fund's own verified words, then a common core.
