@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (assistant replies)
+
+- Assistant message classes are `from-user` and `from-bot`, never `assistant`. Why: `assistant` is the fixed bar container's class; reusing it pinned every reply to the bottom of the screen.
+- Replies are rendered from light markdown into HTML on the page, with all text escaped first. Why: readable answers without letting model output or fetched web text inject markup.
+- End-to-end checks use a stand-in model that streams with delays, because this session has no Anthropic key. A live check in production still needs a signed-in member.
+
 ## 4 December 2026 (phones)
 
 - Phones (900 pixels and under) get a top bar and a Menu button instead of the sidebar. Why: 16 links wrapped across the top took most of the first screen before any content.
