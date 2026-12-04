@@ -218,6 +218,9 @@ const routes = [
   [/^\/outreach\/(\d+)$/, 'outreach', outreachDetail],
   [/^\/inbox$/, 'inbox', inboxView],
   [/^\/inbox\/(\d+)$/, 'inbox', inboxDetail],
+  [/^\/meetings$/, 'meetings', meetingsView],
+  [/^\/meetings\/record$/, 'meetings', meetingRecord],
+  [/^\/meetings\/(\d+)$/, 'meetings', meetingDetail],
   [/^\/tasks$/, 'tasks', tasks],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
@@ -595,7 +598,7 @@ async function stakeholderDetail(_, id) {
             <div><div class="what"><b>${META.channels[a.channel]}</b><span class="chip ${a.outcome === 'agreed' ? 'stage' : a.outcome === 'declined' || a.outcome === 'objection' ? 'harm' : ''}">${META.outcomes[a.outcome].label}</span>
               ${a.direction === 'inbound' ? raw('<span class="chip brass">Inbound</span>') : ''}
               <span class="muted">${[a.member_name, a.contact_name ? `with ${a.contact_name}` : ''].filter(Boolean).join(' ')}</span></div>
-              ${a.summary ? raw(html`<p>${a.summary}</p>`) : ''}</div></li>`).join('')}</ul>`) : raw('<p class="empty">No engagement logged yet. Start the conversation.</p>')}
+              ${a.summary ? raw(html`<p>${a.summary}</p>`) : ''}${a.meeting_id ? raw(html`<p><a href="#/meetings/${a.meeting_id}">Meeting notes</a></p>`) : ''}</div></li>`).join('')}</ul>`) : raw('<p class="empty">No engagement logged yet. Start the conversation.</p>')}
         </div>
         <div class="card">
           <div class="card-head"><h2>Stage history</h2></div>
@@ -618,6 +621,10 @@ async function stakeholderDetail(_, id) {
           <div class="card-head"><h2>People</h2><button class="btn ghost small" id="add-contact">Add</button></div>
           ${s.contacts.length ? join(s.contacts, (c) => html`<div class="contact"><div><div class="cell-title">${c.name} ${c.decision_maker ? raw('<span class="chip brass">Decision maker</span>') : ''} ${c.opted_out ? raw('<span class="chip harm">Opted out</span>') : ''}</div>
             <div class="cell-sub">${[c.role, c.email, c.phone].filter(Boolean).join(' / ')}</div></div><button class="btn ghost small" data-contact="${c.id}">Edit</button></div>`) : raw('<p class="empty">No people recorded.</p>')}
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Meetings</h2><a class="btn ghost small" href="#/meetings/record">Record</a></div>
+          ${s.meetings.length ? html`<ul class="list-plain">${join(s.meetings, (g) => html`<li><span><a href="#/meetings/${g.id}">${g.title}</a><div class="cell-sub">${fmtDate(g.occurred_at)}, ${g.source}${g.logged ? ', logged' : g.status === 'new' ? ', to review' : ''}</div></span></li>`)}</ul>` : raw('<p class="empty">No meeting notes linked.</p>')}
         </div>
         <div class="card">
           <div class="card-head"><h2>Follow-ups</h2><button class="btn ghost small" id="add-task">Add</button></div>
@@ -1671,4 +1678,367 @@ async function notionView(params, { keepStatus = false } = {}) {
       <div class="notion-body">${p.body || 'This page has no text.'}</div><div class="foot"><button class="btn" value="cancel">Close</button></div>`, async () => {});
   }));
   if (justLinked) { toast('Notion linked. Pulling your pages in.'); notionSync($('#notion-sync')); }
+}
+
+// ----- Meetings: notes from Fireflies, Granola, Zoom, Teams, Google Meet, a webhook, pasted notes and
+// our own notetaker, in one register, linked to stakeholders, logged and turned into follow-ups -----
+// Function declarations only: the app starts before later consts exist.
+function meetingTabs() { return [['new', 'To review'], ['reviewed', 'Reviewed'], ['ignored', 'Not campaign'], ['all', 'All']]; }
+function meetingTools() {
+  return [
+    ['fireflies', 'Fireflies', 'key', 'Fireflies, Integrations, Fireflies API: copy your API key.'],
+    ['granola', 'Granola', 'key', 'Granola, Settings, API: create a key (grn_...). Needs a Business or Enterprise plan.'],
+    ['zoom', 'Zoom', 'account', 'Cloud recording transcripts and AI Companion summaries for your Zoom account. Uses the campaign\'s Zoom app.'],
+    ['teams', 'Microsoft Teams', 'account', 'Transcripts of Teams meetings you organise. Uses the campaign\'s Microsoft 365 app.'],
+    ['google', 'Google Meet', 'oauth', 'Transcripts and Gemini notes from Google Meet calls you join. You approve access on Google\'s own screen.'],
+  ];
+}
+function meetingSourceChip(src, sources) { return html`<span class="chip">${sources?.[src] ?? src}</span>`; }
+
+async function meetingSync(provider, button) {
+  if (button) button.disabled = true;
+  let kept = 0, skipped = 0;
+  try {
+    for (let i = 0; i < 40; i++) {
+      const r = await api('/api/meetings/sync', { method: 'POST', body: whoBody({ provider }) });
+      kept += r.kept; skipped += r.skipped;
+      const s = $(`#sync-${provider}`);
+      if (s) s.textContent = `${kept} campaign meetings kept, ${skipped} other meetings left out${r.remaining ? `, ${r.remaining} to go...` : '. Up to date.'}`;
+      if (!r.remaining) break;
+    }
+    toast(kept ? `${kept} campaign meetings pulled in` : 'No new campaign meetings');
+  } catch (err) { toast(err.message, true); }
+  if (button) button.disabled = false;
+  router();
+}
+
+async function meetingsView(params) {
+  if (params.get('error')) { toast(params.get('error'), true); history.replaceState(null, '', '#/meetings'); }
+  if (params.get('linked')) { toast('Google linked. Pulling your campaign meetings in.'); history.replaceState(null, '', '#/meetings'); meetingSync(params.get('linked')); }
+  const show = meetingTabs().some(([k]) => k === params.get('show')) ? params.get('show') : 'new';
+  const q = params.get('q') ?? '';
+  const [setup, rows] = await Promise.all([api(`/api/meetings/setup${whoQuery()}`), api(`/api/meetings?status=${show}&q=${encodeURIComponent(q)}`)]);
+  const mine = Object.fromEntries(setup.links.map((l) => [l.provider, l]));
+  const isAdmin = !SESSION.auth || SESSION.user?.is_admin;
+  const appReady = (p) => (p === 'zoom' ? setup.apps.zoom.configured : p === 'teams' ? setup.apps.teams.configured : p === 'google' ? setup.apps.google.configured : true);
+  const callback = `${location.origin}/api/meetings/callback`;
+
+  view.innerHTML = html`
+    ${raw(pageHead('Meetings', 'Every campaign meeting, in one place', 'Notes from Fireflies, Granola, Zoom, Teams and Google Meet, from any other tool through a webhook, pasted notes, and our own notetaker. Only campaign meetings are kept: a campaign contact or stakeholder domain among the attendees, a stakeholder named in the title, or a campaign keyword. Each meeting is linked to its stakeholders; review it, log it to the engagement log and turn its action items into follow-ups.',
+      '<a class="btn" href="#/meetings/record">Record a meeting</a><button class="btn ghost" id="send-bot">Send the notetaker bot</button><button class="btn ghost" id="add-notes">Add notes</button>'))}
+    <section class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi ${setup.counts.to_review ? 'accent' : ''}"><div class="label">To review</div><div class="value">${setup.counts.to_review}</div><div class="sub">Not yet logged or dismissed</div></div>
+      <div class="kpi"><div class="label">In the register</div><div class="value">${setup.counts.total}</div><div class="sub">Campaign meetings, all sources</div></div>
+      <div class="kpi"><div class="label">Your links</div><div class="value">${setup.links.filter((l) => l.provider !== 'webhook').length}</div><div class="sub">${setup.team.length} links across the team</div></div>
+    </section>
+    <nav class="tabs">${join(meetingTabs(), ([k, l]) => html`<a class="${k === show ? 'active' : ''}" href="#/meetings?show=${k}">${l}</a>`)}</nav>
+    <section class="card" style="margin-bottom:24px">
+      <form id="meeting-search" style="margin:0 0 12px"><input name="q" placeholder="Search titles, notes, transcripts and attendees" value="${q}"></form>
+      <div class="table-wrap"><table><thead><tr><th>When</th><th>Meeting</th><th>Source</th><th>Stakeholders</th><th>Logged</th></tr></thead>
+      <tbody>${rows.length ? join(rows, (m) => html`<tr class="link" data-href="#/meetings/${m.id}">
+        <td class="num muted" style="white-space:nowrap">${fmtDate(m.occurred_at)}</td>
+        <td><div class="cell-title">${m.title}</div><div class="cell-sub">${m.summary_start.slice(0, 160)}</div></td>
+        <td>${meetingSourceChip(m.source, setup.sources)}</td>
+        <td>${m.stakeholders.length ? join(m.stakeholders, (s) => html`<span class="chip ink">${s.name}</span> `) : raw('<span class="muted">None linked</span>')}</td>
+        <td class="num">${m.logged ? `${m.logged} logged` : ''}${m.follow_ups ? `, ${m.follow_ups} follow-ups` : ''}</td></tr>`)
+        : raw(`<tr><td colspan="5" class="empty">${q ? 'No meetings match.' : show === 'new' ? 'Nothing to review. Link a tool below, record a meeting or add notes.' : 'Nothing here.'}</td></tr>`)}</tbody></table></div>
+    </section>
+
+    <section class="card" style="margin-bottom:24px">
+      <div class="card-head"><div><div class="eyebrow">Your links</div><h2>Connect your note-taking tools</h2><p>Each member links their own. Sync reads your meetings since the last sync (the first sync looks back 60 days) and keeps only campaign meetings; the rest are read in passing and never stored. Linked tools also sync daily.</p></div></div>
+      <div class="grid g-2">
+        ${join(meetingTools(), ([p, label, how, help]) => {
+          const l = mine[p];
+          if (l) return html`<article class="card"><div class="eyebrow">${label}</div><h3>Linked${l.account ? `: ${l.account}` : ''}</h3>
+            <p class="cell-sub">Linked ${fmtDate(l.linked_at)}. Last sync: ${l.last_sync_at ? `${fmtDate(l.last_sync_at)}, ${l.last_sync_status ?? ''}` : 'never'}.</p>
+            <p class="cell-sub" id="sync-${p}"></p>
+            <div style="display:flex;gap:8px"><button class="btn small" data-sync="${p}">Sync now</button><button class="btn ghost small" data-unlink="${p}">Unlink</button></div></article>`;
+          if (!appReady(p)) return html`<article class="card"><div class="eyebrow">${label}</div><h3>Not available yet</h3><p class="cell-sub">${help}</p><p class="cell-sub">${p === 'teams' ? 'Needs the Microsoft 365 connection with transcript permissions (docs/meetings-setup.md).' : 'An admin needs to complete the one-off set-up below.'}</p></article>`;
+          return html`<article class="card"><div class="eyebrow">${label}</div><h3>Not linked</h3><p class="cell-sub">${help}</p>
+            ${how === 'oauth' ? html`<button class="btn small" data-connect="${p}">Connect Google</button>`
+            : html`<form class="form-grid" data-link="${p}" style="grid-template-columns:1fr auto;align-items:end">
+              ${how === 'key' ? html`<label class="field">API key<input name="api_key" type="password" autocomplete="off" required></label>`
+                : html`<label class="field">Your ${label} sign-in email<input name="account" type="email" value="${SESSION.user?.email ?? ''}" required></label>`}
+              <button class="btn small">Link</button></form>`}</article>`;
+        })}
+        <article class="card"><div class="eyebrow">Any other tool</div><h3>${mine.webhook ? 'Webhook on' : 'Webhook'}</h3>
+          <p class="cell-sub">Otter, Fathom, tl;dv, Read.ai, Fellow, Avoma, Claude Meetings or anything Zapier or Make can reach: send each finished meeting to your own address. JSON fields: title, date, attendees (names or emails), summary, action_items, transcript, url, id.</p>
+          ${mine.webhook ? html`<p class="cell-sub">Last received: ${mine.webhook.last_sync_at ? `${fmtDate(mine.webhook.last_sync_at)}, ${mine.webhook.last_sync_status ?? ''}` : 'nothing yet'}.</p>` : ''}
+          <p class="cell-sub" id="webhook-out"></p>
+          <div style="display:flex;gap:8px"><button class="btn small" id="webhook-key">${mine.webhook ? 'Replace my webhook key' : 'Create my webhook address'}</button>${mine.webhook ? raw('<button class="btn ghost small" data-unlink="webhook">Turn off</button>') : ''}</div></article>
+      </div>
+      ${setup.team.length ? html`<p class="reference">Team links: ${join(setup.team, (t) => html`${t.name} (${setup.sources[t.provider] ?? t.provider}${t.last_sync_at ? `, synced ${ago(t.last_sync_at)}` : ''}). `)}</p>` : ''}
+    </section>
+
+    ${setup.bots.length ? html`<section class="card" style="margin-bottom:24px"><div class="card-head"><div><div class="eyebrow">Our notetaker bot</div><h2>Calls the bot was sent to</h2></div></div>
+      <div class="table-wrap"><table><thead><tr><th>Sent</th><th>Call</th><th>By</th><th>Status</th><th></th></tr></thead><tbody>
+      ${join(setup.bots, (b) => html`<tr><td class="num muted">${fmtDate(b.created_at)}</td><td><div class="cell-title">${b.title ?? 'Untitled call'}</div><div class="cell-sub mono">${b.meeting_url.slice(0, 60)}</div></td>
+        <td>${b.requested_by_name ?? ''}</td><td>${b.meeting_id ? raw(html`<a href="#/meetings/${b.meeting_id}">Notes ready</a>`) : cap(b.status)}${b.error ? raw(html`<div class="cell-sub">${b.error}</div>`) : ''}</td>
+        <td>${b.meeting_id ? '' : raw(html`<button class="btn ghost small" data-bot="${b.id}">Check</button>`)}</td></tr>`)}</tbody></table></div></section>` : ''}
+
+    ${isAdmin ? html`<section class="card" style="margin-bottom:24px"><details>
+      <summary><span class="eyebrow">Admin</span> One-off set-up: Zoom, Google Meet and the notetaker bot</summary>
+      <p class="cell-sub">Secrets are stored in the CRM database and never shown again. Leave a secret blank to keep the saved one. Full steps: docs/meetings-setup.md.</p>
+      <h3>Zoom ${setup.apps.zoom.configured ? '(done)' : ''}</h3>
+      <ol class="cell-sub"><li>Zoom App Marketplace, Develop, Build App, Server-to-Server OAuth.</li><li>Scopes: cloud_recording:read:list_user_recordings:admin, cloud_recording:read:recording:admin, meeting:read:summary:admin, meeting:read:list_past_participants:admin.</li><li>Activate, then copy the account ID, client ID and client secret here.</li></ol>
+      <form class="form-grid" data-app="zoom">
+        <label class="field">Account ID<input name="zoom_account_id" value="${setup.apps.zoom.account_id ?? ''}" required></label>
+        <label class="field">Client ID<input name="zoom_client_id" value="${setup.apps.zoom.client_id ?? ''}" required></label>
+        <label class="field">Client secret<input name="zoom_client_secret" type="password" autocomplete="off" placeholder="${setup.apps.zoom.configured ? 'Saved' : ''}"></label>
+        <div><button class="btn small">Save Zoom</button></div></form>
+      <h3>Google Meet ${setup.apps.google.configured ? '(done)' : ''}</h3>
+      <ol class="cell-sub"><li>Google Cloud console: enable the Google Meet REST API. OAuth consent screen: internal (Workspace) or add testers.</li><li>Credentials, OAuth client ID, Web application. Authorised redirect URI: <span class="mono">${callback}</span></li><li>Copy the client ID and secret here.</li></ol>
+      <form class="form-grid" data-app="google">
+        <label class="field">Client ID<input name="google_client_id" value="${setup.apps.google.client_id ?? ''}" required></label>
+        <label class="field">Client secret<input name="google_client_secret" type="password" autocomplete="off" placeholder="${setup.apps.google.configured ? 'Saved' : ''}"></label>
+        <div><button class="btn small">Save Google</button></div></form>
+      <h3>Notetaker bot ${setup.apps.recall.configured ? '(done)' : ''}</h3>
+      <p class="cell-sub">The bot joins Zoom, Teams and Google Meet calls as "True and Fair notetaker", records and transcribes, and the CRM writes the notes. It runs on Recall.ai: create an API key in the Recall.ai dashboard for the region your workspace is in.</p>
+      <form class="form-grid" data-app="recall">
+        <label class="field">Recall.ai API key<input name="recall_api_key" type="password" autocomplete="off" placeholder="${setup.apps.recall.configured ? 'Saved' : ''}"></label>
+        <label class="field">Region<select name="recall_region">${listOptions(['eu-central-1', 'us-east-1', 'us-west-2', 'ap-northeast-1'], setup.apps.recall.region)}</select></label>
+        <div><button class="btn small">Save bot</button></div></form>
+      <p class="cell-sub">Summaries for transcripts that arrive without one use the assistant's key: ${setup.apps.summariser ? 'on' : 'off (ANTHROPIC_API_KEY not set), so transcripts are stored without a summary'}.</p>
+    </details></section>` : ''}`;
+
+  $('#meeting-search').addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/meetings?show=${show}&q=${encodeURIComponent(new FormData(e.target).get('q'))}`; });
+  view.querySelectorAll('[data-sync]').forEach((b) => b.addEventListener('click', () => meetingSync(b.dataset.sync, b)));
+  view.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Unlink this tool? Meetings already in the register stay.')) return;
+    await api(`/api/meetings/link?provider=${b.dataset.unlink}${SESSION.user ? '' : `&team_member_id=${actingAs() ?? ''}`}`, { method: 'DELETE' });
+    toast('Unlinked'); router();
+  }));
+  view.querySelectorAll('[data-link]').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/meetings/link', { method: 'POST', body: whoBody({ ...formData(f), provider: f.dataset.link }) });
+      toast('Linked. Pulling your campaign meetings in.');
+      meetingSync(f.dataset.link);
+    } catch (err) { toast(err.message, true); }
+  }));
+  view.querySelectorAll('[data-connect]').forEach((b) => b.addEventListener('click', async () => {
+    try { location.href = (await api('/api/meetings/connect', { method: 'POST', body: whoBody({ redirect_uri: callback }) })).url; } catch (err) { toast(err.message, true); }
+  }));
+  view.querySelectorAll('[data-app]').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/api/meetings/apps', { method: 'POST', body: { ...formData(f), app: f.dataset.app } }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  }));
+  view.querySelectorAll('[data-bot]').forEach((b) => b.addEventListener('click', async () => {
+    try { const r = await api(`/api/meetings/bots/${b.dataset.bot}/refresh`, { method: 'POST' }); toast(r.meeting_id ? 'Notes are ready' : `Status: ${r.status}`); router(); } catch (err) { toast(err.message, true); }
+  }));
+  $('#webhook-key').addEventListener('click', async () => {
+    if (mine.webhook && !confirm('Replace your webhook key? Tools using the old address stop working until you update them.')) return;
+    try {
+      const r = await api('/api/meetings/webhook-key', { method: 'POST', body: whoBody() });
+      $('#webhook-out').innerHTML = html`Copy now, it is shown once. POST JSON to <span class="mono">${location.origin}${r.path}</span> with the header <span class="mono">Authorization: Bearer ${r.key}</span>. Keep the key private: anyone with it can add meetings in your name.`.__html;
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#add-notes').addEventListener('click', () => meetingNotesForm());
+  $('#send-bot').addEventListener('click', () => {
+    if (!setup.apps.recall.configured) return toast('An admin needs to set up the notetaker bot first (Admin section below).', true);
+    openModal(html`<h2>Send the notetaker bot</h2><p class="muted" style="margin:-10px 0 0">It joins as "True and Fair notetaker". Tell the other side it is recording; in some calls the host must admit it.</p>
+      <div class="form-grid">
+        <label class="field full">Meeting link <small>Zoom, Teams or Google Meet</small><input name="meeting_url" type="url" required></label>
+        <label class="field">Title<input name="title" placeholder="For example: call with the fund's CIO"></label>
+        <label class="field">Join at <small>blank: now</small><input name="join_at" type="datetime-local"></label>
+      </div>${raw(modalFoot('Send the bot'))}`, async (data) => {
+      if (data.join_at) data.join_at = new Date(data.join_at).toISOString();
+      await api('/api/meetings/bots', { method: 'POST', body: whoBody(data) });
+      toast('Bot sent. The notes arrive here when the call ends.');
+      router();
+    });
+  });
+}
+
+async function stakeholderPicker(name = 'stakeholder_ids', multiple = true) {
+  const list = await api('/api/stakeholders');
+  return html`<select name="${name}" ${multiple ? 'multiple size="6"' : ''}>${multiple ? '' : raw('<option value="">Choose</option>')}${join(list.sort((a, b) => a.name.localeCompare(b.name)), (s) => html`<option value="${s.id}">${s.name}</option>`)}</select>`;
+}
+function selectedIds(form, name) { return [...form.querySelectorAll(`select[name="${name}"] option:checked`)].map((o) => Number(o.value)).filter(Boolean); }
+
+async function meetingNotesForm() {
+  const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const picker = await stakeholderPicker();
+  openModal(html`<h2>Add meeting notes</h2><p class="muted" style="margin:-10px 0 0">From any tool, or your own notes. Paste a transcript and the notes are written for you if there is no summary.</p>
+    <div class="form-grid">
+      <label class="field">Title<input name="title" required></label>
+      <label class="field">When<input name="occurred_at" type="datetime-local" value="${now}" required></label>
+      <label class="field full">Attendees <small>names or emails, comma separated</small><input name="attendees"></label>
+      <label class="field full">Notes or summary<textarea name="summary" rows="6"></textarea></label>
+      <label class="field full">Action items <small>one per line</small><textarea name="action_items" rows="3"></textarea></label>
+      <label class="field full">Transcript <small>optional</small><textarea name="transcript" rows="4"></textarea></label>
+      <label class="field">Link to the recording or notes<input name="url" type="url"></label>
+      <label class="field">Stakeholders <small>Ctrl or Cmd to pick several</small>${picker}</label>
+    </div>${raw(modalFoot('Add'))}`, async (data, form) => {
+    data.occurred_at = new Date(data.occurred_at).toISOString();
+    const m = await api('/api/meetings', { method: 'POST', body: whoBody({ ...data, stakeholder_ids: selectedIds(form, 'stakeholder_ids') }) });
+    toast('Added');
+    location.hash = `#/meetings/${m.id}`;
+  });
+}
+
+async function meetingDetail(_, id) {
+  const m = await api(`/api/meetings/${id}`);
+  const logged = new Set(m.activities.map((a) => a.stakeholder_id));
+  const toLog = m.stakeholders.filter((s) => !logged.has(s.id));
+  const madeTasks = new Set(m.tasks.map((t) => t.title));
+  const picker = await stakeholderPicker('stakeholder_id', false);
+  view.innerHTML = html`
+    ${raw(pageHead(`Meeting, ${m.source_label}`, m.title, `${fmtDate(m.occurred_at)}${m.duration_min ? `, ${m.duration_min} minutes` : ''}${m.organiser ? `. Organiser: ${m.organiser}` : ''}. Added by ${m.imported_by_name ?? 'a tool'}${m.matched_on ? `; kept because: ${m.matched_on}` : ''}.`,
+      `<a class="btn ghost" href="#/meetings">All meetings</a>${m.url ? `<a class="btn ghost" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Open in ${esc(m.source_label)}</a>` : ''}`))}
+    <section class="grid g-main">
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Summary</h2><button class="btn ghost small" id="edit-meeting">Edit</button></div>
+          <div class="notion-body">${m.summary || 'No summary. Add one with Edit, or read the transcript.'}</div></div>
+        <div class="card"><div class="card-head"><div><h2>Action items</h2><p>Tick the ones to put on the Follow-ups screen. Each follow-up links back here.</p></div></div>
+          ${m.action_list.length ? html`<form id="make-tasks"><div style="display:grid;gap:8px;margin-bottom:14px">${join(m.action_list, (a, i) => html`<label style="display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start;font-weight:400"><input type="checkbox" name="item" value="${i}" style="width:auto;margin-top:3px" ${madeTasks.has(a) ? 'disabled' : ''}><span>${a}${madeTasks.has(a) ? raw(' <span class="chip stage">Follow-up made</span>') : ''}</span></label>`)}</div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr auto;align-items:end">
+              <label class="field">Due<input name="due_date" type="date"></label>
+              <label class="field">Assign to<select name="assigned_to">${memberOptions(actingAs())}</select></label>
+              <label class="field">Stakeholder<select name="stakeholder_id"><option value="">None</option>${join(m.stakeholders, (s) => html`<option value="${s.id}">${s.name}</option>`)}</select></label>
+              <button class="btn small">Create follow-ups</button></div></form>` : raw('<p class="empty">No action items recorded. Add them with Edit.</p>')}
+          ${m.tasks.length ? html`<h3>Follow-ups from this meeting</h3><ul class="list-plain">${raw(m.tasks.map((t) => taskRow(t)).join(''))}</ul>` : ''}</div>
+        ${m.transcript ? html`<div class="card"><details><summary><strong>Transcript</strong> <span class="muted">${Math.round(m.transcript.length / 1000)}k characters</span></summary><pre class="mail-body">${m.transcript}</pre></details></div>` : ''}
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Stakeholders</h2></div>
+          ${m.stakeholders.length ? html`<ul class="list-plain">${join(m.stakeholders, (s) => html`<li><span><a href="#/stakeholders/${s.id}">${s.name}</a> ${stageChip(s.stage)}<div class="cell-sub">${s.matched_by === 'auto' ? `Matched: ${s.reason}` : s.reason ?? 'Linked by hand'}${logged.has(s.id) ? '. Logged.' : ''}</div></span>
+            ${logged.has(s.id) ? '' : raw(html`<button class="btn ghost small" data-unlink-s="${s.id}">Remove</button>`)}</li>`)}</ul>` : raw('<p class="empty">No stakeholder matched. Link one below.</p>')}
+          <form id="link-s" class="form-grid" style="grid-template-columns:1fr auto;align-items:end"><label class="field">Link a stakeholder${picker}</label><button class="btn ghost small">Link</button></form></div>
+        <div class="card"><div class="card-head"><div><h2>Log to the engagement log</h2><p>${toLog.length ? 'One entry per stakeholder, dated the day of the meeting. Same rules as Log engagement: interested moves to engaged, agreed to committed.' : m.stakeholders.length ? 'Logged for every linked stakeholder.' : 'Link a stakeholder first.'}</p></div></div>
+          ${toLog.length ? html`<form id="log-meeting" class="form-grid">
+            <label class="field">Outcome<select name="outcome">${optionsFrom(META.outcomes, 'spoke', (v) => v.label)}</select></label>
+            <label class="field">Direction<select name="direction"><option value="outbound">We set it up</option><option value="inbound">They came to us</option></select></label>
+            ${join(toLog, (s) => html`<label class="field">${s.name}: with<select name="contact_${s.id}"><option value="">Organisation generally</option>${join(s.contacts, (c) => html`<option value="${c.id}">${c.name}</option>`)}</select></label>`)}
+            <label class="field full">Summary for the log<textarea name="summary" rows="5">${[m.title, m.summary].filter(Boolean).join('\n\n').slice(0, 9000)}</textarea></label>
+            <div><button class="btn">Log for ${toLog.length} ${toLog.length === 1 ? 'stakeholder' : 'stakeholders'}</button></div></form>` : ''}
+          ${m.activities.length ? html`<ul class="list-plain">${join(m.activities, (a) => html`<li><span><a href="#/stakeholders/${a.stakeholder_id}">${a.stakeholder_name}</a>: ${META.outcomes[a.outcome]?.label} <span class="cell-sub">${a.member_name ?? ''}</span></span></li>`)}</ul>` : ''}</div>
+        <div class="card"><div class="card-head"><h2>Review</h2></div>
+          <p class="muted">${m.status === 'new' ? 'To review.' : `${META_MEETING_STATUS(m.status)}${m.reviewed_by_name ? ` by ${m.reviewed_by_name}` : ''}${m.reviewed_at ? `, ${fmtDate(m.reviewed_at)}` : ''}.`}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${m.status !== 'reviewed' ? raw('<button class="btn ghost small" data-status="reviewed">Mark reviewed</button>') : ''}
+            ${m.status !== 'ignored' ? raw('<button class="btn ghost small" data-status="ignored">Not a campaign meeting</button>') : ''}
+            ${m.status !== 'new' ? raw('<button class="btn ghost small" data-status="new">Back to review</button>') : ''}
+            ${(!SESSION.auth || SESSION.user?.is_admin) && !m.activities.length ? raw('<button class="btn ghost small" id="del-meeting">Delete</button>') : ''}</div></div>
+        <div class="card"><div class="card-head"><h2>Attendees</h2></div>
+          ${m.attendees.length ? html`<ul class="list-plain">${join(m.attendees, (a) => html`<li><span>${a.name ?? a.email}${a.name && a.email ? raw(html` <span class="cell-sub">${a.email}</span>`) : ''}</span></li>`)}</ul>` : raw('<p class="empty">Not recorded.</p>')}
+          ${m.notes ? html`<h3>Our notes</h3><p style="white-space:pre-wrap">${m.notes}</p>` : ''}</div>
+      </div>
+    </section>`;
+
+  bindTaskChecks();
+  $('#edit-meeting').onclick = () => openModal(html`<h2>Edit meeting</h2><div class="form-grid">
+      <label class="field full">Title<input name="title" required value="${m.title}"></label>
+      <label class="field full">Summary<textarea name="summary" rows="8">${m.summary ?? ''}</textarea></label>
+      <label class="field full">Action items <small>one per line</small><textarea name="action_items" rows="5">${m.action_items ?? ''}</textarea></label>
+      <label class="field full">Our notes <small>context the tool missed</small><textarea name="notes" rows="3">${m.notes ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`, async (data) => { await api(`/api/meetings/${m.id}`, { method: 'PATCH', body: data }); toast('Saved'); router(); });
+  $('#make-tasks')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const picked = [...f.querySelectorAll('input[name=item]:checked')].map((c) => m.action_list[Number(c.value)]);
+    if (!picked.length) return toast('Tick at least one action item', true);
+    const d = formData(f);
+    try {
+      await api(`/api/meetings/${m.id}/tasks`, { method: 'POST', body: whoBody({ items: picked.map((title) => ({ title: title.slice(0, 300), due_date: d.due_date || null, assigned_to: d.assigned_to || null, stakeholder_id: d.stakeholder_id || null })) }) });
+      toast(`${picked.length} ${picked.length === 1 ? 'follow-up' : 'follow-ups'} created`); router();
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#link-s').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sid = formData(e.target).stakeholder_id;
+    if (!sid) return toast('Choose a stakeholder', true);
+    try { await api(`/api/meetings/${m.id}/stakeholders`, { method: 'POST', body: { stakeholder_id: Number(sid) } }); toast('Linked'); router(); } catch (err) { toast(err.message, true); }
+  });
+  view.querySelectorAll('[data-unlink-s]').forEach((b) => b.addEventListener('click', async () => {
+    try { await api(`/api/meetings/${m.id}/stakeholders/${b.dataset.unlinkS}`, { method: 'DELETE' }); router(); } catch (err) { toast(err.message, true); }
+  }));
+  $('#log-meeting')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    const contacts = Object.fromEntries(toLog.map((s) => [s.id, d[`contact_${s.id}`] ? Number(d[`contact_${s.id}`]) : null]));
+    try {
+      const r = await api(`/api/meetings/${m.id}/log`, { method: 'POST', body: whoBody({ outcome: d.outcome, direction: d.direction, summary: d.summary, contacts }) });
+      const moved = r.logged.filter((x) => x.stage_moved_to);
+      toast(`Logged for ${r.logged.length}.${moved.length ? ` ${moved.length} moved stage.` : ''}`); router();
+    } catch (err) { toast(err.message, true); }
+  });
+  view.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', async () => {
+    try { await api(`/api/meetings/${m.id}`, { method: 'PATCH', body: { status: b.dataset.status } }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  }));
+  $('#del-meeting')?.addEventListener('click', async () => {
+    if (!confirm('Delete this meeting from the register? Follow-ups made from it stay.')) return;
+    try { await api(`/api/meetings/${m.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#/meetings'; } catch (err) { toast(err.message, true); }
+  });
+}
+function META_MEETING_STATUS(s) { return { new: 'To review', reviewed: 'Reviewed', ignored: 'Marked not a campaign meeting' }[s] ?? s; }
+
+// Our notetaker, in the browser: live transcription through the browser's speech recognition (Chrome
+// and Edge), then the CRM writes the summary and action items. For a meeting in a room, or a call on
+// speaker. To capture both sides of an online call reliably, send the notetaker bot instead.
+async function meetingRecord() {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const picker = await stakeholderPicker();
+  view.innerHTML = html`
+    ${raw(pageHead('Meetings', 'Record a meeting', 'Our own notetaker. It transcribes what the microphone hears as you go; you can correct the text at any point. When you finish, the CRM writes the summary and action items and puts the meeting in the register. Tell everyone in the room it is recording before you start.', '<a class="btn ghost" href="#/meetings">All meetings</a>'))}
+    ${Rec ? '' : raw('<div class="card"><p class="notice harm">This browser cannot transcribe. Use Chrome or Edge, or type the notes below and save them; or send the notetaker bot to an online call.</p></div>')}
+    <section class="grid g-main">
+      <div class="card">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+          <button class="btn" id="rec-start" ${Rec ? '' : 'disabled'}>Start recording</button>
+          <button class="btn ghost" id="rec-stop" disabled>Pause</button>
+          <span class="muted" id="rec-state">Not recording</span>
+        </div>
+        <label class="field">Transcript<textarea id="rec-text" rows="18" placeholder="The transcript appears here."></textarea></label>
+        <p class="cell-sub" id="rec-interim"></p>
+      </div>
+      <div class="card"><form id="rec-form" class="form-grid">
+        <label class="field full">Title<input name="title" required placeholder="For example: meeting with the fund's head of stewardship"></label>
+        <label class="field full">Attendees <small>names or emails, comma separated</small><input name="attendees"></label>
+        <label class="field full">Stakeholders <small>Ctrl or Cmd to pick several</small>${picker}</label>
+        <label class="field full">Your notes <small>optional, added to the summary</small><textarea name="notes" rows="4"></textarea></label>
+        <div><button class="btn">Finish and save</button></div>
+      </form></div>
+    </section>`;
+
+  const text = $('#rec-text'), state = $('#rec-state'), interim = $('#rec-interim');
+  const startedAt = new Date();
+  let rec = null, on = false;
+  const begin = () => {
+    rec = new Rec();
+    rec.lang = 'en-GB';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (e) => {
+      let live = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) text.value += (text.value && !text.value.endsWith('\n') ? ' ' : '') + r[0].transcript.trim();
+        else live += r[0].transcript;
+      }
+      interim.textContent = live;
+      text.scrollTop = text.scrollHeight;
+    };
+    rec.onerror = (e) => { if (e.error === 'not-allowed') { on = false; toast('Microphone access was refused', true); state.textContent = 'Not recording'; } };
+    rec.onend = () => { if (on) { text.value += '\n'; begin(); } };
+    rec.start();
+  };
+  $('#rec-start').onclick = () => { on = true; begin(); state.textContent = 'Recording'; $('#rec-start').disabled = true; $('#rec-stop').disabled = false; };
+  $('#rec-stop').onclick = () => { on = false; rec?.stop(); state.textContent = 'Paused'; $('#rec-start').disabled = false; $('#rec-start').textContent = 'Resume'; $('#rec-stop').disabled = true; };
+  $('#rec-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    on = false; rec?.stop();
+    const d = formData(e.target);
+    if (!text.value.trim() && !d.notes) return toast('Nothing recorded and no notes', true);
+    const btn = e.target.querySelector('button');
+    btn.disabled = true; btn.textContent = 'Writing the notes...';
+    try {
+      const m = await api('/api/meetings', { method: 'POST', body: whoBody({
+        source: 'notetaker', title: d.title, attendees: d.attendees, transcript: text.value.trim() || null, summary: text.value.trim() ? null : d.notes,
+        occurred_at: startedAt.toISOString(), duration_min: Math.round((Date.now() - startedAt) / 60000), stakeholder_ids: selectedIds(e.target, 'stakeholder_ids'),
+      }) });
+      if (d.notes && text.value.trim()) await api(`/api/meetings/${m.id}`, { method: 'PATCH', body: { notes: d.notes } });
+      toast('Saved'); location.hash = `#/meetings/${m.id}`;
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = 'Finish and save'; }
+  });
 }

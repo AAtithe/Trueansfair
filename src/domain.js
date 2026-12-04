@@ -280,3 +280,26 @@ export function followUpDraft(step, { subject, recipient, organisation, lines = 
       SIGN_OFF].join('\n\n'),
   };
 }
+
+// ---------- meetings ----------
+// Where meeting notes come from. Linked sources are pulled by sync; the others arrive by webhook,
+// by paste, or from our own notetaker (in the browser, or a bot that joins the call).
+export const MEETING_SOURCES = {
+  fireflies: 'Fireflies',
+  granola: 'Granola',
+  zoom: 'Zoom',
+  teams: 'Microsoft Teams',
+  google: 'Google Meet',
+  notetaker: 'Our notetaker (browser)',
+  bot: 'Our notetaker (bot)',
+  webhook: 'Webhook (Zapier, Make, other tools)',
+  manual: 'Pasted notes',
+};
+export const MEETING_STATUS = { new: 'To review', reviewed: 'Reviewed', ignored: 'Not campaign' };
+// A meeting from a linked tool is kept only if it is a campaign meeting: an attendee is a campaign
+// contact or from a stakeholder's domain, a stakeholder is named in the title, or the title carries
+// one of these words. Everything else (client work, internal meetings) is never stored.
+// Narrow on purpose: the firm's client work also says "IFRS" and "true and fair view".
+export const MEETING_KEYWORDS = ['true and fair campaign', 'true & fair campaign', 'iosco', 'ifrs foundation', 'conceptual framework', 'investor expectations survey', 'trueblood', 'paragraph 1.3'];
+// Free mail domains never identify an organisation.
+export const PUBLIC_MAIL_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'live.co.uk', 'msn.com', 'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'btinternet.com', 'sky.com', 'linkedin.com', 'zoom.us', 'teams.microsoft.com', 'google.com'];

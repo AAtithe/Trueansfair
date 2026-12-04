@@ -45,3 +45,4 @@ What the founder asked for, in order. Key words quoted.
 41. Ben refused as "not on the campaign team" when registering (expected: add him on the Team screen first).
 42. "Raise PR run test merge and approved": nothing left to merge; tests run on production (56 pass).
 43. "Can you make it so that anybody with any email can log in for the next 2 weeks?" Built as open sign-up until 18 December 2026.
+44. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.

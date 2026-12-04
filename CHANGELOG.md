@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.15.0 (4 December 2026): meeting notes in one register, and our own notetaker
+
+- New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
+- Only campaign meetings are kept: an attendee who is a campaign contact or from a stakeholder's domain, a stakeholder named in the title, or a campaign keyword. Client and internal meetings are read during sync and never stored.
+- Each meeting is linked to its stakeholders automatically, with the reason shown; link or remove by hand. Review it, then log it to the engagement log with an outcome (one entry per stakeholder, dated the day of the meeting, same stage rules as Log engagement) and tick action items to make follow-ups. Engagement entries and follow-ups link back to the meeting; the stakeholder record has a Meetings card.
+- Our own notetaker. Record a meeting: the browser transcribes live (Chrome, Edge) and Claude writes the summary and action items. Send the notetaker bot: it joins a Zoom, Teams or Google Meet call as "True and Fair notetaker" (Recall.ai), and the notes are written when the call ends.
+- Each member links their own tools on the screen. Admin set-up for Zoom, Google and the bot is on the same screen; Teams uses the Microsoft 365 app. Steps in `docs/meetings-setup.md`. Keys never leave the server; the webhook key is stored only as a hash.
+- Linked tools sync daily (`/api/meetings/cron`, 06:47 UTC).
+- The assistant can read meetings, add notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools or send the bot.
+- Schema version 10: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 9 upgrade in place.
+- Built from each vendor's documentation and tested against stand-ins (15 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
+
 ## 0.14.0 (4 December 2026): open sign-up for two weeks
 
 - Until 23:59 UTC on 18 December 2026, anyone with a verified email can sign in. They join as a guest (role "Guest (open sign-up)"), never as admin, and their access ends at the same moment. After that the rule returns to team members only.
