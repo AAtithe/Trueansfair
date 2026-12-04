@@ -13,6 +13,7 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - On Vercel, a deployment without Neon Auth configured serves no data (503). Locally and in tests, sign-in is off unless `NEON_AUTH_BASE_URL` is set.
 - Schema version 5: `team_members.is_admin` and `team_members.auth_sub`, and case-insensitive unique emails. Version 4 databases upgrade in place.
 - No new dependency: token checks use Node's own crypto.
+- First live sign-in refused by Neon Auth with "Invalid origin": the production domain is not yet on Neon Auth's trusted-domain list. Console setting, no code change.
 - Live in production from 17:51 UTC on 4 December 2026, after a six-minute outage caused by the preview build upgrading the shared database first.
 
 
