@@ -2,10 +2,21 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.9.1 (4 December 2026): previews cannot upgrade the shared database
+## 0.9.3 (4 December 2026): previews cannot upgrade the shared database
 
 - A preview deployment refuses to upgrade an existing database and its build fails instead. Why: preview and production share one Neon database, and a preview upgrade took production down for six minutes earlier today. Set `ALLOW_PREVIEW_MIGRATIONS=1` on Preview once Neon preview branches are on.
 - Sign-in still needs `https://trueandfair.vercel.app` on Neon Auth's trusted domains. Confirmed by test: Neon Auth answers INVALID_ORIGIN for the production origin and accepts localhost. Presenting a localhost origin from the proxy was considered and rejected as getting around Neon's control; adding the domain through the Neon API was declined (no API key). It stays a console step.
+
+## 0.9.2 (4 December 2026): follow-up notes
+
+- Draft in `docs/drafts/follow-ups.md`: follow-up sequence for non-responders across all three tiers. Three contacts 10 working days apart, each adding one new thing; the third goes to the working-level contact and closes the loop. Exceptions for formal institutions, GIC and NBIM, UN DESA introductions, and Allianz after Thallinger leaves.
+- Second verified lines prepared for each tier 1 and tier 2 fund; tier 3 follow-ups lean on signatories and the country point.
+
+## 0.9.1 (4 December 2026): tier 3 notes
+
+- Draft in `docs/drafts/tier3-notes.md`: 20 notes for the 21 tier 3 asset owners (Caisse des Depots and FRR share one decision-maker), in three waves from 1 February 2027. Each note opens with the fund's own verified words, then a common core.
+- Corrections from research: BCI's chief executive is Gordon Fyfe; the NYC "universal owners" quote was not found and is replaced by the Comptroller's July 2026 SEC letter; NZ Super quote updated to the current chief executive's September 2026 keynote; CalSTRS quote sourced to its investment policy.
+- All 21 tier 3 anchor entries carry the addressee in post and tone cautions.
 
 ## 0.9.0 (4 December 2026): sign-in with Neon Auth
 

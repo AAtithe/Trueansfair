@@ -8,6 +8,23 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Not done: having the proxy send a localhost origin so Neon Auth accepts sign-in without the domain on its list. It works technically but defeats a security control the provider put there; the right fix is the trusted-domain entry.
 - Founder declined to give a Neon API key. The trusted domain stays a one-off console step.
 
+## 4 December 2026 (follow-ups)
+
+- Every follow-up adds one new thing: a signatory first, then a second line in the fund's own words, then a relevant development. No "just checking in".
+- Two contacts to the chief executive, then switch to the working-level contact and close the loop with a revisit date. Why: a third chase to a chief executive loses the fund; the person who does the work usually wins it.
+- Silence is not a decline: the CRM stage stays "contacted" with a revisit date; only a clear no is "Declined".
+- Japan and Korea get 15 working days between contacts and letters; GIC and NBIM get one follow-up only.
+- Allianz: one chase to Thallinger on 15 December, none after 23 December; from 12 January a fresh note to Tomas Kunzmann, not framed as a follow-up.
+- If UN DESA has not introduced by 15 January 2027, tier 1 goes direct and UN DESA is told the same day.
+
+## 4 December 2026 (tier 3 notes)
+
+- Tier 3 notes are modular: a fund-specific opening in its own words, a common core identical across funds, and a fund-specific close. Why: cold notes survive only on the recipient's own words, and funds that compare notes should find the same request and figures.
+- Three waves from 1 February 2027: UK first (survey country, strongest fit, shared regulator), then North America and Europe, then Asia-Pacific and Brazil (translations, formal letters).
+- Caisse des Depots and FRR get one note to Olivier Sichel asking for two signatures.
+- NBIM is offered an alternative: its own letter to the IFRS Foundation supporting the survey. GIC is asked for its view, not a signature.
+- Pools are asked for advice on whether they can sign, not assumed to sign for partner funds.
+
 ## 4 December 2026 (sign-in)
 
 - After the outage: a schema change goes to production straight after its preview, until preview deployments get their own Neon branch. Why: preview and production share one database, so a preview upgrade is a production upgrade.
