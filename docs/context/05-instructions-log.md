@@ -57,3 +57,4 @@ What the founder asked for, in order. Key words quoted.
 53. "push it to production" (the second-admin record).
 54. Mobile overhaul from 51 built and shipped as 0.15.1; `main` retirement left to the founder (this session cannot delete branches).
 55. "the response doesnt come back in text box, run playwright and test it again, must look much better". Fixed and restyled as 0.15.2, tested end to end in Playwright on phone and desktop with a stand-in model.
+56. "Still doesn't work properly, can't scroll up and down, check desktop too. Add deep playwright as standard test for mobile and Felton" ("Felton" read as desktop). Fixed as 0.15.3; browser tests on phone and desktop added to `npm test`.

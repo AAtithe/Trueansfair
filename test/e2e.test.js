@@ -1,0 +1,246 @@
+// Browser tests: the whole app in a real browser, on a phone (iPhone 13) and a desktop (1440 x 900).
+// Runs with npm test and on its own with npm run test:e2e. It needs Playwright's Chromium; where
+// Playwright is not installed the suite is skipped with a note, never failed. Set E2E=0 to skip it.
+//
+// What it proves, on both screens:
+//   - every screen fits the width of the device (no sideways page scroll) and has no script errors;
+//   - the page scrolls up and down by touch (phone) or mouse wheel (desktop);
+//   - the assistant opens, shows its reply inside the conversation (never over the text box),
+//     the conversation scrolls up and down, and the page scrolls again once it is closed;
+//   - the phone menu opens, scrolls to its last link, navigates and closes;
+//   - a pop-up form keeps its Save button on screen.
+// The assistant uses a stand-in model that streams a long reply with delays and makes a tool call,
+// so the test needs no API key and spends nothing.
+import { test, before, after, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
+
+let pw = null;
+try { pw = createRequire(import.meta.url)('playwright'); } catch { /* not installed here */ }
+const SKIP = process.env.E2E === '0' ? 'E2E=0' : !pw ? 'Playwright is not installed on this machine' : false;
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROUTES = ['/', '/route', '/jurisdictions', '/evidence', '/legal', '/stakeholders', '/stakeholders/1', '/pipeline',
+  '/activity', '/outreach', '/inbox', '/tasks', '/projects', '/team', '/notion', '/playbook', '/import'];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const REPLY = ['Here is where things stand.', '', '## Follow-ups due', ...Array.from({ length: 14 }, (_, i) => `- **Item ${i + 1}**: a line long enough to wrap on a phone screen so the reply runs well past one screen.`),
+  '', '## Next', '1. Log the call.', '2. Set the follow-up.', '', 'Source: https://www.ifrs.org/projects/'].join('\n');
+
+// A stand-in for the Anthropic client: first a CRM read, then the reply streamed in small pieces.
+function standIn() {
+  let n = 0;
+  return { beta: { messages: { stream() {
+    const step = n++ % 2;
+    const h = { text: [], contentBlock: [] };
+    return {
+      on(e, f) { h[e]?.push(f); return this; },
+      async finalMessage() {
+        if (step === 0) {
+          const b = { type: 'tool_use', id: `t${n}`, name: 'crm_read', input: { path: '/api/tasks' } };
+          await sleep(150);
+          h.contentBlock.forEach((f) => f(b));
+          return { content: [b], stop_reason: 'tool_use' };
+        }
+        for (const piece of REPLY.match(/[\s\S]{1,40}/g)) { await sleep(15); h.text.forEach((f) => f(piece)); }
+        return { content: [{ type: 'text', text: REPLY }], stop_reason: 'end_turn' };
+      },
+    };
+  } } } };
+}
+
+let server, base, dir, db, browser;
+
+before(async () => {
+  if (SKIP) return;
+  dir = mkdtempSync(join(tmpdir(), 'tf-e2e-'));
+  const env = { ...process.env, DATABASE_URL: '', DATABASE_URL_UNPOOLED: '', CRM_DATA_DIR: dir, VERCEL: '' };
+  const seeded = spawnSync(process.execPath, ['src/seed.js'], { cwd: ROOT, env, encoding: 'utf8' });
+  assert.equal(seeded.status, 0, seeded.stderr);
+  const { openDb } = await import('../src/db.js');
+  const { makeHandler } = await import('../src/server.js');
+  const { createAssistant } = await import('../src/assistant.js');
+  db = await openDb({ url: '', dir });
+  server = createServer(makeHandler(db, { auth: { enabled: false }, assistant: createAssistant({ client: standIn() }) }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await pw.chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise((r) => (server ? server.close(r) : r()));
+  await db?.close?.();
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+const DEVICES = {
+  phone: () => ({ ...pw.devices['iPhone 13'], deviceScaleFactor: 1 }),
+  desktop: () => ({ viewport: { width: 1440, height: 900 } }),
+};
+
+async function open(kind, path = '/') {
+  const ctx = await browser.newContext(DEVICES[kind]());
+  await ctx.addInitScript(() => { localStorage.setItem('actingAs', '1'); });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
+  await page.goto(base + '/#' + path);
+  await page.waitForSelector('#view > *');
+  await page.waitForTimeout(250);
+  const cdp = await ctx.newCDPSession(page);
+  // A real gesture: a finger swipe on the phone, the mouse wheel on desktop. Positive dy scrolls down.
+  const scroll = async (x, y, dy) => {
+    if (kind === 'phone') {
+      // Finger down, drag in steps, lift. (Chromium's synthetic scroll gesture does nothing headless.)
+      const steps = Math.max(4, Math.ceil(Math.abs(dy) / 60));
+      const reach = Math.min(Math.abs(dy), y - 20, page.viewportSize().height - y - 20) * Math.sign(dy);
+      for (let pass = 0; pass < Math.ceil(Math.abs(dy) / Math.max(1, Math.abs(reach))); pass++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= steps; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - (reach * i) / steps }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(60);
+      }
+    } else { await page.mouse.move(x, y); await page.mouse.wheel(0, dy); }
+    await page.waitForTimeout(250);
+  };
+  return { ctx, page, errors, scroll };
+}
+
+const box = (page, sel) => page.locator(sel).last().boundingBox();
+const inside = (a, b) => a.y >= b.y - 1 && a.y + a.height <= b.y + b.height + 1 && a.x >= b.x - 1 && a.x + a.width <= b.x + b.width + 1;
+
+for (const kind of ['phone', 'desktop']) {
+  describe(`${kind}`, { skip: SKIP }, () => {
+    test(`${kind}: every screen fits the width, has no errors, and scrolls`, async () => {
+      const { ctx, page, errors, scroll } = await open(kind);
+      const vw = page.viewportSize();
+      for (const r of ROUTES) {
+        await page.goto(base + '/#' + r);
+        await page.waitForSelector('#view > *');
+        await page.waitForTimeout(200);
+        const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight }));
+        assert.equal(m.sw, m.iw, `${r} is ${m.sw}px wide on a ${m.iw}px screen`);
+        if (m.sh > m.ih + 200) {
+          await page.evaluate(() => scrollTo(0, 0));
+          await scroll(vw.width / 2, vw.height / 2, 500);
+          const y = await page.evaluate(() => scrollY);
+          assert.ok(y > 100, `${r} did not scroll down (scrollY ${y})`);
+          await scroll(vw.width / 2, vw.height / 2, -2000);
+          assert.equal(await page.evaluate(() => scrollY), 0, `${r} did not scroll back to the top`);
+        }
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    test(`${kind}: the assistant reply shows in the conversation, which scrolls both ways`, async () => {
+      const { ctx, page, errors, scroll } = await open(kind);
+      await page.click('#assistant-input');
+      await page.fill('#assistant-input', 'Who is due a follow-up this week?');
+      await page.click('#assistant-send');
+      await page.waitForFunction(() => document.querySelector('.assistant-msg.from-bot:last-child')?.textContent.includes('ifrs.org'), null, { timeout: 15000 });
+      await page.waitForFunction(() => !document.querySelector('#assistant-send').disabled);
+
+      const log = await box(page, '#assistant-log');
+      const reply = page.locator('.assistant-msg.from-bot').last();
+      assert.match(await reply.innerText(), /Follow-ups due/);
+      assert.equal(await reply.locator('li').count(), 16, 'reply bullets and numbered steps render as lists');
+      assert.equal(await reply.locator('.assistant-step').count(), 1, 'tool use shows as a progress step');
+      assert.equal(await reply.locator('a[href^="https://www.ifrs.org"]').count(), 1, 'links are clickable');
+      const vp = page.viewportSize();
+      assert.ok(log.y >= 0 && log.y + log.height <= vp.height + 1, 'conversation is on screen');
+
+      // The reply sits in the conversation: its position is inside the log, and it never covers the text box.
+      const input = await box(page, '#assistant-input');
+      const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, { x: input.x + 10, y: input.y + input.height / 2 });
+      assert.equal(onTop, 'assistant-input', 'nothing is drawn over the text box');
+      const position = await reply.evaluate((el) => getComputedStyle(el).position);
+      assert.equal(position, 'static', 'reply is in the flow of the conversation, not pinned to the screen');
+
+      // The conversation is taller than its box, and scrolls up to the question and back down.
+      const dims = await page.$eval('#assistant-log', (el) => ({ sh: el.scrollHeight, ch: el.clientHeight, top: el.scrollTop }));
+      assert.ok(dims.sh > dims.ch + 50, `conversation should overflow its box (${dims.sh} vs ${dims.ch})`);
+      assert.ok(dims.top > 0, 'conversation starts at the latest message');
+      await scroll(log.x + log.width / 2, log.y + log.height / 2, -3000);
+      assert.equal(await page.$eval('#assistant-log', (el) => el.scrollTop), 0, 'conversation scrolls up to the start');
+      const q = await box(page, '.assistant-msg.from-user');
+      assert.ok(inside(q, await box(page, '#assistant-log')), 'the question is visible after scrolling up');
+      await scroll(log.x + log.width / 2, log.y + log.height / 2, 3000);
+      const end = await page.$eval('#assistant-log', (el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+      assert.ok(end <= 2, 'conversation scrolls back down to the end');
+
+      // Closing hands scrolling back to the page.
+      await page.click('#assistant-close');
+      await page.evaluate(() => scrollTo(0, 0));
+      await scroll(vp.width / 2, vp.height / 3, 500);
+      assert.ok(await page.evaluate(() => scrollY) > 100, 'page scrolls after the assistant closes');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    test(`${kind}: a pop-up form keeps Save on screen`, async () => {
+      const { ctx, page, errors } = await open(kind, '/stakeholders/1');
+      await page.getByRole('button', { name: 'Log engagement' }).click();
+      await page.waitForSelector('#modal[open]');
+      const save = await box(page, '#modal .foot .btn:not(.ghost)');
+      const vp = page.viewportSize();
+      assert.ok(save && save.y + save.height <= vp.height && save.y >= 0, 'Save is visible without scrolling the page');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+  });
+}
+
+describe('phone only', { skip: SKIP }, () => {
+  test('phone: the menu opens, scrolls to its last link, navigates and closes', async () => {
+    const { ctx, page, errors, scroll } = await open('phone');
+    assert.equal(await page.locator('#nav').isVisible(), false, 'menu starts closed');
+    await page.tap('#menu-toggle');
+    assert.equal(await page.locator('#nav').isVisible(), true, 'menu opens');
+    const menu = await box(page, '#sidebar-menu');
+    await scroll(menu.x + menu.width / 2, menu.y + menu.height / 2, 2000);
+    const last = page.locator('#nav a[data-route="import"]');
+    const lb = await last.boundingBox();
+    assert.ok(lb.y + lb.height <= page.viewportSize().height, 'last menu link can be scrolled into view');
+    await last.tap();
+    await page.waitForFunction(() => location.hash === '#/import');
+    await page.waitForFunction(() => !document.body.classList.contains('menu-open'), null, { timeout: 3000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => document.body.classList.contains('menu-open')), false, 'menu closes after navigating');
+    assert.equal(await page.locator('#nav').isVisible(), false, 'menu is hidden again');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('phone: the open assistant fills the screen with the text box at the bottom', async () => {
+    const { ctx, page, errors } = await open('phone');
+    await page.tap('#assistant-input');
+    const vp = page.viewportSize();
+    const panel = await box(page, '#assistant');
+    assert.ok(panel.y <= 1 && panel.height >= vp.height - 2, 'assistant fills the screen');
+    const bar = await box(page, '#assistant-form');
+    assert.ok(Math.abs(bar.y + bar.height - vp.height) <= 2, 'text box sits at the bottom');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
+describe('desktop only', { skip: SKIP }, () => {
+  test('desktop: sidebar shown, no menu button, assistant bar beside the sidebar', async () => {
+    const { ctx, page, errors } = await open('desktop');
+    assert.equal(await page.locator('#menu-toggle').isVisible(), false);
+    assert.equal(await page.locator('#nav').isVisible(), true);
+    const side = await box(page, '#sidebar');
+    const bar = await box(page, '#assistant-form');
+    assert.ok(bar.x >= side.x + side.width, 'assistant bar does not sit over the sidebar');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});

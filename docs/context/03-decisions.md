@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (browser tests)
+
+- Browser tests run inside `npm test`, not as a separate optional step. Why: the founder asked for them as standard, and the last three faults (page width, reply placement, conversation scrolling) were all visible only in a browser.
+- They skip, rather than fail, where Playwright is not installed, so the API tests still run anywhere. Playwright is not added as a dependency: this environment has its own copy and a second install would not find the browser.
+- Phone scrolling is tested with raw touch events. Chromium's synthetic scroll gesture does nothing in a headless browser, which first produced false failures.
+- "Felton" in the instruction is read as "desktop" (inferred from context; see open questions if wrong).
+
 ## 4 December 2026 (assistant replies)
 
 - Assistant message classes are `from-user` and `from-bot`, never `assistant`. Why: `assistant` is the fixed bar container's class; reusing it pinned every reply to the bottom of the screen.

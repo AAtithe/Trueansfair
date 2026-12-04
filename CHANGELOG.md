@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.15.3 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
+
+- Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
+- Fixed: the phone menu now closes the moment you tap a link.
+- New standard test suite in a real browser, on a phone and a desktop, run with every `npm test`:
+  - every one of the 17 screens fits the width and has no script errors;
+  - every long screen scrolls down and back up, by finger swipe on the phone and mouse wheel on desktop;
+  - the assistant reply appears inside the conversation, never over the text box, is formatted, and the conversation scrolls to the first message and back to the last;
+  - the page scrolls again once the assistant is closed;
+  - the phone menu reaches its last link, navigates and closes;
+  - pop-up forms keep Save on screen; desktop keeps the sidebar and the bar beside it.
+
 ## 0.15.2 (4 December 2026): assistant replies show in the conversation
 
 - Fixed: replies from the assistant did not appear in the conversation. Each reply was tagged with the same style name as the bar itself, so it was drawn fixed to the bottom of the screen, on top of the text box, instead of in the conversation. Replies now sit in the conversation on phone and desktop.
