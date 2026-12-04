@@ -1,0 +1,67 @@
+# Evidence and facts
+
+Each fact has a source. Unverified items are marked and listed in `04-open-questions.md`.
+
+## Conceptual Framework
+
+- Paragraph 1.3 (summary): investors', lenders' and other creditors' decisions depend on the returns they expect; those depend on the amount, timing and uncertainty of future net cash inflows and on management's stewardship. Source: AASB copy, https://standards.aasb.gov.au/node/335
+- Paragraph 1.8 (from memory of the 2018 text, verify): "Individual primary users have different, and possibly conflicting, information needs and desires. The Board, in developing Standards, will seek to provide the information set that will meet the needs of the maximum number of primary users."
+- Chapter 1 was not fundamentally reconsidered in 2018 (Basis for Conclusions BC0.11, BC0.35). https://www.aasb.gov.au/admin/file/content105/c9/CF_BC_1-22.pdf
+
+## The Trueblood Report
+
+Source documents: Objectives of Financial Statements, AICPA, October 1973 (https://files.eric.ed.gov/fulltext/ED089583.pdf; also sechistorical.org). Zeff, "The Trueblood Study Group on the Objectives of Financial Statements (1971-73): a historical study", Journal of Accounting and Public Policy, 2015 (https://www.ruf.rice.edu/~sazeff/Trueblood%20JAPP%20online.pdf).
+
+- Appointed April 1971 by AICPA president Marshall Armstrong; reported October 1973.
+- Nine members, all men, all at US institutions (nationality not documented):
+  - Robert M. Trueblood (chair), Touche Ross & Co., Chicago
+  - Richard M. Cyert, Carnegie-Mellon University (economist; replaced Ezra Solomon, who joined the Council of Economic Advisers)
+  - Sidney Davidson, dean, University of Chicago business school
+  - James Don Edwards, accounting professor, AAA president (Minnesota then Georgia)
+  - Oscar S. Gellein, Haskins & Sells, New York
+  - C. Reed Parker, Duff & Phelps, Chicago; president, Financial Analysts Federation
+  - Andrew J. Reinhart, The Singer Company, New York
+  - Howard O. Wagner, Jewel Companies, Chicago
+  - Frank T. Weston, Arthur Young & Company, New York
+- Research director George H. Sorter (Chicago). Staff and consultants also all men.
+- Seven of nine were CPAs. Four were in Chicago. Senior elite, not middle income. Ages confirmed only for Cyert (born 1921) and Edwards (born 1926).
+- The report: "Users' needs for information are not known with any degree of certainty. The specific role financial statements play in the economic decision-making process has not been identified." It proceeded on assumptions.
+- About 50 private interviews with business leaders; no transcripts kept. At the public hearing it was criticised for not meeting ordinary stockholders (Zeff).
+- Objective: "to provide information useful to investors and creditors for predicting, comparing, and evaluating potential cash flows to them in terms of amount, timing, and related uncertainty." Carried into FASB SFAC 1 (1978), IASC Framework (1989), FASB and IASB (2010), 2018 Framework (Zeff).
+- Objective 12: "to report on those activities of the enterprise affecting society which can be determined and described or measured and which are important to the role of the enterprise in its social environment." The report says accountability implies disclosure when activities impose a cost on society. Not carried forward (verify SFAC 1 text).
+- FASB 1977 survey: only 37% agreed with the Study Group's basic objective (Zeff, citing Armstrong 1977).
+
+## Global Investor Expectations Survey
+
+Social Value International with Hult International Business School; Ipsos online fieldwork 30 January to 10 February 2026; report November 2026; authors Ainurul Rosli, Jeremy Nicholls, Dawit Assefa.
+Report: https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-Report.pdf ; summary: https://www.socialvalueint.org/s/Global-Investor-Survey-Survey-summary-report.pdf ; page: https://www.socialvalueint.org/the-global-investor-expectations-survey
+
+- 8,275 adults; 5,633 investors; 136 investment professionals (May to July 2026).
+- Countries: India, South Africa, Colombia, Spain, UK, Australia, USA, Singapore.
+- Expectation, investors (Table 4.1): returns only 35%; returns after compensation for harm 13%; returns, compensation and benefits 18%; compensation and benefits without returns 9%; none 9%; do not know 15%. Returns only by country: Singapore 45%, Australia 41%, USA 40%, South Africa 34%, UK 33%, India 32%, Spain 32%, Colombia 22%.
+- Inclusion of harm in accounts, investors (Table 4.18): 70% include (28% profit only, 31% notes only, 10% both); 16% exclude; 14% do not know. By country: India 84%, South Africa 77%, Colombia 72%, Singapore 67%, Spain 67%, USA 66%, Australia 65%, UK 59%.
+- Investment professionals (Table 4.24): 93% include (126 of 136); 6% exclude.
+- Government as a primary user (Table 4.29): 63% yes; India 83%; UK and USA 53%.
+- Limits: online, eight countries, not designed to represent all investors. The report itself asks the IFRS Foundation to launch a broader survey.
+
+## IASB process and dates
+
+- Agenda consultation every five years, minimum 120 days. Fourth consultation: joint IASB and ISSB Request for Information in 2027, concluding 2028; month not announced. Planning date Q2 2027 (inference from the five-year rule; last concluded July 2022). Sources in `public/playbook.js` and `docs/watch-log.md`.
+- Sam Woods chairs the IASB from 1 October 2026; Steven Maijoor chairs the Trustees from 1 January 2027.
+- Constitution amendments proposed 2026: boards towards 10 members by end 2028; simple majority plus one.
+- IOSCO and IFRS Foundation Statement of Protocols (2025): Committee 1 engages with the IASB.
+
+## Regulator remits (summarised, counsel to confirm)
+
+- UK FCA, FSMA 2000 s1B: markets function well; integrity. https://www.legislation.gov.uk/ukpga/2000/8/section/1B
+- US SEC, Exchange Act s3(f): efficiency, competition, capital formation. https://www.law.cornell.edu/uscode/text/15/78c
+- US PCAOB, SOX s101: protect investors and the public interest in informative, accurate and independent audit reports. https://www.law.cornell.edu/uscode/text/15/7211
+- EU ESMA, Regulation 1095/2010 Art 1(5): public interest; integrity, transparency, efficiency and orderly functioning of markets. https://eur-lex.europa.eu/eli/reg/2010/1095/oj
+- Australia ASIC Act s1(2)(a): performance of the financial system; efficiency and development of the economy. https://www.legislation.gov.au/C2004A00819/latest
+- IOSCO Objectives and Principles: protect investors; fair, efficient and transparent markets; reduce systemic risk. https://www.iosco.org/library/pubdocs/pdf/IOSCOPD561.pdf
+- Endorsement tests: UK SI 2019/685 reg 7 (long term public good, true and fair); EU IAS Regulation 1606/2002 Art 3(2) (European public good, true and fair).
+
+## Other
+
+- Jeremy Nicholls, The Accounting Paradox (Practical Inspiration Publishing); publication year unconfirmed (2025 or 2026).
+- IAS 37 Illustrative Example 2B: constructive obligation from published policy.

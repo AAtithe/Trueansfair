@@ -199,3 +199,23 @@ export const LEGAL_ARGUMENT = {
     'Treat audit regulators as a separate target. Their remit is the quality and reliability of reported information, which is the sharper point.',
   ],
 };
+
+// The headline ask: institutional investors, one by one, ask for the survey to be rerun across IOSCO members.
+export const SURVEY_CAMPAIGN = {
+  ask: 'We ask the IFRS Foundation, with the support of IOSCO, to commission an independent survey of the information needs of primary users across all IOSCO member jurisdictions, building on the Global Investor Expectations Survey, and to report before the agenda consultation concludes.',
+  why_sign: [
+    'It commits them to nothing but evidence. An investor who is nervous about transition can still ask for users to be asked. That is the lowest-cost yes in the campaign.',
+    'It is their beneficiaries\' voice. Pension holders were in the survey. A fiduciary cannot easily argue against finding out what its own beneficiaries want reported.',
+    'It protects their future returns. Harm left out of profit today is a loss in another holding tomorrow. Better information is the universal owner\'s defence.',
+    'It tests a 1973 assumption. Nine men at US institutions decided what users need, and said in their own report they did not know.',
+  ],
+  plan: [
+    { h: 'Anchor five', t: 'Five asset owners, at least three regions, one in a Monitoring Board jurisdiction. Sign them privately first. Nobody wants to be the first name on a list; everyone wants to be in the first five.' },
+    { h: 'Use the networks as multipliers', t: 'GISD Alliance for chief executives, PRI and ICGN for stewardship teams, IIGCC, AIGCC and Ceres by region, CFA Institute and the Corporate Reporting Users\' Forum because the IASB already treats them as the user voice. One network sponsor each, one signing moment each.' },
+    { h: 'Country by country', t: 'In the eight survey countries, lead with their own figures. In Monitoring Board countries with no data (Japan, EU, Brazil, Korea, China), lead with the gap: your users were not asked.' },
+    { h: 'Publish the count', t: 'Named signatories with assets, updated weekly. Momentum recruits faster than argument.' },
+    { h: 'Remove the excuses', t: 'Offer the method, the questionnaire and the data openly, and line up funding or a research partner, so cost and design are not reasons to say no.' },
+    { h: 'Land it twice', t: 'Send the request before the Request for Information is drafted, so a question on user needs goes in. Then every investor repeats it in their consultation response.' },
+  ],
+  bodies: 'The IFRS Foundation owns paragraph 1.8, so it must commission. IOSCO gives reach to every member jurisdiction. The Financial Stability Board is a supporter, not the commissioner: its remit is stability, and a third body asking blurs the ask.',
+};

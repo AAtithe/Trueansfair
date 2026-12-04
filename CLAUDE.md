@@ -1,0 +1,45 @@
+# True and Fair campaign: working context
+
+Read this first in every session. The campaign's knowledge lives in this repository, not in chat history. Chat context gets summarised and detail is lost; these files are the record.
+
+## The goal
+
+Amend paragraph 1.3 of the IFRS Conceptual Framework so that investor expectations are expectations of financial returns after compensating for any harm done.
+
+## The headline ask (from 4 December 2026)
+
+Institutional investors, one by one, sign a request for the IFRS Foundation, with IOSCO, to rerun the Global Investor Expectations Survey across every IOSCO member jurisdiction. That survey tests the 1973 Trueblood assumption about what users need (paragraph 1.8), and its results feed the 2027 agenda consultation.
+
+## Where the knowledge lives
+
+| File | What it holds | Update when |
+|---|---|---|
+| `docs/context/01-campaign.md` | Goal, theory of change, routes, the headline ask, campaign plan | Strategy changes |
+| `docs/context/02-evidence.md` | Facts with sources: Framework text, Trueblood Report, survey, IASB process and dates, regulator remits, people | A fact is found, checked or corrected |
+| `docs/context/03-decisions.md` | Decisions with the reasoning behind them, newest first | Any choice of direction, design or wording |
+| `docs/context/04-open-questions.md` | Unverified items and inputs needed from the founder | Something is unknown, or gets resolved |
+| `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
+| `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
+| `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
+| `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |
+
+## Rules for every session
+
+1. Read this file and the context files before changing anything.
+2. Every change updates `CHANGELOG.md` and the relevant context file in the same commit. Record new instructions in `05-instructions-log.md` and new decisions in `03-decisions.md`.
+3. Facts carry a source link. Anything inferred or unverified is marked as such and listed in `04-open-questions.md`.
+4. Never invent people, members, figures or dates. Demo records are marked (demo).
+5. Keep personal details of the founder and team out of the repository.
+
+## House style
+
+British English. No em dashes. No emojis or icons. No bold inside sentences. Blunt, directive, coaching: explain the reasoning and give examples. The founder is a chartered-level accountant and tax adviser; do not explain basics.
+
+## Technical notes
+
+- Node 22, zero dependencies, `node:sqlite`. `npm run seed`, `npm start`, `npm test`.
+- Schema version 3 in `src/db.js`. Additive changes bump the version and upgrade in place; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- Domain constants in `src/domain.js`; API in `src/api.js`; front end in `public/` (no build step).
+- Controls enforced in the API, with tests: "acted" needs evidence and a second verifier; milestones close only with evidence; legal status steps need their evidence; a regulator is put on notice only with a final opinion supporting a breach.
+- Work on branch `claude/jolly-fermat-ql8lsc`. No pull requests unless asked.
+- A weekly scheduled task (Mondays, 06:36 London) researches IFRS and IOSCO developments and updates `docs/watch-log.md` and dates and sources in `public/playbook.js`.

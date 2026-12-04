@@ -27,7 +27,7 @@ test('new stakeholder starts identified, inherits workstream and ask', async () 
   const s = await ok('POST', '/api/stakeholders', { name: 'Pension', segment: 'investor_institutional', owner_id: owner.id, aum_bn: 120 });
   assert.equal(s.stage, 'identified');
   assert.equal(s.workstream, 'investors');
-  assert.match(s.ask, /IASB/);
+  assert.match(s.ask, /IOSCO member/);
   const detail = await ok('GET', `/api/stakeholders/${s.id}`);
   assert.equal(detail.history.length, 1);
   assert.match(detail.acted_definition, /investor letter/);
@@ -201,4 +201,14 @@ test('opens a version 2 database and adds the legal table in place', () => {
   const db = openDb(file);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'legal_reviews'").get().n, 1);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+});
+
+test('survey request: only verified signatures count, with their assets', async () => {
+  const s = await ok('POST', '/api/stakeholders', { name: 'Signer', segment: 'investor_institutional', owner_id: owner.id, aum_bn: 250, jurisdiction_id: uk.id });
+  await ok('POST', `/api/stakeholders/${s.id}/stage`, evidence({ action_type: 'survey_request' }));
+  const r = await ok('GET', '/api/survey-request');
+  assert.ok(r.signatories.some((x) => x.id === s.id));
+  assert.ok(r.totals.aum_bn >= 250);
+  const ms = await ok('POST', '/api/milestones', { title: 'Signatories', metric: 'survey_signatories', target_value: 25 });
+  assert.ok(ms.value >= 1);
 });

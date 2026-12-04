@@ -103,6 +103,15 @@ for (const [name, segment, owner, influence, stance, j, aum] of S) {
   await call('POST', `/api/stakeholders/${s.id}/contacts`, { name: `Lead contact, ${name.replace(' (demo)', '')}`, role: 'Lead contact', email: `contact${s.id}@example.com`, decision_maker: true });
 }
 
+// ---------- investor networks (reference entries, real organisations, nothing logged) ----------
+for (const name of [
+  'UN DESA Global Investors for Sustainable Development (GISD) Alliance', 'Principles for Responsible Investment (PRI)',
+  'Institutional Investors Group on Climate Change (IIGCC)', 'Asia Investor Group on Climate Change (AIGCC)', 'Ceres Investor Network',
+  'International Corporate Governance Network (ICGN)', 'CFA Institute', 'Corporate Reporting Users\' Forum', 'UNEP Finance Initiative',
+]) {
+  ids[name] = await call('POST', '/api/stakeholders', { name, segment: 'investor_network', owner_id: team.investor.id, influence: 4, stance: 'neutral', notes: 'Reference entry. Nothing logged yet. Route to institutional investors for the survey request.' });
+}
+
 const log = (name, member, channel, outcome, days, summary, extra = {}) =>
   call('POST', '/api/activities', { stakeholder_id: ids[name].id, team_member_id: team[member].id, channel, outcome, occurred_at: daysAgo(days), summary, ...extra });
 
@@ -135,7 +144,7 @@ await log('Business desk, national daily (demo)', 'lead', 'media', 'spoke', 2, '
 const act = (name, body) => call('POST', `/api/stakeholders/${ids[name].id}/stage`, { to_stage: 'acted', changed_by: team.lead.id, action_date: dateIn(-5), evidence_url: 'https://example.com/evidence-demo', ...body });
 await act('Oakfield Bakeries (demo)', { action_type: 'provision', action_summary: 'Provision for packaging remediation in FY25 accounts.', harm_area: 'Single-use packaging', amount: 42000, verified_by: team.policy.id });
 await act('Meridian Restaurant Group (demo)', { action_type: 'disclosure', action_summary: 'Note disclosure of estimated cost of food waste harm.', harm_area: 'Food waste', amount: 185000, verified_by: team.policy.id });
-await act('Northbridge Pension Fund (demo)', { action_type: 'letter_signed', action_summary: 'Signed the investor letter to the IASB.', verified_by: team.proof.id });
+await act('Northbridge Pension Fund (demo)', { action_type: 'survey_request', action_summary: 'Signed the request for the IFRS Foundation and IOSCO to survey primary users across all IOSCO members.', verified_by: team.proof.id });
 await act('Evergreen Stewardship Partners (demo)', { action_type: 'public_statement', action_summary: 'Published portfolio returns after harm estimates.', verified_by: team.proof.id });
 await act('Atlas Re (demo)', { action_type: 'public_statement', action_summary: 'Public statement on insurability and unpriced harm.', verified_by: team.proof.id });
 await act('Endorsement board secretariat (demo)', { action_type: 'committee_raised', action_summary: 'Raised paragraph 1.3 at ASAF.', verified_by: team.investor.id });
@@ -181,20 +190,22 @@ for (const [code, body_type, body_name, remit_text, remit_source_url] of LEGAL) 
 // ---------- milestones (the route) ----------
 const M = [
   [1, 'Five businesses on record as proof points', 'proof', 'acted:proof', 5, '2027-03-31', 'proof', 'in_progress', 'Compensation paid, IAS 37 provision or note disclosure, each with a public source we can cite.'],
-  [2, 'Investor letter with $1,000bn behind it', 'investors', 'aum', 1000, '2027-04-30', 'investor', 'in_progress', 'Asset owners first, then managers. Ask: returns after compensating for harm.'],
-  [3, 'Ten smaller portfolio investors asking their holdings', 'investors', 'acted:investors', 10, '2027-06-30', 'investor', 'in_progress', 'Portfolio companies asked to estimate returns after harm, results published.'],
-  [4, 'Three insurers on record on insurability', 'insurers', 'acted:insurers', 3, '2027-06-30', 'investor', 'in_progress', 'Public statements linking unpriced harm to the protection gap.'],
-  [5, 'Coalition submissions drafted for the 2027 consultation', 'coalition', 'acted:coalition', 15, '2027-03-31', 'community', 'in_progress', 'Civil society, human rights, academic and auditor submissions ready before the RfI opens.'],
-  [6, 'Survey evidence put to the IFRS Foundation on paragraph 1.8', 'coalition', null, null, '2027-02-28', 'lead', 'in_progress', 'Global Investor Expectations Survey sent to the Trustees and the IASB chair with one ask: commission a broader survey of what primary users need. 70% of investors want harm information in the accounts.'],
-  [7, 'Final legal opinions on regulator remits in 20 jurisdictions', 'jurisdictions', 'legal_opinions', 20, '2027-06-30', 'policy', 'in_progress', 'Market regulators and audit regulators. Do they breach their own public interest remit by accepting accounts that leave out the cost of harm?'],
-  [8, 'Three jurisdictions formally asking the IFRS Foundation', 'jurisdictions', 'jurisdictions_acted', 3, '2027-09-30', 'policy', 'in_progress', 'Priority: UK, EU, Japan, New Zealand. Through the Monitoring Board, ASAF or the endorsement body.'],
-  [9, 'Five regulators put on notice of the public interest breach', 'jurisdictions', 'legal_raised', 5, '2027-09-30', 'policy', 'not_started', 'Only where counsel concludes a breach is arguable. Timed so regulators can answer in their own consultation responses.'],
-  [10, 'Raised in IOSCO Committee 1', 'iosco', 'acted:iosco', 1, '2027-09-30', 'policy', 'not_started', 'Via a member regulator. IOSCO\'s own objectives include markets that are fair, efficient and transparent.'],
-  [11, 'Raised at the Monitoring Board', 'iosco', null, null, '2027-12-31', 'policy', 'not_started', 'By a member authority, in the context of the agenda consultation.'],
-  [12, 'Strong response to the joint IASB and ISSB agenda consultation', 'ifrs', null, null, '2027-10-31', 'lead', 'not_started', 'Request for Information expected by mid 2027 (planning date Q2 2027), 120 days for comment. Coordinated submissions from investors, insurers, jurisdictions and coalition, citing the survey and the legal opinions.'],
-  [13, 'Paragraph 1.3 project on the IASB work plan', 'ifrs', 'acted:ifrs', 1, '2028-06-30', 'lead', 'not_started', 'Feedback statement on the consultation names it as a priority.'],
-  [14, 'Discussion Paper or Exposure Draft published', 'ifrs', null, null, '2029-06-30', 'lead', 'not_started', 'At least 120 days for comment. Campaign responds in force.'],
-  [15, 'Paragraph 1.3 amended, transition agreed', 'ifrs', null, null, '2030-12-31', 'lead', 'not_started', 'Supermajority vote. Transition plan for Standards that follow.'],
+  [2, '25 institutional investors sign the survey request', 'investors', 'survey_signatories', 25, '2027-03-31', 'investor', 'in_progress', 'Asset owners first. The ask: the IFRS Foundation, with IOSCO, surveys primary users across every IOSCO member jurisdiction. Lands before the Request for Information is drafted.'],
+  [3, '$2,000bn behind the survey request', 'investors', 'survey_aum', 2000, '2027-03-31', 'investor', 'in_progress', 'Signatory assets, published with the list.'],
+  [4, 'Ten smaller portfolio investors asking their holdings', 'investors', 'acted:investors', 10, '2027-06-30', 'investor', 'in_progress', 'Portfolio companies asked to estimate returns after harm, results published.'],
+  [5, 'Three insurers on record on insurability', 'insurers', 'acted:insurers', 3, '2027-06-30', 'investor', 'in_progress', 'Public statements linking unpriced harm to the protection gap.'],
+  [6, 'Coalition submissions drafted for the 2027 consultation', 'coalition', 'acted:coalition', 15, '2027-03-31', 'community', 'in_progress', 'Civil society, human rights, academic and auditor submissions ready before the RfI opens.'],
+  [7, 'Survey evidence put to the IFRS Foundation on paragraph 1.8', 'coalition', null, null, '2027-02-28', 'lead', 'in_progress', 'Global Investor Expectations Survey and the Trueblood origin sent to the Trustees and the IASB chair, with the signatory list. 70% of investors want harm information in the accounts.'],
+  [8, 'Final legal opinions on regulator remits in 20 jurisdictions', 'jurisdictions', 'legal_opinions', 20, '2027-06-30', 'policy', 'in_progress', 'Market regulators and audit regulators. Do they breach their own public interest remit by accepting accounts that leave out the cost of harm?'],
+  [9, 'Three jurisdictions formally asking the IFRS Foundation', 'jurisdictions', 'jurisdictions_acted', 3, '2027-09-30', 'policy', 'in_progress', 'Priority: UK, EU, Japan, New Zealand. Through the Monitoring Board, ASAF or the endorsement body. First ask: back the survey.'],
+  [10, 'Five regulators put on notice of the public interest breach', 'jurisdictions', 'legal_raised', 5, '2027-09-30', 'policy', 'not_started', 'Only where counsel concludes a breach is arguable. Timed so regulators can answer in their own consultation responses.'],
+  [11, 'Raised in IOSCO Committee 1', 'iosco', 'acted:iosco', 1, '2027-09-30', 'policy', 'not_started', 'Via a member regulator: IOSCO to support a survey of users across its members. IOSCO\'s own objectives include efficient markets.'],
+  [12, 'Raised at the Monitoring Board', 'iosco', null, null, '2027-12-31', 'policy', 'not_started', 'By a member authority, in the context of the agenda consultation.'],
+  [13, 'Strong response to the joint IASB and ISSB agenda consultation', 'ifrs', null, null, '2027-10-31', 'lead', 'not_started', 'Request for Information expected by mid 2027 (planning date Q2 2027), 120 days for comment. Every submission makes the same first ask: survey the users.'],
+  [14, 'IFRS Foundation commits to survey primary users across IOSCO members', 'ifrs', null, null, '2028-06-30', 'lead', 'not_started', 'Named in the consultation feedback statement or the new work plan. Built on our method; the Trueblood assumption tested at last.'],
+  [15, 'Paragraph 1.3 project on the IASB work plan', 'ifrs', 'acted:ifrs', 1, '2028-12-31', 'lead', 'not_started', 'Follows the survey findings.'],
+  [16, 'Discussion Paper or Exposure Draft published', 'ifrs', null, null, '2029-06-30', 'lead', 'not_started', 'At least 120 days for comment. Campaign responds in force.'],
+  [17, 'Paragraph 1.3 amended, transition agreed', 'ifrs', null, null, '2030-12-31', 'lead', 'not_started', 'Supermajority vote. Transition plan for Standards that follow.'],
 ];
 for (const [sequence, title, workstream, metric, target_value, target_date, owner, status, description] of M) {
   await call('POST', '/api/milestones', { sequence, title, workstream, metric, target_value, target_date, owner_id: team[owner].id, status, description });

@@ -1,0 +1,34 @@
+# Changelog
+
+Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
+
+## 0.6.0 (4 December 2026): survey request becomes the headline ask
+
+- Added the survey request: institutional investors sign a request for the IFRS Foundation, with IOSCO, to survey primary users across every IOSCO member jurisdiction. New action type, two metrics (signatories, assets), `/api/survey-request`, and a panel on the Survey and evidence screen.
+- Added the Investor network segment and nine real networks as reference entries (GISD Alliance, PRI, IIGCC, AIGCC, Ceres, ICGN, CFA Institute, Corporate Reporting Users' Forum, UNEP FI). Nothing is logged against them.
+- Milestones re-sequenced to 17: 25 signatories and $2,000bn by 31 March 2027; IFRS Foundation commits to the survey by June 2028.
+- Institutional investor ask rewritten around the survey request.
+- Added the repository knowledge base: `CLAUDE.md`, `docs/context/` and this changelog, so campaign knowledge survives beyond chat history.
+
+## 0.5.0 (4 December 2026): Trueblood origin
+
+- Playbook section on the Trueblood Report (1971 to 1973) as the source of paragraph 1.3: nine members, all men, all at US institutions; the report's own admission that user needs were not known; its dropped objective on activities affecting society.
+- New objection response to "paragraph 1.3 reflects decades of consensus".
+
+## 0.4.0 (4 December 2026): user evidence and legal routes
+
+- Survey and evidence screen: Global Investor Expectations Survey against paragraph 1.8, with expectation and location charts by country.
+- Legal route screen: market and audit regulators per jurisdiction, statutory remit, counsel, opinion, conclusion. Status gates enforced in the API.
+- Schema version 3 (legal_reviews table), upgrading version 2 in place.
+- India, Singapore, Colombia and Spain added as jurisdictions (19 in total).
+- README rewritten.
+
+## 0.3.1: route map label fix
+
+## 0.3.0: rebuilt around the paragraph 1.3 goal
+
+- One goal, seven workstreams, one stage ladder. Jurisdictions as first-class records with governance seats. Milestones with self-tracking metrics. Evidence and second-person verification for "acted". Playbook from the research agent. Weekly watch agent.
+
+## 0.1.0: first CRM
+
+- Stakeholders, contacts, engagement log, follow-ups, team check-ins, pipeline, CSV import and export.

@@ -1,0 +1,14 @@
+# Instructions log
+
+What the founder asked for, in order. Key words quoted.
+
+1. Build a CRM for the True and Fair campaign: contacting stakeholders, people putting it in their accounts, how we do it, looking after the team, engagement.
+2. Stakeholders: financial regulators, institutional investors, civil society, politicians, the public, human rights activists. "bring the cost of harm into accounts". Reference Jeremy Nicholls's The Accounting Paradox. "create a beautiful front end".
+3. Screenshots requested.
+4. Refocus: the first build was "over-focused on the voluntary part". The goal is to change paragraph 1.3 so "investor expectations are expectations of financial returns after compensating for any harm done". Early proof points, smaller-portfolio investors, institutional investors (no future returns), insurers (cannot insure). Pressure through countries and IOSCO to the IASB. "Obviously we'll all need transition".
+5. Todo list, research agent, visuals.
+6. When does the IASB agenda consultation launch; an agent to check periodically and update the CRM.
+7. The survey (8,000+ people, 8 countries, 5,633 investors) evidences that paragraph 1.8 is not being met. Regulators worldwide are working with lawyers on 20 countries: market and audit regulators have a public interest remit (efficient markets); allowing accounts without the cost of harm breaches their own rules. "they're the big next 2 approaches".
+8. Look at the Trueblood Report (1971 to 73) as the source of paragraph 1.3. Check: nine people, all American, all men; suspected middle class, middle-aged, middle income.
+9. Headline focus: institutional investors individually sign up to request a rerun of the survey by IFRS, or IFRS and IOSCO, or the FSB, across all IOSCO members. Routes via UN DESA's GISD and similar networks. "that's the real focus of our campaign, and we need to get that buy-in in order to build into the agenda consultation."
+10. Build a change log and context management into the repository so learning is retained beyond chat summarisation.

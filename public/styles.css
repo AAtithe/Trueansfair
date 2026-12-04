@@ -446,3 +446,8 @@ dialog::backdrop { background: rgba(15, 21, 36, .55); backdrop-filter: blur(2px)
   .chain { grid-template-columns: 1fr 1fr; }
   .hbar, .stack-row { grid-template-columns: 110px minmax(0, 1fr) 40px; }
 }
+
+/* ----- survey request ----- */
+.ask-card { border-left: 4px solid var(--accent); }
+.ask-text { margin: 0; font-family: var(--serif); font-size: 21px; line-height: 1.35; color: var(--ink); }
+.ask-card h3 { font-family: var(--serif); font-size: 16px; margin: 0 0 10px; }

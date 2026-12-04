@@ -58,7 +58,8 @@ export const WORKSTREAMS = {
 
 export const SEGMENTS = {
   company: { label: 'Business', workstream: 'proof', ask: 'Show it can be done: compensate for harm, provide for it under IAS 37, or disclose it. Let us cite you.' },
-  investor_institutional: { label: 'Institutional investor', workstream: 'investors', ask: 'Ask the IASB why reported returns ignore the harm that will erase your future returns. Sign the investor letter.' },
+  investor_institutional: { label: 'Institutional investor', workstream: 'investors', ask: 'Sign the request for the IFRS Foundation, with IOSCO, to survey primary users across every IOSCO member jurisdiction. Your beneficiaries were asked in eight countries; the Board should ask them everywhere.' },
+  investor_network: { label: 'Investor network', workstream: 'investors', ask: 'Carry the survey request to your members, host the signing, and publish the signatory count.' },
   investor_portfolio: { label: 'Smaller portfolio investor', workstream: 'investors', ask: 'Ask your portfolio companies what they would report after compensating for harm, and publish the answers.' },
   insurer: { label: 'Insurer', workstream: 'insurers', ask: 'Say publicly that unpriced harm makes risk uninsurable, and back the change to paragraph 1.3.' },
   government: { label: 'Government', workstream: 'jurisdictions', ask: 'Ask the IFRS Foundation, through your Monitoring Board or IOSCO members, to amend paragraph 1.3.' },
@@ -122,6 +123,7 @@ export const ACTION_TYPES = {
   disclosure: 'Note disclosure of cost of harm',
   public_statement: 'Public statement',
   letter_signed: 'Signed the campaign letter',
+  survey_request: 'Signed the request to rerun the survey',
   consultation: 'Consultation submission',
   formal_request: 'Formal request to IASB or IFRS Foundation',
   committee_raised: 'Raised in committee (IOSCO, Monitoring Board, ASAF)',
@@ -151,6 +153,8 @@ export const METRICS = {
   'support:investors': 'Investors supportive or better',
   aum: 'Investor and insurer assets behind the change (USD bn)',
   jurisdictions_acted: 'Jurisdictions with a formal action',
+  survey_signatories: 'Institutional investors signed the survey request',
+  survey_aum: 'Assets behind the survey request (USD bn)',
   legal_opinions: 'Regulator remits with a final legal opinion',
   legal_raised: 'Regulators formally put on notice',
 };

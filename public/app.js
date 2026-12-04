@@ -1,5 +1,5 @@
 // True and Fair CRM front end. No build step, no framework.
-import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT } from './playbook.js';
+import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from './playbook.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
@@ -944,6 +944,8 @@ router();
 // ----- user evidence (paragraph 1.8) -----
 async function evidenceView() {
   const S = SURVEY;
+  const C = SURVEY_CAMPAIGN;
+  const R = await api('/api/survey-request');
   const loc = Object.entries(S.location).map(([country, c]) => {
     const total = c.reduce((a, b) => a + b, 0);
     return { country, total, shares: c.map((n) => n / total), include: (c[0] + c[1] + c[2]) / total };
@@ -952,11 +954,28 @@ async function evidenceView() {
   const proTotal = pro.reduce((a, b) => a + b, 0);
   const stack = (shares) => html`<div class="stack">${join(shares, (v, i) => html`<span class="seg s${i}" style="width:${(v * 100).toFixed(2)}%" title="${S.location_labels[i]}: ${pct(v)}">${v >= 0.08 ? pct(v) : ''}</span>`)}</div>`;
   view.innerHTML = html`
-    ${raw(pageHead('User evidence', 'The Board has never asked what users need. We did.', `${S.by} ${S.respondents.toLocaleString('en-GB')} adults, ${S.investors.toLocaleString('en-GB')} of them investors, plus ${S.professionals} investment professionals.`))}
+    ${raw(pageHead('User evidence', 'Nobody has asked users at scale since 1973. We did.', `${S.by} ${S.respondents.toLocaleString('en-GB')} adults, ${S.investors.toLocaleString('en-GB')} of them investors, plus ${S.professionals} investment professionals.`))}
     <section class="hero goal" style="margin-bottom:24px">
       <div><div class="eyebrow">Conceptual Framework, paragraph 1.8</div><p class="current">${S.para18}</p></div>
       <div><div class="eyebrow">What the evidence says</div><blockquote>70% of investors want the cost of harm in the accounts. <em>The information set the Board provides leaves it out.</em></blockquote>
         <cite>On the Board's own test, the maximum number of primary users is not being served.</cite></div>
+    </section>
+    <section class="card ask-card" style="margin-bottom:24px">
+      <div class="card-head"><div><div class="eyebrow">The headline ask</div><h2>Rerun the survey across every IOSCO member</h2></div><a class="btn" href="#/stakeholders?workstream=investors">Open investor pipeline</a></div>
+      <blockquote class="ask-text">${C.ask}</blockquote>
+      <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0">
+        <div class="kpi accent"><div class="label">Signatories</div><div class="value">${R.totals.signatories}</div><div class="sub">Target 25 by March 2027</div></div>
+        <div class="kpi accent"><div class="label">Assets behind it</div><div class="value">${bn(R.totals.aum_bn)}</div><div class="sub">Target $2,000bn</div></div>
+        <div class="kpi"><div class="label">Countries signed</div><div class="value">${R.totals.countries}</div><div class="sub">Spread beats size</div></div>
+        <div class="kpi"><div class="label">Supportive, not yet signed</div><div class="value">${bn(R.totals.pipeline_aum_bn)}</div><div class="sub">Convert these first</div></div>
+      </div>
+      <div class="grid g-3">
+        <div><h3>Why they sign</h3><ol class="steps">${join(C.why_sign, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+        <div><h3>How we get there</h3><ol class="steps">${join(C.plan, (p) => html`<li><b>${p.h}</b><span>${p.t}</span></li>`)}</ol></div>
+        <div><h3>Signed</h3><ul class="list-plain">${R.signatories.length ? join(R.signatories, (x) => html`<li><a href="#/stakeholders/${x.id}">${x.name}</a><span class="num muted">${x.aum_bn ? bn(x.aum_bn) : ''}</span></li>`) : raw('<li class="muted">No signatories yet.</li>')}</ul>
+          <h3 style="margin-top:18px">Networks to carry it</h3><ul class="list-plain">${join(R.networks, (x) => html`<li><a href="#/stakeholders/${x.id}">${x.name}</a>${stageChip(x.stage)}</li>`)}</ul>
+          <p class="reference">${C.bodies}</p></div>
+      </div>
     </section>
     <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${join(S.headlines, (h, i) => html`<div class="kpi ${i === 1 ? 'harm' : 'accent'}"><div class="label">${h.t}</div><div class="value">${h.n}</div><div class="sub">${h.s}</div></div>`)}</section>
     <section class="grid g-2" style="margin-bottom:24px">

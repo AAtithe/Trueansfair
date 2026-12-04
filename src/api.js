@@ -325,6 +325,28 @@ export function createApi(db) {
     return one('SELECT * FROM jurisdictions WHERE id = ?', j.id);
   });
 
+  // ----- survey request: the headline ask to institutional investors -----
+  route('GET', '/api/survey-request', () => {
+    const byId = recentByStakeholder();
+    const rows = all(`SELECT s.*, m.name AS owner_name, j.name AS jurisdiction_name FROM stakeholders s
+                        LEFT JOIN team_members m ON m.id = s.owner_id LEFT JOIN jurisdictions j ON j.id = s.jurisdiction_id
+                       WHERE s.segment IN ('investor_institutional','investor_portfolio','investor_network','insurer')
+                       ORDER BY s.aum_bn DESC NULLS LAST, s.name`).map((s) => decorate(s, byId.get(s.id) ?? []));
+    const signed = rows.filter((s) => s.stage === 'acted' && s.action_type === 'survey_request');
+    const investors = rows.filter((s) => s.segment !== 'investor_network');
+    return {
+      signatories: signed,
+      networks: rows.filter((s) => s.segment === 'investor_network'),
+      pipeline: investors.filter((s) => !signed.includes(s) && s.stage !== 'declined'),
+      totals: {
+        signatories: signed.length,
+        aum_bn: signed.reduce((a, s) => a + (s.aum_bn ?? 0), 0),
+        countries: new Set(signed.map((s) => s.jurisdiction_id).filter(Boolean)).size,
+        pipeline_aum_bn: investors.filter((s) => !signed.includes(s) && SUPPORT_STAGES.includes(s.stage)).reduce((a, s) => a + (s.aum_bn ?? 0), 0),
+      },
+    };
+  });
+
   // ----- legal route -----
   const LEGAL_ORDER = Object.keys(LEGAL_STATUS);
   const legalIndex = (st) => LEGAL_ORDER.indexOf(st);
@@ -438,6 +460,8 @@ export function createApi(db) {
       return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders
                    WHERE segment IN ('investor_institutional','investor_portfolio','insurer') AND stage IN ('supportive','committed','acted')`).v;
     }
+    if (metric === 'survey_signatories') return one(`SELECT COUNT(*) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`).v;
+    if (metric === 'survey_aum') return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders WHERE stage = 'acted' AND action_type = 'survey_request'`).v;
     if (metric === 'legal_opinions') return legalAtLeast('opinion_final');
     if (metric === 'legal_raised') return legalAtLeast('raised');
     if (metric === 'jurisdictions_acted') {
@@ -851,6 +875,8 @@ export function createApi(db) {
       aum_bn: metricValue('aum'),
       jurisdictions_acted: metricValue('jurisdictions_acted'),
       jurisdictions_engaged: jurisdictionRollup().filter((j) => j.best_stage && stageIndex(j.best_stage) >= stageIndex('engaged')).length,
+      survey_signatories: metricValue('survey_signatories'),
+      survey_aum: metricValue('survey_aum'),
       legal_reviews: one('SELECT COUNT(*) AS n FROM legal_reviews').n,
       legal_opinions: metricValue('legal_opinions'),
       legal_raised: metricValue('legal_raised'),
