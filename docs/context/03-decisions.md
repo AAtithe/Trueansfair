@@ -8,6 +8,10 @@ Newest first. Each says what was decided, why, and what it rules out.
 - "Copies alongside and works with it together" is read as working with the CRM's own records: items link to stakeholders, and linked items show on the stakeholder's page, where they can also be created. Inference; see open questions.
 - Status and priority labels follow Monday's familiar defaults (Working on it, Stuck, Done; Low to Critical). Why: the team already reads them without training.
 - Templates build only from text already in the record (the playbook plan). Why: rule 4, never invent owners, dates or figures.
+- Founder said yes to linking items to follow-ups, outreach messages and milestones as well as stakeholders.
+- An item and its follow-up share done: closing either closes the other, and reopening the item reopens the follow-up. Why: one piece of work should not be open in one place and done in another. Reopening a follow-up leaves the item alone, because there is no honest status to put it back to.
+- A board never closes a milestone. Why: milestones close only with an evidence link, a control already in the API; a board item marked done is not evidence.
+- An outreach message's status is shown on the item, never changed from it. Why: sending and marking sent are controlled steps with their own checks.
 - Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
 - The assistant may add and update items and post updates, not delete items or archive boards.
 

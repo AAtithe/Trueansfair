@@ -8,6 +8,9 @@ const fail = (msg, status = 422) => { throw new HttpError(status, msg); };
 
 // Board templates. Each builds only from text already in the campaign record: no owners, dates or
 // statuses are invented.
+// The CRM records an item can link to: [field, table, label].
+export const LINKS = [['stakeholder_id', 'stakeholders', 'stakeholder'], ['task_id', 'tasks', 'follow-up'], ['outreach_id', 'outreach_messages', 'outreach message'], ['milestone_id', 'milestones', 'milestone']];
+
 export const TEMPLATES = {
   blank: { label: 'Blank board', groups: [['This week', 'blue'], ['Next', 'purple'], ['Done', 'green']] },
   survey_plan: { label: 'Survey request campaign plan (from the playbook)' },
@@ -32,9 +35,14 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
   };
   const touchBoard = (id) => run(`UPDATE boards SET updated_at = ${NOW} WHERE id = ?`, id);
 
+  // An item with its links to the rest of the CRM: stakeholder, follow-up, outreach message, milestone.
   const itemSql = `SELECT i.*, m.name AS owner_name, s.name AS stakeholder_name,
+      t.title AS task_title, t.done AS task_done, o.subject AS outreach_subject, o.recipient AS outreach_recipient, o.status AS outreach_status,
+      ms.title AS milestone_title, ms.status AS milestone_status,
       (SELECT COUNT(*) FROM board_updates u WHERE u.item_id = i.id) AS updates
-    FROM board_items i LEFT JOIN team_members m ON m.id = i.owner_id LEFT JOIN stakeholders s ON s.id = i.stakeholder_id`;
+    FROM board_items i LEFT JOIN team_members m ON m.id = i.owner_id LEFT JOIN stakeholders s ON s.id = i.stakeholder_id
+      LEFT JOIN tasks t ON t.id = i.task_id LEFT JOIN outreach_messages o ON o.id = i.outreach_id LEFT JOIN milestones ms ON ms.id = i.milestone_id`;
+  const withBoard = (sql) => sql.replace('FROM board_items i', ', b.name AS board_name, g.name AS group_name, g.colour AS group_colour FROM board_items i JOIN boards b ON b.id = i.board_id JOIN board_groups g ON g.id = i.group_id');
 
   
   async function boardDetail(id) {
@@ -54,19 +62,23 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
       owner_id: b.owner_id === undefined ? existing.owner_id ?? null : (await member(b.owner_id, 'owner_id'))?.id ?? null,
       start_date: toDate(pick('start_date'), 'start_date'),
       due_date: toDate(pick('due_date'), 'due_date'),
-      stakeholder_id: null,
       notes: toText(pick('notes'), 'notes', { max: 8000 }),
     };
-    const sid = pick('stakeholder_id');
-    if (sid) {
-      const s = await one('SELECT id FROM stakeholders WHERE id = ?', toInt(sid, 'stakeholder_id'));
-      if (!s) fail('Unknown stakeholder');
-      out.stakeholder_id = s.id;
+    for (const [field, table, label] of LINKS) {
+      const v = pick(field);
+      out[field] = null;
+      if (!v) continue;
+      const r = await one(`SELECT id FROM ${table} WHERE id = ?`, toInt(v, field));
+      if (!r) fail(`Unknown ${label}`);
+      out[field] = r.id;
     }
     if (out.start_date && out.due_date && out.start_date > out.due_date) fail('Start date is after the due date');
     return out;
   }
 
+  const closeTask = async (taskId) => {
+    if (taskId) await run('UPDATE tasks SET done = 1, done_at = ? WHERE id = ? AND done = 0', toTs(), taskId);
+  };
   const logUpdate = (itemId, memberId, body) => run('INSERT INTO board_updates (item_id, team_member_id, body) VALUES (?,?,?)', itemId, memberId ?? null, body);
 
   // ---------- boards ----------
@@ -85,7 +97,7 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
   route('GET', '/api/my-work', async ({ query }) => {
     const m = me() ?? (query.get('team_member_id') ? await member(query.get('team_member_id')) : null);
     if (!m) return [];
-    return all(`${itemSql.replace('FROM board_items i', ', b.name AS board_name, g.name AS group_name, g.colour AS group_colour FROM board_items i JOIN boards b ON b.id = i.board_id JOIN board_groups g ON g.id = i.group_id')}
+    return all(`${withBoard(itemSql)}
       WHERE i.owner_id = ? AND b.archived = 0 AND i.status <> 'done'
       ORDER BY i.due_date IS NULL, i.due_date, i.id LIMIT 300`, m.id);
   });
@@ -174,9 +186,10 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
     const v = await itemFields(body);
     const by = (await actor(body.created_by, 'created_by'))?.id ?? null;
     const pos = (await one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM board_items WHERE group_id = ?', g.id)).p;
-    const id = await insert(`INSERT INTO board_items (board_id, group_id, name, status, priority, owner_id, start_date, due_date, stakeholder_id, notes, position, created_by, done_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, b.id, g.id, v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.notes, pos, by,
+    const id = await insert(`INSERT INTO board_items (board_id, group_id, name, status, priority, owner_id, start_date, due_date, stakeholder_id, task_id, outreach_id, milestone_id, notes, position, created_by, done_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, b.id, g.id, v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.task_id, v.outreach_id, v.milestone_id, v.notes, pos, by,
     v.status === 'done' ? toTs() : null);
+    if (v.status === 'done') await closeTask(v.task_id);
     await touchBoard(b.id);
     return { status: 201, body: await one(`${itemSql} WHERE i.id = ?`, id) };
   });
@@ -197,12 +210,15 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
     const pos = body.position === undefined ? i.position : toInt(body.position, 'position', { min: 0, nullable: false });
     const by = me() ?? (body.updated_by ? await member(body.updated_by, 'updated_by') : null);
     await tx(async () => {
-      await run(`UPDATE board_items SET name = ?, status = ?, priority = ?, owner_id = ?, start_date = ?, due_date = ?, stakeholder_id = ?, notes = ?,
-          group_id = ?, position = ?, done_at = ?, updated_at = ? WHERE id = ?`,
-      v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.notes, g.id, pos,
+      await run(`UPDATE board_items SET name = ?, status = ?, priority = ?, owner_id = ?, start_date = ?, due_date = ?, stakeholder_id = ?, task_id = ?, outreach_id = ?,
+          milestone_id = ?, notes = ?, group_id = ?, position = ?, done_at = ?, updated_at = ? WHERE id = ?`,
+      v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.task_id, v.outreach_id, v.milestone_id, v.notes, g.id, pos,
       v.status === 'done' ? i.done_at ?? toTs() : null, toTs(), i.id);
       // Monday's activity log, for the change that matters most.
       if (v.status !== i.status) await logUpdate(i.id, by?.id, `Status: ${BOARD_STATUS[i.status]} to ${BOARD_STATUS[v.status]}`);
+      // The linked follow-up moves with the item: done closes it, reopening reopens it.
+      if (v.status !== i.status && v.status === 'done') await closeTask(v.task_id);
+      if (v.status !== i.status && i.status === 'done' && v.task_id) await run('UPDATE tasks SET done = 0, done_at = NULL WHERE id = ?', v.task_id);
       await touchBoard(i.board_id);
     });
     return one(`${itemSql} WHERE i.id = ?`, i.id);
@@ -224,10 +240,12 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
     return { status: 201, body: await one('SELECT * FROM board_updates WHERE id = ?', id) };
   });
 
-  // Items linked to one stakeholder, for the stakeholder screen.
+  // Items linked to one CRM record, for that record's screen: ?stakeholder_id=, ?task_id=, ?outreach_id= or ?milestone_id=.
   route('GET', '/api/board-items', async ({ query }) => {
-    const sid = toInt(query.get('stakeholder_id'), 'stakeholder_id', { nullable: false });
-    return all(`${itemSql.replace('FROM board_items i', ', b.name AS board_name, g.name AS group_name, g.colour AS group_colour FROM board_items i JOIN boards b ON b.id = i.board_id JOIN board_groups g ON g.id = i.group_id')}
-      WHERE i.stakeholder_id = ? AND b.archived = 0 ORDER BY i.status = 'done', i.due_date IS NULL, i.due_date, i.id`, sid);
+    const given = LINKS.filter(([f]) => query.get(f));
+    if (given.length !== 1) fail(`Give one of: ${LINKS.map(([f]) => f).join(', ')}`);
+    const [field] = given[0];
+    return all(`${withBoard(itemSql)}
+      WHERE i.${field} = ? AND b.archived = 0 ORDER BY i.status = 'done', i.due_date IS NULL, i.due_date, i.id`, toInt(query.get(field), field, { nullable: false }));
   });
 }

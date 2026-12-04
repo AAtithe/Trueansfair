@@ -998,7 +998,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   };
 
   const allMilestones = async () =>
-    each(await all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`), decorateMilestone);
+    each(await all(`SELECT m.*, t.name AS owner_name,
+        (SELECT COUNT(*) FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.milestone_id = m.id AND b.archived = 0) AS project_items,
+        (SELECT COUNT(*) FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.milestone_id = m.id AND b.archived = 0 AND bi.status = 'done') AS project_items_done
+      FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`), decorateMilestone);
 
   route('GET', '/api/milestones', () => allMilestones());
 
@@ -1273,7 +1276,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     if (status === 'open') where.push('t.done = 0');
     if (status === 'overdue') where.push(`t.done = 0 AND t.due_date < ${TODAY}`);
     if (status === 'done') where.push('t.done = 1');
-    return all(`SELECT t.*, s.name AS stakeholder_name, m.name AS assigned_name
+    return all(`SELECT t.*, s.name AS stakeholder_name, m.name AS assigned_name,
+                  (SELECT bi.id FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_item_id,
+                  (SELECT bi.board_id FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_id,
+                  (SELECT b.name FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_name
                   FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id LEFT JOIN team_members m ON m.id = t.assigned_to
                   ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                  ORDER BY t.done, t.due_date IS NULL, t.due_date, t.id LIMIT 500`, ...p);
@@ -1297,6 +1303,14 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
       body.title === undefined ? t.title : toText(body.title, 'title', { required: true, max: 300 }),
       body.due_date === undefined ? t.due_date : toDate(body.due_date, 'due_date'),
       assigned, done, done ? t.done_at ?? toTs() : null, t.id);
+    // Projects: closing a follow-up closes the board items linked to it, with a line in their updates.
+    if (done && !t.done) {
+      const by = me() ?? null;
+      for (const i of await all("SELECT id, status FROM board_items WHERE task_id = ? AND status <> 'done'", t.id)) {
+        await run(`UPDATE board_items SET status = 'done', done_at = ?, updated_at = ? WHERE id = ?`, toTs(), toTs(), i.id);
+        await run('INSERT INTO board_updates (item_id, team_member_id, body) VALUES (?,?,?)', i.id, by?.id ?? null, `Status: ${BOARD_STATUS[i.status]} to Done (follow-up closed)`);
+      }
+    }
     return one('SELECT * FROM tasks WHERE id = ?', t.id);
   });
 

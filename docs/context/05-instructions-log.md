@@ -44,3 +44,4 @@ What the founder asked for, in order. Key words quoted.
 40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
 41. "They would also like to have Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together. Check out the Monday website." Built as Projects (boards with table, kanban, timeline and dashboard views) and a two-way monday.com mirror linked by each member.
 42. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
+43. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.

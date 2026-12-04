@@ -14,6 +14,7 @@ import { mkdirSync } from 'node:fs';
 // messaging through Microsoft 365. Version 8 adds Notion linking: app_settings, notion_links (one per
 // member), notion_oauth_states and notion_pages (the library pulled in from Notion). Version 9 adds
 // Projects (Monday-style boards held in the CRM: boards, board_groups, board_items, board_updates).
+// Items link to a stakeholder, a follow-up (tasks), an outreach message and a milestone.
 export const SCHEMA_VERSION = 9;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
@@ -365,6 +366,9 @@ CREATE TABLE IF NOT EXISTS board_items (
   start_date TEXT,
   due_date TEXT,
   stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+  outreach_id INTEGER REFERENCES outreach_messages(id) ON DELETE SET NULL,
+  milestone_id INTEGER REFERENCES milestones(id) ON DELETE SET NULL,
   notes TEXT,
   position INTEGER NOT NULL DEFAULT 0,
   done_at TEXT,
@@ -375,6 +379,9 @@ CREATE TABLE IF NOT EXISTS board_items (
 CREATE INDEX IF NOT EXISTS idx_board_items_board ON board_items(board_id, group_id, position);
 CREATE INDEX IF NOT EXISTS idx_board_items_owner ON board_items(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_board_items_stakeholder ON board_items(stakeholder_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_task ON board_items(task_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_outreach ON board_items(outreach_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_milestone ON board_items(milestone_id);
 
 -- The conversation on an item, as Monday's updates.
 CREATE TABLE IF NOT EXISTS board_updates (

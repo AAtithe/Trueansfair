@@ -17,7 +17,6 @@
 - Tier 3: whether an LGPS pool can sign for its partner funds; FRR executive board on the official page; whether NZ Super's chief executive is stepping down; CalSTRS letters to the IFRS Foundation (2020, 2021, 2023); Adam Matthews still at the Church of England Pensions Board; Railpen's CIO.
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
-- Projects: "copies alongside and works with it together" read as linking board items to CRM records (stakeholders done). Confirm whether items should also link to follow-ups, outreach messages or milestones.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
 
 ## Go live (from 4 December 2026)

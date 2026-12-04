@@ -86,3 +86,42 @@ test('items linked to a stakeholder show on that stakeholder, across boards', as
   assert.deepEqual(linked.map((i) => i.board_name).sort(), ['Linked one (demo)', 'Linked two (demo)']);
   await rejects(call('POST', `/api/boards/${b1.id}/items`, { name: 'X', stakeholder_id: 99999 }), /Unknown stakeholder/);
 });
+
+test('items link to a follow-up, an outreach message and a milestone, and each record lists its items', async () => {
+  const s = await ok('POST', '/api/stakeholders', { name: 'Insurer (demo)', segment: 'insurer' });
+  const task = await ok('POST', '/api/tasks', { title: 'Chase the insurer (demo)', stakeholder_id: s.id, created_by: owner.id });
+  const msg = await ok('POST', '/api/outreach', { recipient: 'Chief executive (demo)', channel: 'email', subject: 'The survey request (demo)', body: 'Text (demo)', stakeholder_id: s.id });
+  const ms = (await db.query("INSERT INTO milestones (title, sequence) VALUES ('Anchor five signed (demo)', 1) RETURNING id"))[0];
+  const b = await ok('POST', '/api/boards', { name: 'Links (demo)' });
+  const item = await ok('POST', `/api/boards/${b.id}/items`, { name: 'Insurer signs (demo)', stakeholder_id: s.id, task_id: task.id, outreach_id: msg.id, milestone_id: ms.id });
+  assert.equal(item.task_title, 'Chase the insurer (demo)');
+  assert.equal(item.outreach_subject, 'The survey request (demo)');
+  assert.equal(item.milestone_title, 'Anchor five signed (demo)');
+  for (const q of [`task_id=${task.id}`, `outreach_id=${msg.id}`, `milestone_id=${ms.id}`]) {
+    assert.deepEqual((await ok('GET', '/api/board-items', null, q)).map((i) => i.id), [item.id], q);
+  }
+  await rejects(call('GET', '/api/board-items', null, `task_id=${task.id}&milestone_id=${ms.id}`), /Give one of/);
+  await rejects(call('POST', `/api/boards/${b.id}/items`, { name: 'X', task_id: 99999 }), /Unknown follow-up/);
+  await rejects(call('POST', `/api/boards/${b.id}/items`, { name: 'X', outreach_id: 99999 }), /Unknown outreach message/);
+  const tasks = await ok('GET', '/api/tasks');
+  assert.equal(tasks.find((t) => t.id === task.id).board_name, 'Links (demo)');
+  const m = (await ok('GET', '/api/milestones')).find((x) => x.id === ms.id);
+  assert.equal(m.project_items, 1);
+  assert.equal(m.project_items_done, 0);
+});
+
+test('done moves between an item and its follow-up; a milestone never closes from a board', async () => {
+  const task = await ok('POST', '/api/tasks', { title: 'Send the brief (demo)', created_by: owner.id });
+  const ms = (await db.query("INSERT INTO milestones (title, sequence) VALUES ('Evidence milestone (demo)', 2) RETURNING id"))[0];
+  const b = await ok('POST', '/api/boards', { name: 'Done link (demo)' });
+  const item = await ok('POST', `/api/boards/${b.id}/items`, { name: 'Brief (demo)', task_id: task.id, milestone_id: ms.id });
+  await ok('PATCH', `/api/board-items/${item.id}`, { status: 'done' });
+  assert.equal((await db.query('SELECT done FROM tasks WHERE id = ?', [task.id]))[0].done, 1, 'item done closes the follow-up');
+  assert.equal((await db.query('SELECT status FROM milestones WHERE id = ?', [ms.id]))[0].status, 'not_started', 'milestones close only with evidence');
+  await ok('PATCH', `/api/board-items/${item.id}`, { status: 'working_on_it' });
+  assert.equal((await db.query('SELECT done FROM tasks WHERE id = ?', [task.id]))[0].done, 0, 'reopening the item reopens the follow-up');
+  await ok('PATCH', `/api/tasks/${task.id}`, { done: true });
+  const after = await ok('GET', `/api/board-items/${item.id}`);
+  assert.equal(after.status, 'done', 'closing the follow-up closes the item');
+  assert.match(after.updates_list[0].body, /follow-up closed/);
+});

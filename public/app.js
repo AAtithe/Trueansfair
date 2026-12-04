@@ -231,6 +231,7 @@ const routes = [
 ];
 
 async function router() {
+  if ($('#modal').open) $('#modal').close();
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
   const params = new URLSearchParams(qs);
   for (const [re, nav, fn] of routes) {
@@ -393,13 +394,20 @@ async function routeView() {
           <div class="ms-head"><div><span class="ms-seq num">${m.sequence}</span> <b>${m.title}</b></div><div>${statusChip(m)} <button class="btn ghost small" data-ms="${m.id}">Edit</button></div></div>
           ${m.description ? raw(html`<p class="muted" style="margin:6px 0 0">${m.description}</p>`) : ''}
           <div class="ms-meta">${[m.workstream_label, m.owner_name ? `Owner: ${m.owner_name}` : 'No owner', m.target_date ? `Target ${fmtMonth(m.target_date)}` : null].filter(Boolean).join('  /  ')}
-            ${m.evidence_url ? raw(html` / <a href="${m.evidence_url}" target="_blank" rel="noopener noreferrer">Evidence</a>`) : ''}</div>
+            ${m.evidence_url ? raw(html` / <a href="${m.evidence_url}" target="_blank" rel="noopener noreferrer">Evidence</a>`) : ''}
+            ${m.project_items ? raw(html` / <button class="link-btn" data-ms-items="${m.id}">${m.project_items} project item${m.project_items === 1 ? '' : 's'}, ${m.project_items_done} done</button>`) : ''}</div>
           ${m.progress !== null ? raw(html`<div class="ms-progress"><div class="bar"><span style="width:${m.progress * 100}%"></span></div><span class="num">${m.metric_label}: ${m.metric === 'aum' ? bn(m.value) : m.value} of ${m.metric === 'aum' ? bn(m.target_value) : m.target_value}</span></div>`) : ''}
         </div></li>`)}</ol>
       ${(byPhase[key] ?? []).length ? '' : raw('<p class="empty">No milestones in this phase.</p>')}
     </section>`)}`;
   $('#add-ms').onclick = () => milestoneForm(null, list.length ? Math.max(...list.map((m) => m.sequence)) + 1 : 1);
   view.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => milestoneForm(list.find((m) => m.id === Number(b.dataset.ms))); });
+  view.querySelectorAll('[data-ms-items]').forEach((b) => { b.onclick = async () => {
+    const m = list.find((x) => x.id === Number(b.dataset.msItems));
+    const items = await api(`/api/board-items?milestone_id=${m.id}`);
+    openModal(html`<h2>${m.title}</h2><p class="cell-sub">Project items working towards this milestone. The milestone itself closes only with an evidence link.</p>
+      ${projectItemsList(items)}<div class="foot"><button class="btn" value="cancel">Close</button></div>`, async () => {});
+  }; });
 }
 
 function milestoneForm(m, nextSeq) {
@@ -625,11 +633,7 @@ async function stakeholderDetail(_, id) {
           <div class="card-head"><h2>Follow-ups</h2><button class="btn ghost small" id="add-task">Add</button></div>
           ${s.tasks.length ? raw(`<ul class="list-plain">${s.tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Nothing scheduled.</p>')}
         </div>
-        <div class="card">
-          <div class="card-head"><h2>Project items</h2><button class="btn ghost small" id="add-project-item">Add to a board</button></div>
-          ${projectItems.length ? html`<ul class="proj-list">${join(projectItems, (p) => html`<li class="row-link" data-href="#/projects/${p.board_id}?item=${p.id}"><div class="proj-top"><span><span class="gdot g-${p.group_colour}"></span>${p.name}</span>${statusPill(p.status)}</div>
-            <div class="cell-sub">${p.board_name}${p.owner_name ? `, ${p.owner_name}` : ''}${p.due_date ? `, due ${fmtShort(p.due_date)}` : ''}</div></li>`)}</ul>` : raw('<p class="empty">Not on any board.</p>')}
-        </div>
+        ${projectItemsCard(projectItems)}
         <div class="card"><div class="card-head"><h2>Record</h2></div><dl class="facts">
           <dt>Type</dt><dd>${cap(s.kind)}</dd><dt>Jurisdiction</dt><dd>${s.jurisdiction?.name ?? 'Global'}</dd>
           <dt>Website</dt><dd>${s.website ? raw(html`<a href="${s.website}" target="_blank" rel="noopener noreferrer">${s.website}</a>`) : ''}</dd>
@@ -641,21 +645,7 @@ async function stakeholderDetail(_, id) {
   $('#log').onclick = () => logForm(s);
   $('#add-contact').onclick = () => contactForm(s);
   $('#add-task').onclick = () => taskForm(s);
-  $('#add-project-item').onclick = async () => {
-    const { boards } = await api('/api/boards');
-    if (!boards.length) { toast('Create a board on Projects first', true); return; }
-    openModal(html`<h2>Add ${s.name} to a board</h2><div class="form-grid">
-        <label class="field full">Item<input name="name" required maxlength="300" value="${s.name}"></label>
-        <label class="field">Board<select name="board_id">${raw(boards.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join(''))}</select></label>
-        <label class="field">Owner<select name="owner_id">${memberOptions(s.owner_id)}</select></label>
-        <label class="field">Due<input type="date" name="due_date"></label>
-        <label class="field">Priority<select name="priority"><option value="">None</option>${listOptions(PRIORITY_ORDER, '', priorityLabel)}</select></label>
-      </div>${raw(modalFoot('Add item'))}`, async ({ board_id, ...d }) => {
-      await api(`/api/boards/${board_id}/items`, { method: 'POST', body: { ...d, stakeholder_id: s.id, created_by: actingAs() } });
-      toast('Added to the board');
-      stakeholderDetail(null, s.id);
-    });
-  };
+  $('#add-project-item').onclick = () => addToBoard({ name: s.name, stakeholder_id: s.id, owner_id: s.owner_id }, s.name, () => stakeholderDetail(null, s.id));
   $('#del').onclick = async () => {
     if (!confirm(`Delete ${s.name} and all of its history? This cannot be undone.`)) return;
     await api(`/api/stakeholders/${s.id}`, { method: 'DELETE' });
@@ -739,7 +729,7 @@ const taskRow = (t) => {
   const overdue = !t.done && t.due_date && t.due_date < today();
   return html`<li><label class="check" style="flex:1"><input type="checkbox" data-task="${t.id}" ${t.done ? 'checked' : ''}>
     <span><span style="${t.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${t.title}</span>
-    <span class="cell-sub" style="display:block">${[t.stakeholder_name, t.assigned_name].filter(Boolean).join(', ')}</span></span></label>
+    <span class="cell-sub" style="display:block">${[t.stakeholder_name, t.assigned_name].filter(Boolean).join(', ')}${t.board_item_id ? raw(` <a class="chip" href="#/projects/${t.board_id}?item=${t.board_item_id}">On ${esc(t.board_name)}</a>`) : ''}</span></span></label>
     <span class="${overdue ? 'overdue' : 'muted'}">${t.due_date ? fmtShort(t.due_date) : ''}</span></li>`;
 };
 
@@ -848,7 +838,7 @@ function outreachForm() {
 }
 
 async function outreachDetail(_, id) {
-  const [o, docs] = await Promise.all([api(`/api/outreach/${id}`), api('/api/documents')]);
+  const [o, docs, projectItems] = await Promise.all([api(`/api/outreach/${id}`), api('/api/documents'), api(`/api/board-items?outreach_id=${id}`)]);
   const open = ['draft', 'ready'].includes(o.status);
   const text = `Subject: ${o.subject}\n\n${o.body}`;
   const canApp = o.mail.enabled && o.channel === 'email';
@@ -886,6 +876,7 @@ async function outreachDetail(_, id) {
         </form>
       </div>
       <div class="grid" style="align-content:start">
+        ${projectItemsCard(projectItems)}
         ${open && canApp ? html`<div class="card"><div class="card-head"><h2>Send from the app</h2></div>
           <p class="muted">Goes from your own Microsoft 365 mailbox${SESSION.user ? `, ${SESSION.user.email}` : ''}, and appears in your Sent Items. ${o.parent_id && o.subject.startsWith('Re: ') ? 'Sent as a reply on the original thread. ' : ''}Then it is logged, the stakeholder moves to contacted and the next follow-up is drafted.</p>
           ${o.status !== 'ready' ? raw('<p class="cell-sub">Mark it ready first: sending needs that second read.</p>') : ''}
@@ -916,6 +907,7 @@ async function outreachDetail(_, id) {
     if (!open) { for (const k of ['subject', 'body', 'recipient', 'send_from', 'to_email', 'cc_email', 'attachment_ids']) delete data[k]; }
     return data;
   };
+  $('#add-project-item').onclick = () => addToBoard({ name: o.subject, outreach_id: o.id, stakeholder_id: o.stakeholder_id }, o.subject, () => outreachDetail(null, o.id));
   $('#msg-form').onsubmit = async (e) => {
     e.preventDefault();
     const data = fields();
@@ -1473,10 +1465,37 @@ async function boardView(params, id) {
   if (params.get('item')) { const itemId = Number(params.get('item')); history.replaceState(null, '', `#/projects/${b.id}`); itemModal(b, itemId, new URLSearchParams(), id); }
 }
 
+// Project items linked to a CRM record, and adding one from that record's screen.
+const projectItemsList = (items) => (items.length ? html`<ul class="proj-list">${join(items, (p) => html`<li><a class="proj-link" href="#/projects/${p.board_id}?item=${p.id}"><div class="proj-top"><span><span class="gdot g-${p.group_colour}"></span>${p.name}</span>${statusPill(p.status)}</div>
+  <div class="cell-sub">${p.board_name}${p.owner_name ? `, ${p.owner_name}` : ''}${p.due_date ? `, due ${fmtShort(p.due_date)}` : ''}</div></a></li>`)}</ul>` : raw('<p class="empty">Not on any board.</p>'));
+const projectItemsCard = (items) => html`<div class="card"><div class="card-head"><h2>Project items</h2><button class="btn ghost small" id="add-project-item" type="button">Add to a board</button></div>${projectItemsList(items)}</div>`;
+async function addToBoard(defaults, label, after) {
+  const { boards } = await api('/api/boards');
+  if (!boards.length) { toast('Create a board on Projects first', true); return; }
+  openModal(html`<h2>Add to a board</h2><p class="cell-sub">Linked to ${label}.</p><div class="form-grid">
+      <label class="field full">Item<input name="name" required maxlength="300" value="${defaults.name ?? ''}"></label>
+      <label class="field">Board<select name="board_id">${raw(boards.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join(''))}</select></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(defaults.owner_id ?? actingAs())}</select></label>
+      <label class="field">Due<input type="date" name="due_date"></label>
+      <label class="field">Priority<select name="priority"><option value="">None</option>${listOptions(PRIORITY_ORDER, '', priorityLabel)}</select></label>
+    </div>${raw(modalFoot('Add item'))}`, async ({ board_id, ...d }) => {
+    const { name, owner_id, ...links } = defaults;
+    await api(`/api/boards/${board_id}/items`, { method: 'POST', body: { ...d, ...links, created_by: actingAs() } });
+    toast('Added to the board');
+    after?.();
+  });
+}
+
 let STAKEHOLDER_LIST = null;
 async function itemModal(b, itemId, params, boardId) {
   const i = itemId ? await api(`/api/board-items/${itemId}`) : { name: '', status: 'not_started', group_id: b.groups[0]?.id, updates_list: [] };
   STAKEHOLDER_LIST ??= (await api('/api/stakeholders')).map((s) => ({ id: s.id, name: s.name })).sort((a, c) => a.name.localeCompare(c.name));
+  // Lists for the links: open follow-ups (plus the linked one), messages not cancelled, all milestones.
+  const [taskList, outreachList, msList] = await Promise.all([api('/api/tasks?status=all'), api('/api/outreach'), api('/api/milestones')]);
+  const pickList = (rows, current, label) => raw(`<option value="">None</option>` + rows.map((r) => `<option value="${r.id}" ${r.id === current ? 'selected' : ''}>${esc(label(r))}</option>`).join(''));
+  const tasksShown = taskList.filter((t) => !t.done || t.id === i.task_id);
+  const msgsShown = outreachList.rows.filter((m) => m.status !== 'cancelled' || m.id === i.outreach_id);
+  const linkTo = (href, text) => raw(`<a href="${href}" class="cell-sub">${esc(text)}</a>`);
   openModal(html`<h2>${itemId ? 'Item' : 'New item'}</h2>
     <div class="form-grid">
       <label class="field full">Name<input name="name" required maxlength="300" value="${i.name}"></label>
@@ -1487,6 +1506,14 @@ async function itemModal(b, itemId, params, boardId) {
       <label class="field">Start<input type="date" name="start_date" value="${i.start_date ?? ''}"></label>
       <label class="field">Due<input type="date" name="due_date" value="${i.due_date ?? ''}"></label>
       <label class="field full">Stakeholder<select name="stakeholder_id"><option value="">None</option>${raw(STAKEHOLDER_LIST.map((s) => `<option value="${s.id}" ${s.id === i.stakeholder_id ? 'selected' : ''}>${esc(s.name)}</option>`).join(''))}</select></label>
+      <label class="field full">Follow-up<select name="task_id">${pickList(tasksShown, i.task_id, (t) => `${t.title}${t.stakeholder_name ? `, ${t.stakeholder_name}` : ''}${t.done ? ' (done)' : ''}`)}</select></label>
+      <label class="field full">Outreach message<select name="outreach_id">${pickList(msgsShown, i.outreach_id, (m) => `${m.recipient}: ${m.subject} (${cap(m.status)})`)}</select></label>
+      <label class="field full">Milestone<select name="milestone_id">${pickList(msList, i.milestone_id, (m) => `${m.sequence}. ${m.title}`)}</select></label>
+      ${itemId && (i.task_id || i.outreach_id || i.milestone_id || i.stakeholder_id) ? html`<div class="full link-row">
+        ${i.stakeholder_id ? linkTo(`#/stakeholders/${i.stakeholder_id}`, `Stakeholder: ${i.stakeholder_name}`) : ''}
+        ${i.task_id ? linkTo('#/tasks', `Follow-up: ${i.task_done ? 'done' : 'open'}`) : ''}
+        ${i.outreach_id ? linkTo(`#/outreach/${i.outreach_id}`, `Message: ${cap(i.outreach_status)}`) : ''}
+        ${i.milestone_id ? linkTo('#/route', `Milestone: ${cap(i.milestone_status)}`) : ''}</div>` : ''}
       <label class="field full">Notes<textarea name="notes" rows="3">${i.notes ?? ''}</textarea></label>
     </div>
     ${itemId ? html`<div class="updates">
