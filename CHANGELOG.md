@@ -3,7 +3,7 @@
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
 
-## 0.8.6 (4 December 2026): tier 3 notes
+## 0.9.1 (4 December 2026): tier 3 notes
 
 - Draft in `docs/drafts/tier3-notes.md`: 20 notes for the 21 tier 3 asset owners (Caisse des Depots and FRR share one decision-maker), in three waves from 1 February 2027. Each note opens with the fund's own verified words, then a common core.
 - Corrections from research: BCI's chief executive is Gordon Fyfe; the NYC "universal owners" quote was not found and is replaced by the Comptroller's July 2026 SEC letter; NZ Super quote updated to the current chief executive's September 2026 keynote; CalSTRS quote sourced to its investment policy.
