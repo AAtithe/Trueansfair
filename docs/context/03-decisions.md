@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Thallinger note)
+
+- Approach Thallinger directly in December, in parallel with the UN DESA route to Bate, not instead of it. Why: he is the only senior Allianz voice on record and leaves on 31 December; waiting for a chief executive introduction loses him.
+- Open with his own verified Die Zeit words. The unverified 2025 post is not used.
+- One ask: 20 minutes before year end. The real aims are internal sponsorship of the signature and a named handover (Kunzmann or Subran); his post-departure voice is raised only on a call.
+- No mention of paragraph 1.3. The first ask is evidence.
+
 ## 4 December 2026 (UN DESA request)
 
 - Ask UN DESA for introductions, not endorsement, and keep the paragraph 1.3 amendment out of the notes. Why: a UN body can back research into user needs far more easily than a standards change, and a first ask about evidence lowers the bar for each chief executive.

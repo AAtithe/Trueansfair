@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.7.2 (4 December 2026): direct note to Thallinger
+
+- Draft in `docs/drafts/allianz-thallinger-note.md`: email and LinkedIn versions to Gunther Thallinger, Allianz SE, with sender notes. Must land before he leaves the board on 31 December 2026.
+
 ## 0.7.1 (4 December 2026): UN DESA introduction request
 
 - Draft in `docs/drafts/un-desa-introduction-request.md`: covering email to UN DESA, forwardable notes for the five tier 1 GISD chief executives, one-page request text.

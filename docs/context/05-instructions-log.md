@@ -16,3 +16,4 @@ What the founder asked for, in order. Key words quoted.
 12. Build the long list of 30 asset owners. "Start with the GISD asset owners first."
 13. Research Allianz and Aviva next.
 14. Draft the UN DESA introduction request for the tier 1 five.
+15. Draft a direct note to Thallinger at Allianz.
