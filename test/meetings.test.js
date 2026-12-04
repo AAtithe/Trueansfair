@@ -287,3 +287,10 @@ test('assistant may read meetings and record from them, never the webhook, cron 
   assert.throws(() => checkWrite('POST', '/api/meetings/webhook-key', {}), /cannot POST/);
   assert.throws(() => checkWrite('POST', '/api/meetings/bots', {}), /cannot POST/);
 });
+
+test('guests cannot open meetings, link tools or add notes', async () => {
+  const guest = { id: 99, name: 'Guest (demo)', is_admin: 0, access_until: '2099-01-01 00:00:00' };
+  for (const [method, path] of [['GET', '/api/meetings'], ['GET', '/api/meetings/1'], ['GET', '/api/meetings/setup'], ['POST', '/api/meetings/link'], ['POST', '/api/meetings']]) {
+    await rejects(api(method, path, new URLSearchParams(), {}, guest), /Guests cannot open this/);
+  }
+});

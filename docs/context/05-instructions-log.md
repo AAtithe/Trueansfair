@@ -41,8 +41,19 @@ What the founder asked for, in order. Key words quoted.
 37. "can you add in an AI chat bot now with a space bar opening in the bottom?" Built as the campaign assistant bar.
 38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
 39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
-40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
+40. "when thats all done, raise PR, test and merge when tests passed". PR #2 into the production branch `claude/jolly-fermat-ql8lsc`: 56 tests pass from a clean install, merged 4 December 2026, production live on schema version 8.
 41. Ben refused as "not on the campaign team" when registering (expected: add him on the Team screen first).
 42. "Raise PR run test merge and approved": nothing left to merge; tests run on production (56 pass).
 43. "Can you make it so that anybody with any email can log in for the next 2 weeks?" Built as open sign-up until 18 December 2026.
-44. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
+44. "All merged ?" Yes, production at 47bde29.
+45. "Restrict guests from seeing contact details".
+46. "add Ben as an admin" (with his email; added through the Team screen, not the repository, to keep personal details out of it).
+47. "They would also like to have Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together. Check out the Monday website." Built as Projects (boards with table, kanban, timeline and dashboard views) and a two-way monday.com mirror linked by each member.
+48. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
+49. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.
+50. "push it to production and test live". Merged into the production branch with Projects renumbered to schema version 10.
+51. "retire main and push the release note to production". "this also looks crap on mobile and doesnt work, overhaul so works on mobile".
+52. Confirmed: Ben added as admin.
+53. "push it to production" (the second-admin record).
+54. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
+55. "Raise PR, test, then merge when all passes". Production had moved on to Projects at schema version 10, so meetings became schema version 11 and release 0.16.0; meetings closed to guests, as the inbox and Notion library are.

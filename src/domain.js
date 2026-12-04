@@ -15,6 +15,18 @@ export function openSignupUntil() {
   const end = Date.parse(v.replace(' ', 'T') + (v.endsWith('Z') ? '' : 'Z'));
   return Number.isNaN(end) || end <= Date.now() ? null : v;
 }
+// A guest is someone who joined through open sign-up and has not been kept on by an admin.
+export const isGuest = (m) => Boolean(m?.access_until) && !m.is_admin;
+
+// What guests may not see: contact details of the people the campaign deals with, and of the team.
+// Values under these keys are blanked in every API response to a guest; contact records keep only
+// who and what, not how to reach them.
+export const GUEST_HIDDEN_KEYS = new Set(['email', 'phone', 'to_email', 'from_email', 'from_name', 'contact_email', 'contact_phone', 'mailbox', 'send_from', 'cc', 'bcc']);
+// Areas guests cannot open at all: inbound mail (addresses, signatures, private replies), the
+// team's Notion library (unstructured, may hold anything) and meetings (attendee emails, transcripts
+// of private conversations; a guest's own linked tool would also feed the shared register).
+export const GUEST_BLOCKED = [/^\/api\/inbox/, /^\/api\/notion\/(pages|page)$/, /^\/api\/meetings/];
+
 export const accessEnded = (m) => Boolean(m?.access_until) && Date.parse(m.access_until.replace(' ', 'T') + 'Z') <= Date.now();
 
 export const GOAL = {
@@ -280,6 +292,12 @@ export function followUpDraft(step, { subject, recipient, organisation, lines = 
       SIGN_OFF].join('\n\n'),
   };
 }
+
+// Projects: Monday-style work boards held in the CRM. Status and priority labels follow Monday's
+// familiar defaults so the team reads them without training.
+export const BOARD_STATUS = { not_started: 'Not started', working_on_it: 'Working on it', stuck: 'Stuck', done: 'Done' };
+export const BOARD_PRIORITY = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
+export const GROUP_COLOURS = ['blue', 'green', 'purple', 'orange', 'red', 'teal', 'brass', 'grey'];
 
 // ---------- meetings ----------
 // Where meeting notes come from. Linked sources are pulled by sync; the others arrive by webhook,

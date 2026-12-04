@@ -13,11 +13,39 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Our own notetaker comes in two forms. In the browser: live transcription through the browser's speech recognition (Chrome, Edge), then Claude writes the summary and action items; no new service, good for rooms. As a bot: joins Zoom, Teams and Google Meet calls as "True and Fair notetaker" through Recall.ai, chosen over building our own meeting bot because joining three platforms' calls reliably is a product in itself. (Unverified: a Recall.ai workspace is connected to the Claude environment used to build this; whether it is the firm's account is not checked.) Cost: Recall charges per recorded hour.
 - Summaries of raw transcripts use the assistant's Anthropic key and model. Without the key, transcripts are stored and the summary is left for a person.
 - The assistant can read meetings, add pasted notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools, create webhook keys or send the bot.
+- Guests cannot open meetings at all. Why: transcripts and attendee lists are free text and cannot be redacted field by field, the same reason the inbox and Notion library are closed to them; and a guest linking their own tool would feed the shared register.
+- Meetings is schema version 11 and release 0.16.0. Why: Projects reached production first as version 10.
+
+## 4 December 2026 (Projects, in the CRM only)
+
+- Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and never reached production.
+- "Copies alongside and works with it together" is read as working with the CRM's own records: items link to stakeholders, and linked items show on the stakeholder's page, where they can also be created. Inference; see open questions.
+- Status and priority labels follow Monday's familiar defaults (Working on it, Stuck, Done; Low to Critical). Why: the team already reads them without training.
+- Templates build only from text already in the record (the playbook plan). Why: rule 4, never invent owners, dates or figures.
+- Founder said yes to linking items to follow-ups, outreach messages and milestones as well as stakeholders.
+- An item and its follow-up share done: closing either closes the other, and reopening the item reopens the follow-up. Why: one piece of work should not be open in one place and done in another. Reopening a follow-up leaves the item alone, because there is no honest status to put it back to.
+- A board never closes a milestone. Why: milestones close only with an evidence link, a control already in the API; a board item marked done is not evidence.
+- An outreach message's status is shown on the item, never changed from it. Why: sending and marking sent are controlled steps with their own checks.
+- Projects is schema version 10, not 9. Why: production had already shipped version 9 (guest access) while Projects was on a branch; reusing 9 would have left production's database without the Projects tables.
+- Guests see and use Projects like the rest of the CRM, under the same rule: contact fields are blanked in every response. No extra restriction. Why: boards hold work, not contact details; keeping one guest rule is easier to reason about than one per screen.
+- Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
+- The assistant may add and update items and post updates, not delete items or archive boards.
+
+## 4 December 2026 (guests and contact details)
+
+- Guests see no contact details, at the founder's instruction. Done by blanking named fields in every API response rather than route by route. Why: a new screen or assistant tool cannot leak a field it forgot, and the assistant goes through the same API.
+- Inbox and the team Notion library are closed to guests outright, not redacted. Why: free text (replies, signatures, notes) cannot be cleaned field by field.
+- Free text written by the team (stakeholder notes, activity summaries, message bodies) is still visible to guests. Do not write anyone's email or phone number into those fields.
 
 ## 4 December 2026 (open sign-up)
 
 - Open sign-up for two weeks, as the founder instructed, with four limits: email still verified, guests never admin, a fixed end date in code (18 December 2026, 23:59 UTC) rather than a promise to switch it off, and guest access ending on that date too, not just new sign-ups. Why: "log in for the next 2 weeks" means access for two weeks, not a permanent account opened in that window.
 - Guests see everything a member sees, including contact names, emails and phone numbers. Not restricted, because the instruction was full login; the exposure is recorded as an open question.
+
+## 4 December 2026 (one release branch)
+
+- `claude/jolly-fermat-ql8lsc` is the only release branch: Vercel deploys production from it and it is the repository default. `main` is to be retired (founder's instruction). Why: two release branches invite a change merged into the wrong one.
+- Changes reach production through a pull request merged by API; this session cannot push to the production branch directly.
 
 ## 4 December 2026 (release of assistant and Notion)
 

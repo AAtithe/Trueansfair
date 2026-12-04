@@ -2,7 +2,7 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.15.0 (4 December 2026): meeting notes in one register, and our own notetaker
+## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
 
 - New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
 - Only campaign meetings are kept: an attendee who is a campaign contact or from a stakeholder's domain, a stakeholder named in the title, or a campaign keyword. Client and internal meetings are read during sync and never stored.
@@ -11,8 +11,32 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Each member links their own tools on the screen. Admin set-up for Zoom, Google and the bot is on the same screen; Teams uses the Microsoft 365 app. Steps in `docs/meetings-setup.md`. Keys never leave the server; the webhook key is stored only as a hash.
 - Linked tools sync daily (`/api/meetings/cron`, 06:47 UTC).
 - The assistant can read meetings, add notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools or send the bot.
-- Schema version 10: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 9 upgrade in place.
-- Built from each vendor's documentation and tested against stand-ins (15 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
+- Schema version 11: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 10 upgrade in place.
+- Guests cannot open meetings, link tools or add notes: transcripts and attendee lists are free text that cannot be redacted, the same reason the inbox and Notion library are closed to them.
+- Phone layout: wide tables now scroll inside their card instead of widening the whole page (all screens).
+- Built from each vendor's documentation and tested against stand-ins (16 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
+
+## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
+
+- New Projects screen. Boards made of coloured groups and items, each item with owner, status (Not started, Working on it, Stuck, Done), priority (Low to Critical), start and due dates, a linked stakeholder, notes and an update thread. Edit in place in the main table; type in "+ Add item" to add.
+- Four views of every board: Main table, Kanban (drag cards between statuses), Timeline (bars by group, today marked) and Dashboard (status counts, progress by group, workload by owner, overdue and stuck).
+- Projects home: My work (every open item assigned to you across boards) and totals across all boards.
+- Works with the CRM. An item can link to a stakeholder, a follow-up, an outreach message and a milestone, chosen on the item.
+  - Stakeholder pages and outreach messages show their Project items, and "Add to a board" there creates an item already linked.
+  - Follow-ups show which board they are on. Marking an item done closes its follow-up and reopening the item reopens it; ticking the follow-up closes the item, with a line in its updates.
+  - Milestones on The route show how many project items work towards them and how many are done. A board never closes a milestone: that still needs an evidence link.
+- Templates: a blank board (This week, Next, Done) or the survey request campaign plan, built from the eight plan steps in the playbook with no owners, dates or statuses invented.
+- Status changes write an entry to the item's updates.
+- Everything lives in the CRM database. No outside service: a monday.com mirror was built and then removed on the founder's instruction before release.
+- Archiving a board is admin only.
+- The assistant can read boards and add or update items and post updates. It cannot delete items or archive boards.
+- Schema version 10: `boards`, `board_groups`, `board_items`, `board_updates`. Version 4 to 9 databases upgrade in place. (Built as version 9 on a branch; renumbered on merge because production had already used 9 for guest access.)
+
+## 0.14.1 (4 December 2026): guests cannot see contact details
+
+- Guests (open sign-up, not kept on by an admin) get every response with contact details blanked: email, phone and mailbox fields, for investor contacts and the team alike. Contact records show only name, role, decision maker and opted out; contact notes are hidden.
+- Guests cannot add or change contacts, cannot open the inbox, cannot download files, and cannot read the team Notion library, in the app or through the assistant. The assistant reads the CRM as the guest, so it sees the same blanked records.
+- Ticking "Keep on the team" makes a guest a full member and the details show again. Admins are never guests.
 
 ## 0.14.0 (4 December 2026): open sign-up for two weeks
 
@@ -23,6 +47,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Schema version 9: `team_members.access_until`.
 
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
+
+- Released with 0.12.0 through PR #2 into the production branch, after a clean-install test run (56 pass). Production upgraded to schema version 8; health reports the assistant on; Notion and assistant endpoints refuse unsigned requests. The PR's Vercel preview failed by design: previews may not upgrade the shared database.
 
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
 - Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.
