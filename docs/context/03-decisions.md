@@ -10,6 +10,32 @@ Newest first. Each says what was decided, why, and what it rules out.
 - An item with any update is deleted only by an admin. Why: once work has a history it is part of the campaign record, the same reasoning as archiving boards. Fresh items stay deletable by anyone so typos do not need an admin.
 - Filters are kept in the browser for the session, not in the URL or the database. Why: they are a personal view, not shared state.
 - My work buckets use weeks ending Sunday. Why: the team plans by the working week; Monday's own My work uses the same buckets.
+## 4 December 2026 (meeting notes)
+
+- One register for every meeting, whatever recorded it. Each source (Fireflies, Granola, Zoom, Teams, Google Meet, webhook, paste, our notetaker) is normalised into the same record: title, date, attendees, summary, action items, transcript, link back to the tool. Why: "centrally integrated, tracked, and linked back". The tool stays the original; the CRM holds a copy and the link.
+- Only campaign meetings are stored. A meeting from a linked tool is kept when an attendee is a campaign contact (email, or full name where the tool gives no email, as Google Meet does), an attendee's domain is a stakeholder's website domain, a stakeholder is named in the title, or the title carries a campaign keyword. Everything else is read in passing and never written. Why: the team's tools also record client work for the firm; client data must not enter a campaign database that guests can see. Same principle as Replies, which keeps only campaign threads. Cost: a campaign meeting with nobody known and a bland title is missed; add it by paste or webhook, or add the contact first.
+- Keywords are narrow on purpose ("true and fair campaign", "IOSCO", "IFRS Foundation", "Conceptual Framework", "Trueblood", "investor expectations survey", "paragraph 1.3"). Plain "IFRS" and "true and fair" were rejected: the firm's client meetings say both.
+- Pasted notes and our own notetaker are always kept: a member chose to add them.
+- A meeting never moves a stakeholder by itself. Matching links it; a member reviews it and logs it with an outcome, through the same rules as Log engagement. Why: the transcript is evidence; deciding what it means is judgement. Action items become follow-ups only when ticked.
+- Each member links their own tool, as with Notion. Fireflies and Granola keys, and Google refresh tokens, are stored in the database and never returned. Zoom and Teams use one campaign app (Zoom Server-to-Server OAuth saved by an admin on the screen; Teams through the existing Microsoft 365 app), and the member's link names their account. The webhook key is stored only as a SHA-256 hash.
+- Our own notetaker comes in two forms. In the browser: live transcription through the browser's speech recognition (Chrome, Edge), then Claude writes the summary and action items; no new service, good for rooms. As a bot: joins Zoom, Teams and Google Meet calls as "True and Fair notetaker" through Recall.ai, chosen over building our own meeting bot because joining three platforms' calls reliably is a product in itself. (Unverified: a Recall.ai workspace is connected to the Claude environment used to build this; whether it is the firm's account is not checked.) Cost: Recall charges per recorded hour.
+- Summaries of raw transcripts use the assistant's Anthropic key and model. Without the key, transcripts are stored and the summary is left for a person.
+- The assistant can read meetings, add pasted notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools, create webhook keys or send the bot.
+- Guests cannot open meetings at all. Why: transcripts and attendee lists are free text and cannot be redacted field by field, the same reason the inbox and Notion library are closed to them; and a guest linking their own tool would feed the shared register.
+- Meetings is schema version 11 and release 0.16.0. Why: Projects reached production first as version 10.
+
+## 4 December 2026 (assistant replies)
+
+- Assistant message classes are `from-user` and `from-bot`, never `assistant`. Why: `assistant` is the fixed bar container's class; reusing it pinned every reply to the bottom of the screen.
+- Replies are rendered from light markdown into HTML on the page, with all text escaped first. Why: readable answers without letting model output or fetched web text inject markup.
+- End-to-end checks use a stand-in model that streams with delays, because this session has no Anthropic key. A live check in production still needs a signed-in member.
+
+## 4 December 2026 (phones)
+
+- Phones (900 pixels and under) get a top bar and a Menu button instead of the sidebar. Why: 16 links wrapped across the top took most of the first screen before any content.
+- Wide tables scroll sideways inside their card rather than being rebuilt as stacked cards. Why: it fixes every table at once with no change to the screen code, and keeps the columns the team already reads. Stacked cards for the busiest tables (stakeholders, engagement log) remain an option if sideways scrolling proves awkward in use.
+- The assistant opens full screen on phones; on a phone the bar itself is the way in, as there is no Space key.
+- Phone rules are kept last in the stylesheet. Why: the earlier phone block sat above the rules it meant to override, which is why the assistant bar sat 248 pixels off screen on phones.
 
 ## 4 December 2026 (Projects, in the CRM only)
 
@@ -25,6 +51,7 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Guests see and use Projects like the rest of the CRM, under the same rule: contact fields are blanked in every response. No extra restriction. Why: boards hold work, not contact details; keeping one guest rule is easier to reason about than one per screen.
 - Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
 - The assistant may add and update items and post updates, not delete items or archive boards.
+
 ## 4 December 2026 (guests and contact details)
 
 - Guests see no contact details, at the founder's instruction. Done by blanking named fields in every API response rather than route by route. Why: a new screen or assistant tool cannot leak a field it forgot, and the assistant goes through the same API.
@@ -35,6 +62,11 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 - Open sign-up for two weeks, as the founder instructed, with four limits: email still verified, guests never admin, a fixed end date in code (18 December 2026, 23:59 UTC) rather than a promise to switch it off, and guest access ending on that date too, not just new sign-ups. Why: "log in for the next 2 weeks" means access for two weeks, not a permanent account opened in that window.
 - Guests see everything a member sees, including contact names, emails and phone numbers. Not restricted, because the instruction was full login; the exposure is recorded as an open question.
+
+## 4 December 2026 (one release branch)
+
+- `claude/jolly-fermat-ql8lsc` is the only release branch: Vercel deploys production from it and it is the repository default. `main` is to be retired (founder's instruction). Why: two release branches invite a change merged into the wrong one.
+- Changes reach production through a pull request merged by API; this session cannot push to the production branch directly.
 
 ## 4 December 2026 (release of assistant and Notion)
 

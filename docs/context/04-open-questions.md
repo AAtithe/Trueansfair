@@ -18,6 +18,9 @@
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
+- Meetings (0.15.0): which tools the team actually use, so set-up starts there. Each needs a person: Fireflies and Granola keys per member (Granola's API needs a Business or Enterprise plan, per its docs; not checked against the firm's plan); a Zoom admin to create the Server-to-Server app; a Microsoft 365 admin to add the Teams permissions and access policy; a Google Workspace admin to create the OAuth client; a Recall.ai key for the bot (which workspace, region and plan to use: not checked).
+- Recording consent: recording and transcribing a call is processing of personal data. Confirm the campaign's line (tell participants at the start; the bot shows its name) and whether a privacy notice to stakeholders is needed.
+- Unverified against a live account (built from the vendors' documentation on 4 December 2026, tested against stand-ins): that Zoom's account token downloads transcript files; that Teams Copilot notes are readable with application permission on a single meeting; Google refresh-token lifetime while the OAuth app is in testing; Recall.ai auth header wording.
 
 ## Go live (from 4 December 2026)
 
@@ -34,13 +37,15 @@
 - Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
 - Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
 - Assistant: founder confirmed `ANTHROPIC_API_KEY` is set (4 December 2026). Not yet exercised against the live API: the build sessions had no key, so the request shape is covered by tests with a stand-in client only. First live question should be a simple read.
-- The assistant and Notion work (schema version 8) goes to production through a pull request into `claude/jolly-fermat-ql8lsc`, the branch Vercel deploys to production (confirmed from Vercel's deployment list, 4 December 2026). `main` received PR #1 but is not what production deploys from; decide whether to keep it or retire it.
+- The assistant and Notion work (schema version 8) is live: PR #2 merged into `claude/jolly-fermat-ql8lsc`, the branch Vercel deploys to production (confirmed from Vercel's deployment list, 4 December 2026). Founder asked to retire `main` (4 December 2026). Checked safe: it holds only the PR #1 merge commit, all of it already in production, no open pull requests, no protection. Not yet done: this session's GitHub access cannot delete branches (refused with 403). Founder to delete it on GitHub: the repository's Branches page, bin icon next to `main`.
 - Connect Notion: an admin registers a public Notion integration (notion.so/profile/integrations, type Public), adds the redirect URI shown on the Notion screen (`https://trueandfair.vercel.app/api/notion/callback` in production), and saves the client ID and secret on the Notion screen. Until then members link with an integration secret. Not yet confirmed: whether Notion asks for company details or review before a public integration can be used by people outside the founder's workspace.
 - Not yet exercised against the live Notion API; covered by tests with a stand-in for Notion.
 - Assistant data flow: CRM records, the context files and questions go to Anthropic; Notion content goes to Notion and Anthropic. Add Anthropic and Notion to the data processing agreements and privacy notice. Team emails and check-ins are kept out of what the assistant reads.
 - UK GDPR: legitimate interests assessment, privacy notice, retention rule, data processing agreements with Vercel and Neon.
 
 ## Resolved
+
+- Second admin: the founder added Ben as admin through the Team screen on 4 December 2026. The campaign no longer depends on one admin account.
 
 - First live sign-in: the founder signed up, verified by emailed code and became admin on 4 December 2026. The full Neon Auth flow (sign-up, code, token check against the JWKS) works in production.
 

@@ -2,13 +2,46 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.16.0 (4 December 2026): Projects, sharper controls and filters
+## 0.17.0 (4 December 2026): Projects, sharper controls and filters
+
+No schema change; works on schema version 11.
+
 
 - Stuck needs a blocker. Setting an item to Stuck asks what is blocking it, and the reason goes into the item's updates. The API refuses Stuck without one, from the screens and the assistant alike.
 - Full activity log. Every change to owner, due date, priority, group or name now writes a line to the item's updates, with who made it, not only status changes. Notes edits log nothing.
 - Deleting an item with a history (any update) is admin only. Everyone else marks it done. A fresh item with no history can still be deleted by anyone, to clear typos.
 - Board filters: search (name, notes, stakeholder, owner), person (Me, Unassigned or a member), status (including Overdue) and Hide done. They apply to all four views and hold while you work on the board; "Showing N of M items" says when a filter is on.
+- Phones: board tables scroll sideways instead of squeezing the item column to nothing (the general phone table rule had overridden the board table's width).
 - My work is grouped by when items are due: Overdue, Today, This week, Next week, Later, No date, with weeks ending Sunday. Previously a flat list cut at 12.
+## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
+
+- New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
+- Only campaign meetings are kept: an attendee who is a campaign contact or from a stakeholder's domain, a stakeholder named in the title, or a campaign keyword. Client and internal meetings are read during sync and never stored.
+- Each meeting is linked to its stakeholders automatically, with the reason shown; link or remove by hand. Review it, then log it to the engagement log with an outcome (one entry per stakeholder, dated the day of the meeting, same stage rules as Log engagement) and tick action items to make follow-ups. Engagement entries and follow-ups link back to the meeting; the stakeholder record has a Meetings card.
+- Our own notetaker. Record a meeting: the browser transcribes live (Chrome, Edge) and Claude writes the summary and action items. Send the notetaker bot: it joins a Zoom, Teams or Google Meet call as "True and Fair notetaker" (Recall.ai), and the notes are written when the call ends.
+- Each member links their own tools on the screen. Admin set-up for Zoom, Google and the bot is on the same screen; Teams uses the Microsoft 365 app. Steps in `docs/meetings-setup.md`. Keys never leave the server; the webhook key is stored only as a hash.
+- Linked tools sync daily (`/api/meetings/cron`, 06:47 UTC).
+- The assistant can read meetings, add notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools or send the bot.
+- Schema version 11: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 10 upgrade in place.
+- Guests cannot open meetings, link tools or add notes: transcripts and attendee lists are free text that cannot be redacted, the same reason the inbox and Notion library are closed to them.
+- On phones the Meetings forms stack in one column, under the 0.15.1 phone layout.
+- Built from each vendor's documentation and tested against stand-ins (16 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
+
+## 0.15.2 (4 December 2026): assistant replies show in the conversation
+
+- Fixed: replies from the assistant did not appear in the conversation. Each reply was tagged with the same style name as the bar itself, so it was drawn fixed to the bottom of the screen, on top of the text box, instead of in the conversation. Replies now sit in the conversation on phone and desktop.
+- Replies are formatted: headings, bold, bullet and numbered lists, quotes and clickable links. Tool use shows as small progress lines ("Reading CRM", "Searching the web") above the answer.
+- A typing indicator shows while the assistant works; the conversation scrolls to the latest line as the reply streams in.
+- Your messages and the assistant's are clearly told apart, on a shaded conversation background.
+
+## 0.15.1 (4 December 2026): works on phones
+
+- Fixed the fault behind "looks crap on mobile": on narrow screens one wide table or chart widened the whole page (up to 1,400 pixels on a 390-pixel phone), so the browser zoomed everything out. The page now stays the width of the phone on all 18 screens; wide tables scroll sideways inside their card.
+- Phones get a slim top bar with a Menu button. The 16 screens open as a full-height list and the menu closes when you pick one. Desktop keeps the sidebar.
+- The assistant bar sits at the bottom of the phone. Tapping it opens the conversation full screen, sized to stay above the on-screen keyboard. On desktop, Space still opens it.
+- Fields and buttons are at least 44 pixels high, and fields use 16-point text so iPhones do not zoom in when you tap one.
+- Forms in pop-ups fit the screen, with Cancel and Save always visible at the bottom.
+- Tidied for small screens: stats strips in two columns, stage stepper as a three-column grid, screen tabs as a sideways strip, the legal chain in one column, toasts full width.
 
 ## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
 
@@ -41,6 +74,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Schema version 9: `team_members.access_until`.
 
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
+
+- Released with 0.12.0 through PR #2 into the production branch, after a clean-install test run (56 pass). Production upgraded to schema version 8; health reports the assistant on; Notion and assistant endpoints refuse unsigned requests. The PR's Vercel preview failed by design: previews may not upgrade the shared database.
 
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
 - Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.

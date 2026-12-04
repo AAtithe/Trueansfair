@@ -45,19 +45,61 @@ export function mountAssistant({ fetchWithAuth }) {
   const mode = root.querySelector('#assistant-mode');
   try { mode.value = localStorage.getItem('assistantMode') || 'assist'; } catch { /* storage blocked */ }
   mode.addEventListener('change', () => { try { localStorage.setItem('assistantMode', mode.value); } catch { /* storage blocked */ } input.focus(); });
-  const placeholder = () => { input.placeholder = mode.value === 'research' ? 'Ask the research agent (sourced, takes longer)' : 'Ask the campaign assistant'; };
+  const narrow = () => window.matchMedia('(max-width: 900px)').matches;
+  const placeholder = () => {
+    const research = mode.value === 'research';
+    input.placeholder = narrow() ? (research ? 'Research question' : 'Ask the assistant') : (research ? 'Ask the research agent (sourced, takes longer)' : 'Ask the campaign assistant');
+  };
   mode.addEventListener('change', placeholder);
   let thread = load();
   placeholder();
   let busy = false;
 
+  // Message classes are "from-user" / "from-bot": never "assistant", which is the fixed bar container's class.
+  const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const inline = (t) => esc(t)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  // Light markdown to safe HTML: headings, bullets, numbered lists, quotes, bold, code, links.
+  // Lines the server sends as [Doing something] become small progress steps.
+  function format(text) {
+    const out = [];
+    let list = null;
+    const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+    for (const raw of text.replace(/^\s+/, '').split('\n')) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { close(); continue; }
+      if ((m = line.match(/^\[(.+)\]$/))) { close(); out.push(`<div class="assistant-step">${esc(m[1])}</div>`); continue; }
+      if ((m = line.match(/^#{1,4}\s+(.*)/))) { close(); out.push(`<h4>${inline(m[1])}</h4>`); continue; }
+      if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+      if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+      if ((m = line.match(/^>\s?(.*)/))) { close(); out.push(`<blockquote>${inline(m[1])}</blockquote>`); continue; }
+      close();
+      out.push(`<p>${inline(line)}</p>`);
+    }
+    close();
+    return out.join('');
+  }
+
   const bubble = (role, text) => {
     const div = document.createElement('div');
-    div.className = `assistant-msg ${role}`;
-    div.textContent = text;
+    div.className = `assistant-msg ${role === 'user' ? 'from-user' : 'from-bot'}`;
+    if (role === 'user') div.textContent = text;
+    else div.innerHTML = format(text);
     log.appendChild(div);
     return div;
   };
+  const typing = (label) => {
+    const div = document.createElement('div');
+    div.className = 'assistant-msg from-bot pending';
+    div.innerHTML = `<span class="assistant-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(label)}</span>`;
+    log.appendChild(div);
+    return div;
+  };
+  const toEnd = () => { log.scrollTop = log.scrollHeight; };
 
   function render() {
     log.innerHTML = '';
@@ -76,18 +118,33 @@ export function mountAssistant({ fetchWithAuth }) {
       log.appendChild(empty);
     }
     for (const m of thread) bubble(m.role, m.content);
-    log.scrollTop = log.scrollHeight;
+    toEnd();
   }
 
   const isOpen = () => !panel.hidden;
+  // Phones: the open assistant fills the screen and shrinks to sit above the on-screen keyboard.
+  const phone = window.matchMedia('(max-width: 900px)');
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!isOpen() || !phone.matches || !vv) { root.style.height = ''; root.style.top = ''; return; }
+    root.style.top = `${vv.offsetTop}px`;
+    root.style.height = `${vv.height}px`;
+    log.scrollTop = log.scrollHeight;
+  };
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+  phone.addEventListener?.('change', fit);
   function open() {
-    if (!isOpen()) { panel.hidden = false; root.classList.add('open'); render(); }
+    if (!isOpen()) { panel.hidden = false; root.classList.add('open'); document.body.classList.add('assistant-open'); render(); }
+    fit();
     input.focus();
   }
   function close() {
     panel.hidden = true;
     root.classList.remove('open');
+    document.body.classList.remove('assistant-open');
     input.blur();
+    fit();
   }
 
   const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; };
@@ -103,7 +160,8 @@ export function mountAssistant({ fetchWithAuth }) {
     thread.push({ role: 'user', content: text });
     save(thread);
     render();
-    const out = bubble('assistant pending', mode.value === 'research' ? 'Researching. This can take a few minutes...' : 'Thinking...');
+    const out = typing(mode.value === 'research' ? 'Researching. This can take a few minutes.' : 'Thinking');
+    toEnd();
     let reply = '';
     try {
       const res = await fetchWithAuth('/api/assistant', {
@@ -121,9 +179,10 @@ export function mountAssistant({ fetchWithAuth }) {
         const { value, done } = await reader.read();
         if (done) break;
         reply += dec.decode(value, { stream: true });
+        if (!reply.trim()) continue;
         out.classList.remove('pending');
-        out.textContent = reply;
-        log.scrollTop = log.scrollHeight;
+        out.innerHTML = format(reply);
+        toEnd();
       }
       reply = reply.trim();
       if (!reply) throw new Error('No answer came back. Try again.');
@@ -134,6 +193,7 @@ export function mountAssistant({ fetchWithAuth }) {
       grow();
       out.className = 'assistant-msg error';
       out.textContent = err.message;
+      toEnd();
     }
     save(thread);
     busy = false;

@@ -90,7 +90,7 @@ export async function snapshot(db, user) {
 // ----- CRM access rules -----
 // Reads: any GET except exports, the session, individual team records (they carry check-ins) and the
 // mail service endpoints (a GET on the cron route runs a mailbox sweep).
-const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/, /^\/api\/mail\//];
+const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/, /^\/api\/mail\//, /^\/api\/meetings\/(cron|callback|inbound)$/];
 // Writes: recording and drafting. Deletes, sending (send, send-now, inbox replies), documents, team,
 // import, legal and milestones stay with people.
 const WRITES = [
@@ -109,6 +109,11 @@ const WRITES = [
   ['POST', /^\/api\/boards\/\d+\/items$/],
   ['PATCH', /^\/api\/board-items\/\d+$/],
   ['POST', /^\/api\/board-items\/\d+\/updates$/],
+  ['POST', /^\/api\/meetings$/],
+  ['PATCH', /^\/api\/meetings\/\d+$/],
+  ['POST', /^\/api\/meetings\/\d+\/stakeholders$/],
+  ['POST', /^\/api\/meetings\/\d+\/log$/],
+  ['POST', /^\/api\/meetings\/\d+\/tasks$/],
 ];
 
 export function checkRead(path) {
@@ -129,12 +134,12 @@ export function checkWrite(method, path, body) {
 const TOOLS = [
   {
     name: 'crm_read',
-    description: 'Read CRM data with a GET request to the app API. Useful paths: /api/dashboard, /api/stakeholders (query: q, segment, stage, workstream), /api/stakeholders/{id} (with contacts, activities, history), /api/activities, /api/tasks (query: open=1), /api/outreach (query: status), /api/outreach/{id}, /api/jurisdictions, /api/jurisdictions/{id}, /api/survey-request, /api/legal, /api/milestones, /api/meta (allowed values for stages, segments, activity types, board statuses), /api/team, /api/boards (Projects boards), /api/boards/{id} (groups and items), /api/board-items/{id} (with its updates), /api/board-items?stakeholder_id= (or task_id=, outreach_id=, milestone_id=), /api/my-work.',
+    description: 'Read CRM data with a GET request to the app API. Useful paths: /api/dashboard, /api/stakeholders (query: q, segment, stage, workstream), /api/stakeholders/{id} (with contacts, activities, history), /api/activities, /api/tasks (query: open=1), /api/outreach (query: status), /api/outreach/{id}, /api/jurisdictions, /api/jurisdictions/{id}, /api/survey-request, /api/legal, /api/milestones, /api/meta (allowed values for stages, segments, activity types, board statuses), /api/team, /api/boards (Projects boards), /api/boards/{id} (groups and items), /api/board-items/{id} (with its updates), /api/board-items?stakeholder_id= (or task_id=, outreach_id=, milestone_id=), /api/my-work., /api/meetings (query: status new|reviewed|ignored|all, q, stakeholder_id, source: meeting notes from Fireflies, Granola, Zoom, Teams, Google Meet, our notetaker and pasted notes), /api/meetings/{id} (summary, action items, transcript, attendees, linked stakeholders, what was logged).',
     input_schema: { type: 'object', properties: { path: { type: 'string', description: 'API path with optional query string, e.g. /api/stakeholders?q=pension' } }, required: ['path'] },
   },
   {
     name: 'crm_write',
-    description: 'Create or update a CRM record, as the signed-in team member, through the same API and validation as the screens. Allowed: POST /api/stakeholders; PATCH /api/stakeholders/{id}; POST /api/stakeholders/{id}/stage (to_stage, plus decline_reason when declining; not acted); POST /api/stakeholders/{id}/contacts; PATCH /api/contacts/{id}; POST /api/activities (stakeholder_id, channel, direction, outcome, summary, contact_id, occurred_at); POST /api/tasks (title, due_date, stakeholder_id, assigned_to); PATCH /api/tasks/{id} (done, due_date, title); POST /api/outreach and PATCH /api/outreach/{id} (drafts only); POST /api/jurisdictions; PATCH /api/jurisdictions/{id}; POST /api/boards/{id}/items (name, group_id, status, priority, owner_id, start_date, due_date, stakeholder_id, task_id, outreach_id, milestone_id, notes); PATCH /api/board-items/{id} (same fields, group_id to move; setting status stuck needs reason, the blocker); POST /api/board-items/{id}/updates (body). Read /api/meta first if unsure of allowed values. Errors come back with the reason.',
+    description: 'Create or update a CRM record, as the signed-in team member, through the same API and validation as the screens. Allowed: POST /api/stakeholders; PATCH /api/stakeholders/{id}; POST /api/stakeholders/{id}/stage (to_stage, plus decline_reason when declining; not acted); POST /api/stakeholders/{id}/contacts; PATCH /api/contacts/{id}; POST /api/activities (stakeholder_id, channel, direction, outcome, summary, contact_id, occurred_at); POST /api/tasks (title, due_date, stakeholder_id, assigned_to); PATCH /api/tasks/{id} (done, due_date, title); POST /api/outreach and PATCH /api/outreach/{id} (drafts only); POST /api/jurisdictions; PATCH /api/jurisdictions/{id}; POST /api/boards/{id}/items (name, group_id, status, priority, owner_id, start_date, due_date, stakeholder_id, task_id, outreach_id, milestone_id, notes); PATCH /api/board-items/{id} (same fields, group_id to move; setting status stuck needs reason, the blocker); POST /api/board-items/{id}/updates (body); POST /api/meetings (title, summary or transcript, attendees, action_items, occurred_at, stakeholder_ids: notes the member gives you); PATCH /api/meetings/{id} (summary, action_items, notes, status); POST /api/meetings/{id}/stakeholders (stakeholder_id); POST /api/meetings/{id}/log (outcome, summary, stakeholder_ids: logs the meeting to each linked stakeholder\'s engagement log); POST /api/meetings/{id}/tasks (items: [{title, due_date, assigned_to, stakeholder_id}]). Read /api/meta first if unsure of allowed values. Errors come back with the reason.',
     input_schema: {
       type: 'object',
       properties: {

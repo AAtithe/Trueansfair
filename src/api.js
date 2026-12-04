@@ -11,6 +11,8 @@ import {
 import { registerNotion } from './notion-routes.js';
 import { registerBoards } from './boards.js';
 import { SURVEY_CAMPAIGN } from '../public/playbook.js';
+import { registerMeetings } from './meeting-routes.js';
+import { createSummariser } from './meeting-summary.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -119,7 +121,7 @@ function csvCell(v) {
 
 // ---------- API ----------
 
-export function createApi(db, { mailer = createMailer(), fetch } = {}) {
+export function createApi(db, { mailer = createMailer(), fetch, summariser = createSummariser() } = {}) {
   const routes = [];
   const route = (method, pattern, handler) => {
     const keys = [];
@@ -1108,6 +1110,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
                      WHERE h.stakeholder_id = ? ORDER BY h.changed_at DESC, h.id DESC`, s.id),
       tasks: await all(`SELECT t.*, m.name AS assigned_name FROM tasks t LEFT JOIN team_members m ON m.id = t.assigned_to
                    WHERE t.stakeholder_id = ? ORDER BY t.done, t.due_date IS NULL, t.due_date`, s.id),
+      meetings: await all(`SELECT g.id, g.title, g.occurred_at, g.source, g.status, (g.transcript IS NOT NULL) AS has_transcript,
+                     EXISTS (SELECT 1 FROM activities a WHERE a.meeting_id = g.id AND a.stakeholder_id = ?) AS logged
+                     FROM meeting_stakeholders ms JOIN meetings g ON g.id = ms.meeting_id
+                    WHERE ms.stakeholder_id = ? ORDER BY g.occurred_at DESC LIMIT 100`, s.id, s.id),
     };
   });
 
@@ -1480,6 +1486,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
 
   registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
   registerBoards({ route, db, one, all, run, insert, tx, me, member, actor, adminOnly, fetch, playbookPlan: SURVEY_CAMPAIGN.plan });
+  registerMeetings({ route, db, one, all, run, insert, tx, me, member, adminOnly, toText, dispatch, summariser, fetch });
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {
