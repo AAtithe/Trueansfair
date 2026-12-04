@@ -17,3 +17,5 @@ What the founder asked for, in order. Key words quoted.
 13. Research Allianz and Aviva next.
 14. Draft the UN DESA introduction request for the tier 1 five.
 15. Draft a direct note to Thallinger at Allianz.
+16. Raise PR (PR #1 already open for the branch; description updated instead).
+17. Draft a direct note to Amanda Blanc at Aviva.

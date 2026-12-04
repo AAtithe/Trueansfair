@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Blanc note)
+
+- The Blanc note waits behind the UN DESA introduction. It becomes the follow-up if UN DESA introduces us, or goes direct if there is no introduction by 15 January 2027. Why: there is no deadline at Aviva, unlike Allianz, and two unconnected approaches to one chief executive look disorganised.
+- Lead with her BBC warning on uninsurable homes and Aviva's own flood research: a cost created by one party, carried by others, absent from the creator's accounts. Leave out the 115,000 homes figure because the Government disputes it.
+- The Transition Plan Taskforce is framed as proof that market information can be specified; the survey asks the same question one level earlier.
+- Aviva plc signs, not Aviva Investors. Asking her to raise the survey with the FCA or the UK Endorsement Board happens on a call only.
+
 ## 4 December 2026 (Thallinger note)
 
 - Approach Thallinger directly in December, in parallel with the UN DESA route to Bate, not instead of it. Why: he is the only senior Allianz voice on record and leaves on 31 December; waiting for a chief executive introduction loses him.
