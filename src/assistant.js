@@ -2,12 +2,13 @@
 // POST /api/assistant with { mode: 'assist' | 'research', messages: [{ role, content }, ...] }.
 // The reply streams back as plain text, with tool activity shown in [square brackets].
 // Tools: read and write the CRM (through the same API and controls as the screens, as the signed-in
-// member), search and fetch the web, and search, read, create and append Notion pages.
+// member), search and fetch the web, search the team's Notion library (pages pulled in by sync), and,
+// when the asking member has linked Notion, search, read, create and append pages in their Notion.
 import Anthropic from '@anthropic-ai/sdk';
 import { CONTEXT } from './assistant-context.js';
 import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from '../public/playbook.js';
 import { HttpError } from './api.js';
-import { createNotion } from './notion.js';
+import { clientForMember, searchLibrary } from './notion-routes.js';
 
 export const MODEL = 'claude-opus-5-5';
 const MAX_TURNS = 40;
@@ -139,8 +140,18 @@ const TOOLS = [
     },
   },
   {
+    name: 'notion_library_search',
+    description: "Search the team's Notion library: every page members have pulled in from Notion by sync. Matches titles and text. Returns ids, titles, links and a snippet. Use this first for anything that might be in the team's notes.",
+    input_schema: { type: 'object', properties: { query: { type: 'string', description: 'Words to find; empty lists the most recently edited pages' } }, required: [] },
+  },
+  {
+    name: 'notion_library_read',
+    description: 'Read the full text of a page in the Notion library, by its id from notion_library_search.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
     name: 'notion_search',
-    description: 'Search the Notion pages and databases shared with the campaign integration, by title and content.',
+    description: "Search the asking member's own linked Notion live (pages and databases they shared with the link). Use when the library may be out of date or the page is new.",
     input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
   },
   {
@@ -150,7 +161,7 @@ const TOOLS = [
   },
   {
     name: 'notion_create_page',
-    description: 'Create a Notion page under a parent page (id or link; defaults to the campaign page if configured). Content is plain text: "# " "## " "### " headings, "- " bullets, "1. " numbered items, "> " quotes, other lines are paragraphs.',
+    description: 'Create a page in the asking member\'s Notion under a parent page (id or link; defaults to the member\'s default page if set). Content is plain text: "# " "## " "### " headings, "- " bullets, "1. " numbered items, "> " quotes, other lines are paragraphs.',
     input_schema: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' }, parent_page_id: { type: 'string' } }, required: ['title', 'content'] },
   },
   {
@@ -183,6 +194,8 @@ function checkInput(tool, input) {
 const label = (name, input = {}) => ({
   crm_read: `Reading CRM ${input.path ?? ''}`,
   crm_write: `Writing to CRM: ${input.method ?? ''} ${input.path ?? ''}`,
+  notion_library_search: `Searching the Notion library: ${input.query ?? ''}`,
+  notion_library_read: 'Reading a page from the Notion library',
   notion_search: `Searching Notion: ${input.query ?? ''}`,
   notion_read: 'Reading a Notion page',
   notion_create_page: `Creating Notion page: ${input.title ?? ''}`,
@@ -193,12 +206,12 @@ const label = (name, input = {}) => ({
 
 const clip = (s) => (s.length > MAX_RESULT ? `${s.slice(0, MAX_RESULT)}\n[Truncated at ${MAX_RESULT} characters. Narrow the request.]` : s);
 
-export function createAssistant({ client, notion = createNotion() } = {}) {
+export function createAssistant({ client, fetch } = {}) {
   const configured = Boolean(client || process.env.ANTHROPIC_API_KEY);
   let anthropic = client ?? null;
   const getClient = () => (anthropic ??= new Anthropic());
 
-  async function runTool(name, input, { api, user }) {
+  async function runTool(name, input, { api, user, db, notion }) {
     const bad = checkInput(name, input);
     if (bad) throw new HttpError(400, bad);
     switch (name) {
@@ -210,6 +223,12 @@ export function createAssistant({ client, notion = createNotion() } = {}) {
         const u = checkWrite(input.method, input.path, input.body);
         const out = await api(input.method, u.pathname, new URLSearchParams(), input.body, user);
         return out.status === 204 ? { ok: true } : out.body;
+      }
+      case 'notion_library_search': return searchLibrary(db, input.query ?? '', 25);
+      case 'notion_library_read': {
+        const page = (await db.query('SELECT id, title, url, workspace_name, last_edited, body FROM notion_pages WHERE id = ?', [String(input.id)]))[0];
+        if (!page) throw new HttpError(404, 'Not in the library');
+        return page;
       }
       case 'notion_search': return notion.search(input.query);
       case 'notion_read': return notion.read(input.page_id);
@@ -225,9 +244,13 @@ export function createAssistant({ client, notion = createNotion() } = {}) {
     const research = body?.mode === 'research';
     const messages = validateMessages(body);
     const live = await snapshot(db, user);
-    const tools = [...WEB, ...TOOLS.filter((t) => notion.configured || !t.name.startsWith('notion_'))];
+    const linked = await clientForMember(db, user?.id, fetch);
+    const notion = linked?.client ?? null;
+    const live_notion = ['notion_search', 'notion_read', 'notion_create_page', 'notion_append'];
+    const tools = [...WEB, ...TOOLS.filter((t) => notion || !live_notion.includes(t.name))];
+    const library = (await db.query('SELECT COUNT(*) AS n FROM notion_pages'))[0].n;
     const setup = [`<crm_snapshot>\n${live}\n</crm_snapshot>`];
-    if (!notion.configured) setup.push('Notion is not connected on this deployment (NOTION_TOKEN is not set). If asked to use Notion, say so.');
+    setup.push(`Notion library: ${library} pages pulled in by sync.${notion ? ` The asking member has linked Notion (${linked.link.workspace_name ?? 'workspace'}), so live Notion search, read, create and append are available.` : ' The asking member has not linked Notion, so only the library is available. If they ask for live Notion or to save to Notion, tell them to link it on the Notion screen.'}`);
     if (research) setup.push(RESEARCH);
     const convo = [
       ...messages.slice(0, -1),
@@ -260,7 +283,7 @@ export function createAssistant({ client, notion = createNotion() } = {}) {
         if (final.stop_reason !== 'tool_use') break;
         const results = await Promise.all(final.content.filter((b) => b.type === 'tool_use').map(async (b) => {
           try {
-            const out = await runTool(b.name, b.input, { api, user });
+            const out = await runTool(b.name, b.input, { api, user, db, notion });
             return { type: 'tool_result', tool_use_id: b.id, content: clip(JSON.stringify(out)) };
           } catch (err) {
             if (!(err instanceof HttpError)) console.error(err);
@@ -276,5 +299,5 @@ export function createAssistant({ client, notion = createNotion() } = {}) {
     }
     res.end();
   }
-  return { configured, notion: notion.configured, respond };
+  return { configured, respond };
 }

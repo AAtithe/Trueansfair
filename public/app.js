@@ -221,6 +221,7 @@ const routes = [
   [/^\/team\/(\d+)$/, 'team', memberDetail],
   [/^\/evidence$/, 'evidence', evidenceView],
   [/^\/legal$/, 'legal', legalView],
+  [/^\/notion$/, 'notion', notionView],
   [/^\/playbook$/, 'playbook', playbook],
   [/^\/import$/, 'import', importExport],
 ];
@@ -1379,4 +1380,150 @@ function anchorTable(R) {
       })}</tbody></table></div>
     <p class="reference">${A.caveat}</p>
   </section>`;
+}
+
+// ----- Notion: link your own Notion, pull it into the team library -----
+// Function declarations, not consts: the app starts (top-level await above) before later consts exist.
+function whoQuery() { return SESSION.user ? '' : `?team_member_id=${actingAs() ?? ''}`; }
+function whoBody(b = {}) { return SESSION.user ? b : { ...b, team_member_id: actingAs() }; }
+
+async function notionSync(button) {
+  const status = $('#notion-sync-status');
+  if (button) button.disabled = true;
+  let pulled = 0;
+  try {
+    for (let i = 0; i < 80; i++) {
+      const r = await api('/api/notion/sync', { method: 'POST', body: whoBody() });
+      pulled += r.updated;
+      if (status) status.textContent = `${r.visible} pages visible to your link. ${pulled} pulled in${r.remaining ? `, ${r.remaining} to go...` : '. Up to date.'}`;
+      if (!r.remaining) break;
+    }
+    toast(pulled ? `Pulled ${pulled} pages from Notion` : 'Notion library is up to date');
+  } catch (err) {
+    toast(err.message, true);
+  }
+  if (button) button.disabled = false;
+  await notionView(new URLSearchParams(), { keepStatus: true });
+}
+
+async function notionView(params, { keepStatus = false } = {}) {
+  if (params.get('error')) { toast(params.get('error'), true); history.replaceState(null, '', '#/notion'); }
+  const justLinked = params.get('linked') === '1';
+  if (justLinked) history.replaceState(null, '', '#/notion');
+  const keep = keepStatus ? $('#notion-sync-status')?.textContent : '';
+  const n = await api(`/api/notion${whoQuery()}`);
+  const q = params.get('q') ?? '';
+  const pages = await api(`/api/notion/pages?q=${encodeURIComponent(q)}`);
+  const isAdmin = !SESSION.auth || SESSION.user?.is_admin;
+  const L = n.link;
+  const callback = `${location.origin}/api/notion/callback`;
+
+  view.innerHTML = html`
+    ${raw(pageHead('Notion', 'Link your Notion and pull it into the CRM', 'Each member links their own Notion. Sync copies every page you share with the link into the team library, where everyone and the assistant can search it. Linking is done here; nothing is set up in Vercel.'))}
+    <section class="grid g-2" style="margin-bottom:24px">
+      <article class="card">
+        <div class="eyebrow">Your link</div>
+        ${L ? html`
+          <h2>Linked to ${L.workspace_name ?? 'Notion'}</h2>
+          <p class="muted">${L.method === 'oauth' ? 'Connected with Notion' : 'Integration secret'}, linked ${fmtDate(L.linked_at)}. Last sync: ${L.last_sync_at ? `${fmtDate(L.last_sync_at)}, ${L.last_sync_status ?? ''}` : 'never'}.</p>
+          <p id="notion-sync-status" class="muted">${keep}</p>
+          <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+            <button class="btn" id="notion-sync">Sync now</button>
+            <button class="btn ghost" id="notion-unlink">Unlink</button>
+          </div>
+          <form id="notion-parent" class="form-grid" style="grid-template-columns:1fr auto;align-items:end">
+            <label class="field">Default page for new pages the assistant creates<input name="default_parent" placeholder="Notion page link or id" value="${L.default_parent ?? ''}"></label>
+            <button class="btn ghost">Save</button>
+          </form>
+          <p class="cell-sub">To add pages: open the page in Notion, menu, Connections, add the link. Sub-pages come with it. Then Sync now.</p>`
+        : html`
+          <h2>Not linked</h2>
+          ${n.app.configured
+            ? html`<p class="muted">Choose which pages to share on Notion's screen. You can change them later in Notion.</p><button class="btn" id="notion-connect">Connect Notion</button>`
+            : html`<p class="muted">Connect Notion needs a one-off set-up by an admin (below). Until then, link with an integration secret.</p>`}
+          <details style="margin-top:16px" ${n.app.configured ? '' : 'open'}>
+            <summary>Link with an integration secret</summary>
+            <ol class="cell-sub">
+              <li>Go to notion.so/profile/integrations, New integration, type Internal, pick your workspace.</li>
+              <li>Copy the Internal Integration Secret.</li>
+              <li>In Notion, on each page to share: menu, Connections, add the integration.</li>
+            </ol>
+            <form id="notion-token" class="form-grid">
+              <label class="field">Integration secret<input name="token" type="password" autocomplete="off" required placeholder="ntn_..."></label>
+              <label class="field">Default page for new pages (optional)<input name="default_parent" placeholder="Notion page link or id"></label>
+              <div><button class="btn">Link Notion</button></div>
+            </form>
+            <p class="cell-sub">The secret is stored in the CRM database and never shown again. Unlink to remove it.</p>
+          </details>`}
+      </article>
+      <article class="card">
+        <div class="eyebrow">Team library</div>
+        <h2>${n.library.pages} pages pulled in</h2>
+        <p class="muted">${n.library.last_synced ? `Last updated ${fmtDate(n.library.last_synced)}.` : 'Nothing pulled in yet.'} Pages stay in the library after a member unlinks; re-sync to refresh them.</p>
+        ${n.links.length ? html`<div class="table-wrap"><table><thead><tr><th>Member</th><th>Workspace</th><th>Last sync</th></tr></thead><tbody>
+          ${join(n.links, (l) => html`<tr><td>${l.name}</td><td>${l.workspace_name ?? '-'}</td><td>${l.last_sync_at ? fmtDate(l.last_sync_at) : 'never'}</td></tr>`)}
+        </tbody></table></div>` : raw('<p class="empty">Nobody has linked Notion yet.</p>')}
+      </article>
+    </section>
+    ${isAdmin ? html`<section class="card" style="margin-bottom:24px">
+      <details ${n.app.configured ? '' : 'open'}>
+        <summary><span class="eyebrow">Admin</span> Connect Notion set-up ${n.app.configured ? '(done)' : '(one-off)'}</summary>
+        <ol class="cell-sub">
+          <li>Go to notion.so/profile/integrations, New integration, type Public. Name it True and Fair CRM.</li>
+          <li>Under redirect URIs add exactly: <span class="mono">${callback}</span></li>
+          <li>Capabilities: read content, update content, insert content. User information is not needed.</li>
+          <li>Copy the OAuth client ID and client secret here.</li>
+        </ol>
+        <form id="notion-app" class="form-grid">
+          <label class="field">OAuth client ID<input name="client_id" required value="${n.app.client_id ?? ''}"></label>
+          <label class="field">OAuth client secret<input name="client_secret" type="password" autocomplete="off" placeholder="${n.app.configured ? 'Saved. Leave blank to keep it.' : ''}"></label>
+          <div><button class="btn">Save</button></div>
+        </form>
+      </details>
+    </section>` : ''}
+    <section class="card">
+      <div class="card-head"><div><div class="eyebrow">Library</div><h2>Search what has been pulled in</h2></div></div>
+      <form id="notion-search" style="margin:12px 0"><input name="q" placeholder="Search titles and text" value="${q}"></form>
+      ${pages.length ? html`<div class="table-wrap"><table><thead><tr><th>Page</th><th>Workspace</th><th>Edited</th></tr></thead><tbody>
+        ${join(pages, (p) => html`<tr class="row-link" data-notion="${p.id}"><td><strong>${p.title}</strong><div class="cell-sub">${p.snippet}</div></td><td>${p.workspace_name ?? '-'}</td><td>${p.last_edited ? fmtDate(p.last_edited) : ''}</td></tr>`)}
+      </tbody></table></div>` : raw(`<p class="empty">${q ? 'No pages match.' : 'Link Notion and sync to fill the library.'}</p>`)}
+    </section>`;
+
+  $('#notion-sync')?.addEventListener('click', (e) => notionSync(e.currentTarget));
+  $('#notion-unlink')?.addEventListener('click', async () => {
+    if (!confirm('Unlink your Notion? Pages already in the library stay.')) return;
+    await api(`/api/notion/link${whoQuery()}`, { method: 'DELETE' });
+    toast('Notion unlinked');
+    notionView(new URLSearchParams());
+  });
+  $('#notion-connect')?.addEventListener('click', async () => {
+    try {
+      const r = await api('/api/notion/connect', { method: 'POST', body: whoBody({ redirect_uri: callback }) });
+      location.href = r.url;
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#notion-token')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/notion/token', { method: 'POST', body: whoBody(formData(e.target)) });
+      toast('Notion linked. Pulling your pages in.');
+      await notionView(new URLSearchParams());
+      notionSync($('#notion-sync'));
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#notion-parent')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/api/notion/link', { method: 'PATCH', body: whoBody(formData(e.target)) }); toast('Default page saved'); } catch (err) { toast(err.message, true); }
+  });
+  $('#notion-app')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/api/notion/app', { method: 'POST', body: formData(e.target) }); toast('Connect Notion is set up'); notionView(new URLSearchParams()); } catch (err) { toast(err.message, true); }
+  });
+  $('#notion-search')?.addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/notion?q=${encodeURIComponent(new FormData(e.target).get('q'))}`; });
+  view.querySelectorAll('[data-notion]').forEach((row) => row.addEventListener('click', async () => {
+    const p = await api(`/api/notion/page?id=${encodeURIComponent(row.dataset.notion)}`);
+    openModal(html`<h2>${p.title}</h2><p class="cell-sub">${p.workspace_name ?? ''}${p.last_edited ? `, edited ${fmtDate(p.last_edited)}` : ''}. ${p.url ? raw(`<a href="${esc(p.url)}" target="_blank" rel="noopener">Open in Notion</a>`) : ''}</p>
+      <div class="notion-body">${p.body || 'This page has no text.'}</div><div class="foot"><button class="btn" value="cancel">Close</button></div>`, async () => {});
+  }));
+  if (justLinked) { toast('Notion linked. Pulling your pages in.'); notionSync($('#notion-sync')); }
 }

@@ -48,9 +48,10 @@ async function readBody(req) {
 }
 
 // Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
-const OPEN = new Set(['/api/health']);
+// The Notion callback is where Notion returns the browser after linking; a one-time state proves who started it.
+const OPEN = new Set(['/api/health', '/api/notion/callback']);
 
-export function makeHandler(db, { auth = createAuth(), assistant = createAssistant() } = {}) {
+export function makeHandler(db, { auth = createAuth(), fetch, assistant = createAssistant({ fetch }) } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
   const mustSignIn = Boolean(process.env.VERCEL) && !auth.enabled;
   // One database connection pool per running instance, opened on first use. A failed open is
@@ -58,7 +59,7 @@ export function makeHandler(db, { auth = createAuth(), assistant = createAssista
   let ready = null;
   const connect = () => {
     if (!ready) {
-      ready = Promise.resolve(db ?? openDb()).then((conn) => ({ conn, api: createApi(conn) }));
+      ready = Promise.resolve(db ?? openDb()).then((conn) => ({ conn, api: createApi(conn, { fetch }) }));
       ready.catch(() => { ready = null; });
     }
     return ready;
@@ -76,7 +77,7 @@ export function makeHandler(db, { auth = createAuth(), assistant = createAssista
         if (url.pathname === '/api/health') {
           await conn.query('SELECT 1');
           res.writeHead(200, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled, assistant: assistant.configured, notion: assistant.notion }));
+          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled, assistant: assistant.configured }));
         }
         if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
         let user = null;

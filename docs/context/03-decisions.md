@@ -2,6 +2,16 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Notion linked by members)
+
+- Founder: Notion linked by users, "i dont want it via vercel". Replaces the earlier choice of one integration token in a Vercel environment variable.
+- Each member links their own Notion. Why: they choose what to share, writes happen in their name, and access ends when they unlink.
+- Two link methods. Connect Notion (OAuth) is the normal route; the integration secret is the fallback that works before any admin set-up. Why: OAuth needs a public integration registered once; the fallback means nobody waits for that.
+- The public integration's client ID and secret are saved by an admin on the Notion screen and stored in the database, not in Vercel. Why: the founder's instruction. Cost: the secret sits in Neon (encrypted at rest by Neon, never returned by the API) rather than in Vercel's secret store.
+- Pull, not live-only. Sync copies pages into a shared library table. Why: "pull it all in"; the whole team and the assistant can search everything shared, including pages from members who are not online. What it rules out: the library is a copy, so it is only as fresh as the last sync.
+- The library is shared across the team. Anything a member shares with their link becomes visible to every signed-in member. The screen says so.
+- Unlinking keeps pulled pages. Why: they may already be referenced in CRM work; removal is a deliberate admin step, not built yet.
+
 ## 4 December 2026 (assistant, research agent, Notion)
 
 - One assistant with two modes (Ask, Research), not two separate agents. Why: one conversation, one set of tools and controls to test. Research mode raises effort, lifts the step limit and adds sourcing rules.

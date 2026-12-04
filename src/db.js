@@ -10,8 +10,10 @@ import { mkdirSync } from 'node:fs';
 // Version 4 is the first Postgres schema. Versions 1 to 3 were SQLite and only ever held demo
 // or reference data, which the seed recreates. Version 5 adds sign-in: team_members.is_admin and
 // team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
-// outreach_messages: drafted outbound messages waiting to be sent (Pending messages).
-export const SCHEMA_VERSION = 6;
+// outreach_messages: drafted outbound messages waiting to be sent (Pending messages). Version 7 adds
+// Notion linking: app_settings, notion_links (one per member), notion_oauth_states and notion_pages
+// (the library pulled in from Notion).
+export const SCHEMA_VERSION = 7;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -226,6 +228,45 @@ CREATE TABLE IF NOT EXISTS outreach_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_outreach_status ON outreach_messages(status, send_from);
 CREATE INDEX IF NOT EXISTS idx_outreach_stakeholder ON outreach_messages(stakeholder_id);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE IF NOT EXISTS notion_links (
+  team_member_id INTEGER PRIMARY KEY REFERENCES team_members(id) ON DELETE CASCADE,
+  method TEXT NOT NULL CHECK (method IN ('oauth','token')),
+  access_token TEXT NOT NULL,
+  refresh_token TEXT,
+  workspace_id TEXT,
+  workspace_name TEXT,
+  bot_id TEXT,
+  default_parent TEXT,
+  linked_at TEXT NOT NULL DEFAULT ${NOW},
+  last_sync_at TEXT,
+  last_sync_status TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notion_oauth_states (
+  state TEXT PRIMARY KEY,
+  team_member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE IF NOT EXISTS notion_pages (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  url TEXT,
+  workspace_name TEXT,
+  body TEXT NOT NULL DEFAULT '',
+  last_edited TEXT,
+  synced_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  synced_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_notion_pages_edited ON notion_pages(last_edited);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.
