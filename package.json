@@ -5,13 +5,12 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=22.5"
+    "node": "22.x || 24.x || 26.x"
   },
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
     "seed:reference": "node src/seed.js --reference",
-    "vercel-build": "node src/seed.js --reference",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

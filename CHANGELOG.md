@@ -10,7 +10,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Behaviour unchanged: the same seed gives the same figures on every screen as the SQLite build. Search stays case-insensitive. Tied rows on the dashboard now sort by name or id instead of database order.
 - `src/server.js` exports a request handler for Vercel and still listens when run locally. New `/api/health` checks the database.
 - `vercel.json` pins functions to London (lhr1), the Neon database's region.
-- `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it on every build; it does nothing once the database has data.
+- `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it as the build command (`vercel.json`); it does nothing once the database has data.
+- Node engines pinned to supported majors so Vercel does not jump versions unannounced.
 - First dependencies: `pg` (runtime) and `@electric-sql/pglite` (development only).
 
 ## 0.7.0 (4 December 2026): anchor long list
