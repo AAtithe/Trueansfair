@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.11.0 (4 December 2026): campaign assistant, research agent and Notion connector
+
+- A bar fixed to the bottom of every screen. Press Space anywhere outside a field to open it; Escape closes it; Enter sends, Shift+Enter for a new line. The conversation stays in that browser tab and Clear wipes it.
+- Two modes. Ask: quick answers, updates and drafts. Research: deeper work that searches and reads the web, checks names, dates, figures and quotes against sources, links each fact, and compares the findings with our context files.
+- It answers from the context files (`docs/context/01, 02, 03, 04, 06`), the playbook and a live CRM snapshot. `npm run build:assistant` rebuilds `src/assistant-context.js` from the context files; the test suite fails if the two drift.
+- Reads the CRM: any screen's data except exports and individual team records (they carry check-ins).
+- Writes the CRM, as the signed-in member, through the same API and controls as the screens: stakeholders, stage moves, contacts, engagement log, follow-ups, outreach drafts, jurisdictions. It cannot delete, send or mark sent, mark a message ready, move anyone to acted, change legal reviews or milestones, import, or change the team. Those stay with a person.
+- Notion connector: search, read, create pages and append to pages the integration has been shared with. Needs `NOTION_TOKEN`; `NOTION_PARENT_PAGE_ID` sets where new pages go by default. Without the token the Notion tools are switched off and the assistant says so.
+- Tool activity shows in the reply in [square brackets], so the member sees every read and write as it happens.
+- Runs on Claude Opus 5.5 through the Anthropic API (`ANTHROPIC_API_KEY`), with server-side fallback on a refused request. Without the key the bar shows and explains that an admin must set it.
+- `/api/health` now reports `assistant` and `notion`.
+
 ## 0.10.0 (4 December 2026): Pending messages
 
 - New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.

@@ -1,6 +1,7 @@
 // True and Fair CRM front end. No build step, no framework.
 import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from './playbook.js';
 import { ANCHORS } from './anchors.js';
+import { mountAssistant } from './assistant.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
@@ -1230,7 +1231,9 @@ view.addEventListener('click', (e) => {
 $('#acting-as')?.addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
 window.addEventListener('hashchange', router);
 
-SESSION.auth = Boolean((await (await fetch('/api/health')).json().catch(() => ({}))).sign_in);
+const HEALTH = await (await fetch('/api/health')).json().catch(() => ({}));
+SESSION.auth = Boolean(HEALTH.sign_in);
+mountAssistant({ fetchWithAuth });
 await start();
 
 // ----- user evidence (paragraph 1.8) -----

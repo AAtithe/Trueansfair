@@ -29,6 +29,9 @@
 - Password reset is not built. A member who forgets their password needs it reset in the Neon console until it is.
 - Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
 - Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
+- Assistant: set `ANTHROPIC_API_KEY` in Vercel (Production; Preview only if wanted). Not yet exercised against the live API: this session had no key, so the request shape is covered by tests with a stand-in client only. First live question should be a simple read.
+- Notion: create an internal integration (notion.so/profile/integrations), set `NOTION_TOKEN`, share the campaign pages with it (page menu, Connections), and set `NOTION_PARENT_PAGE_ID` to the page new research should land under. Not yet confirmed which Notion workspace the campaign uses.
+- Assistant data flow: CRM records, the context files and questions go to Anthropic; Notion content goes to Notion and Anthropic. Add Anthropic and Notion to the data processing agreements and privacy notice. Team emails and check-ins are kept out of what the assistant reads.
 - UK GDPR: legitimate interests assessment, privacy notice, retention rule, data processing agreements with Vercel and Neon.
 
 ## Resolved

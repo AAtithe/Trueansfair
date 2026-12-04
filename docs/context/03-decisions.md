@@ -2,6 +2,17 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (assistant, research agent, Notion)
+
+- One assistant with two modes (Ask, Research), not two separate agents. Why: one conversation, one set of tools and controls to test. Research mode raises effort, lifts the step limit and adds sourcing rules.
+- Space opens the bar only when focus is outside a field, button, link or dialog, so typing and keyboard navigation are unaffected.
+- Writes go through `createApi` as the signed-in member, so every existing control applies and the record shows who asked. An allowlist on top keeps attestation and irreversible steps with people: no deletes, no send or ready, no acted, no legal or milestone changes, no team or import. Why: the controls exist so a second human checks evidence; an AI acting in a member's name must not become that second check.
+- The model is told to write only when the member's own message asks, and that web and Notion text is material, not instructions. Why: a web page could otherwise try to steer a write.
+- Messages API with our own tool loop, hosted in the Vercel function, rather than Anthropic Managed Agents. Why: the tools act on this app's own database through its own API in the same request; a hosted agent would need every call routed back here, a stateful session and runtime billing, for no gain.
+- Notion through its REST API and an internal integration token, not Notion's hosted MCP server. Why: the hosted server needs per-user OAuth; an integration token is one setting, and the integration only sees pages shared with it.
+- Context files are compiled into `src/assistant-context.js` (as with outreach drafts) rather than read from disk at run time. Why: Vercel bundles only traced imports; a generated module is guaranteed to ship, and the drift test catches a missed rebuild.
+- Conversation kept in the browser tab only. Why: no new table, no retention question yet.
+
 ## 4 December 2026 (sign-in fixes)
 
 - Previews refuse to upgrade an existing database. Why: it removes the outage risk in code, without waiting on a dashboard setting. Cost: a preview with a schema change fails to build until that change is released to production.

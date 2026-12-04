@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { createApi, HttpError } from './api.js';
 import { createAuth, AuthError } from './auth.js';
+import { createAssistant } from './assistant.js';
 
 const PUBLIC = resolve(fileURLToPath(new URL('../public', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
@@ -49,7 +50,7 @@ async function readBody(req) {
 // Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
 const OPEN = new Set(['/api/health']);
 
-export function makeHandler(db, { auth = createAuth() } = {}) {
+export function makeHandler(db, { auth = createAuth(), assistant = createAssistant() } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
   const mustSignIn = Boolean(process.env.VERCEL) && !auth.enabled;
   // One database connection pool per running instance, opened on first use. A failed open is
@@ -75,11 +76,15 @@ export function makeHandler(db, { auth = createAuth() } = {}) {
         if (url.pathname === '/api/health') {
           await conn.query('SELECT 1');
           res.writeHead(200, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled }));
+          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled, assistant: assistant.configured, notion: assistant.notion }));
         }
         if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
         let user = null;
         if (auth.enabled && !OPEN.has(url.pathname)) user = await api.identify(await auth.verify(req.headers.authorization));
+        if (url.pathname === '/api/assistant') {
+          if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+          return await assistant.respond({ db: conn, api, user, body: await readBody(req), res, headers: SECURITY });
+        }
         const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : undefined;
         const out = await api(req.method, url.pathname, url.searchParams, body, user);
         if (out.status === 204) { res.writeHead(204, SECURITY); return res.end(); }
@@ -101,6 +106,7 @@ export function makeHandler(db, { auth = createAuth() } = {}) {
     } catch (err) {
       const status = err instanceof HttpError || err instanceof AuthError ? err.status : 500;
       if (status === 500) console.error(err);
+      if (res.headersSent) return res.end();
       res.writeHead(status, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: status === 500 ? 'Something went wrong' : err.message }));
     }
