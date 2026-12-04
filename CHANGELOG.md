@@ -13,6 +13,7 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it as the build command (`vercel.json`); it does nothing once the database has data.
 - On a database that already has data, the build refreshes anchor entries nobody has worked yet (identified, no owner, no activity), so research edits to `public/anchors.js` reach the live record. The team's own records are never touched.
 - Node engines pinned to supported majors so Vercel does not jump versions unannounced.
+- Live on `trueandfair.vercel.app` from 4 December 2026.
 - First dependencies: `pg` (runtime) and `@electric-sql/pglite` (development only).
 
 ## 0.7.2 (4 December 2026): direct note to Thallinger
