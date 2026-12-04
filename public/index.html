@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>True and Fair CRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#/">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <span class="brand-text">
+          <strong>True &amp; Fair</strong>
+          <small>Campaign CRM</small>
+        </span>
+      </a>
+      <nav class="nav" id="nav">
+        <a href="#/" data-route="overview">Overview</a>
+        <a href="#/stakeholders" data-route="stakeholders">Stakeholders</a>
+        <a href="#/pipeline" data-route="pipeline">Pipeline</a>
+        <a href="#/activity" data-route="activity">Engagement log</a>
+        <a href="#/tasks" data-route="tasks">Follow-ups</a>
+        <a href="#/team" data-route="team">Team</a>
+        <a href="#/playbook" data-route="playbook">Playbook</a>
+        <a href="#/import" data-route="import">Import and export</a>
+      </nav>
+      <div class="acting">
+        <label for="acting-as">Working as</label>
+        <select id="acting-as"></select>
+      </div>
+      <p class="sidebar-note">Profit stated after the cost of harm.</p>
+    </aside>
+    <main class="main" id="view" tabindex="-1"></main>
+  </div>
+  <dialog id="modal"><form method="dialog" class="modal-inner" id="modal-form"></form></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
