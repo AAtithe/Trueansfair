@@ -4,6 +4,8 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 ## 4 December 2026 (sign-in)
 
+- After the outage: a schema change goes to production straight after its preview, until preview deployments get their own Neon branch. Why: preview and production share one database, so a preview upgrade is a production upgrade.
+
 - Neon Auth, already provisioned with the database, over a separate provider. Why: no new vendor, users sit in the same Neon project, and no client library is needed.
 - Same-origin proxy (`/api/auth/*` to Neon Auth) rather than the browser calling Neon Auth directly. Why: a cross-site session cookie is blocked by Safari and increasingly by Chrome; a first-party cookie is not.
 - The API trusts only a signed token checked against Neon Auth's public keys, never a user id from the browser. Why: the verifier and legal controls are worthless if anyone can claim to be someone else.
