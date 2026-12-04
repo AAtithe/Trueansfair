@@ -860,6 +860,14 @@ async function playbook() {
       <div class="card"><div class="card-head"><h2>Dates that matter</h2></div>
         <ul class="list-plain">${join(P.dates, (x) => html`<li><div><div class="cell-title">${x.what}</div><div class="cell-sub">${x.note ?? ''}</div></div><span class="chip brass">${x.when}</span></li>`)}</ul></div>
     </section>
+    <section class="grid g-main" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><div><h2>Where paragraph 1.3 came from</h2><p>The Trueblood Report, 1971 to 1973</p></div></div>
+        <p style="margin-top:0">${P.origin.intro}</p>
+        <ol class="steps">${join(P.origin.facts, (t) => html`<li><span>${t}</span></li>`)}</ol>
+        <p class="ask" style="margin-top:16px">${P.origin.use}</p></div>
+      <div class="card"><div class="card-head"><h2>The nine members</h2></div>
+        <ul class="list-plain">${join(P.origin.members, ([n, a]) => html`<li><div><div class="cell-title">${n}</div><div class="cell-sub">${a}</div></div></li>`)}</ul></div>
+    </section>
     <h2 style="margin:8px 0 14px">The ask, by audience</h2>
     <section class="grid g-3" style="margin-bottom:24px">${join(Object.entries(META.workstreams), ([k, ws]) => {
       const stat = byWs[k] ?? { total: 0, acted: 0 };

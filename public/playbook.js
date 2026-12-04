@@ -35,7 +35,34 @@ export const PLAYBOOK = {
     iosco: 'Under the 2025 Statement of Protocols, IOSCO Committee 1 meets the IASB and comments on its proposals. Returns overstated by unpriced harm are an investor protection issue, which is IOSCO\'s mandate.',
     ifrs: 'Chapter 1 was not fundamentally reconsidered in 2018. The new IASB chair, Sam Woods, previously ran the PRA and has spoken about climate driving losses for banks and insurers. The door is more open than it has been.',
   },
+  origin: {
+    intro: 'Paragraph 1.3 traces back to one document: Objectives of Financial Statements, the report of the AICPA Study Group chaired by Robert Trueblood, appointed April 1971, reported October 1973. Its objective that statements help investors and creditors predict, compare and evaluate potential cash flows in terms of amount, timing and related uncertainty passed into FASB Concepts Statement 1 (1978), the IASC Framework (1989), the joint FASB and IASB chapter (2010) and the 2018 Framework.',
+    members: [
+      ['Robert M. Trueblood (chair)', 'Touche Ross & Co., Chicago'],
+      ['Richard M. Cyert', 'Carnegie-Mellon University, economist'],
+      ['Sidney Davidson', 'Dean, University of Chicago business school'],
+      ['James Don Edwards', 'Accounting professor, AAA president'],
+      ['Oscar S. Gellein', 'Haskins & Sells, New York'],
+      ['C. Reed Parker', 'Duff & Phelps, Chicago; president, Financial Analysts Federation'],
+      ['Andrew J. Reinhart', 'The Singer Company, New York'],
+      ['Howard O. Wagner', 'Jewel Companies, Chicago'],
+      ['Frank T. Weston', 'Arthur Young & Company, New York'],
+    ],
+    facts: [
+      'Nine members, all men, all working at US firms and universities. Seven were CPAs. Four were in Chicago, three commuted from New York.',
+      'All senior: a firm chairman, a dean, a university president in waiting, partners, finance vice-presidents. The profession\'s elite, not middle income.',
+      'The report admits it did not know what users needed: "Users\' needs for information are not known with any degree of certainty." It proceeded on assumptions.',
+      'About 50 private interviews with business leaders. No transcripts survive. At the public hearing the Study Group was criticised for not meeting ordinary stockholders.',
+      'It included a twelfth objective, to report activities of the enterprise affecting society, and said accountability implies disclosure when activities impose a cost on society. The cash flow objective was carried forward. The society objective was not.',
+      'When FASB surveyed the profession in 1977, only 37% agreed with the Study Group\'s basic objective.',
+    ],
+    use: 'Paragraph 1.8 rests on a user view that nine senior American men assumed in 1973 and nobody has tested with users at scale since. Our survey does. And the founding document itself said harm to society belonged in the objectives.',
+  },
   objections: [
+    {
+      objection: 'Paragraph 1.3 reflects decades of international consensus.',
+      response: 'It reflects one 1973 American study group of nine men who said in their own report that user needs were not known with any certainty. The same report had an objective on activities affecting society, which was dropped on the way. We are asking the Board to finish the job, with evidence the original authors did not have.',
+    },
     {
       objection: 'Investors only want financial returns. That is why paragraph 1.3 says what it says.',
       response: 'The Board assumed it and never asked. When asked, only 35% of 5,633 investors chose financial returns only. 70% want information on the cost of harm in the accounts, and 93% of 136 investment professionals do. Paragraph 1.8 requires the information set that meets the needs of the maximum number of primary users. On the evidence, today\'s does not.',
@@ -92,6 +119,8 @@ export const PLAYBOOK = {
     { label: 'Sam Woods, speech on climate risks for banks and insurers (2022)', url: 'https://www.bankofengland.co.uk/speech/2022/may/sam-woods-speech-on-the-results-of-the-climate-bes-exercise-on-financial-risks-from-climate-change' },
     { label: 'GPIF, universal owner and externalities', url: 'https://www.gpif.go.jp/en/investment/GPIF_ESGReport_FY2022_E_02.pdf' },
     { label: 'Social Value International, True and Fair: a legal imperative for the financial sector', url: 'https://www.socialvalueint.org/blog/true-and-fair-a-legal-imperative-for-the-financial-sector' },
+    { label: 'AICPA Study Group, Objectives of Financial Statements (Trueblood Report), October 1973', url: 'https://files.eric.ed.gov/fulltext/ED089583.pdf' },
+    { label: 'Zeff, The Trueblood Study Group on the Objectives of Financial Statements (1971 to 73): a historical study, Journal of Accounting and Public Policy, 2015', url: 'https://www.ruf.rice.edu/~sazeff/Trueblood%20JAPP%20online.pdf' },
     { label: 'Global Investor Expectations Survey, summary report (SVI and Hult, November 2026)', url: 'https://www.socialvalueint.org/s/Global-Investor-Survey-Survey-summary-report.pdf' },
     { label: 'Global Investor Expectations Survey, full research report', url: 'https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-Report.pdf' },
     { label: 'Survey page', url: 'https://www.socialvalueint.org/the-global-investor-expectations-survey' },
