@@ -41,4 +41,4 @@ What the founder asked for, in order. Key words quoted.
 37. "can you add in an AI chat bot now with a space bar opening in the bottom?" Built as the campaign assistant bar.
 38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
 39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
-40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
+40. "when thats all done, raise PR, test and merge when tests passed". PR #2 into the production branch `claude/jolly-fermat-ql8lsc`: 56 tests pass from a clean install, merged 4 December 2026, production live on schema version 8.

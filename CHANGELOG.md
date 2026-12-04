@@ -4,6 +4,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
 
+- Released with 0.12.0 through PR #2 into the production branch, after a clean-install test run (56 pass). Production upgraded to schema version 8; health reports the assistant on; Notion and assistant endpoints refuse unsigned requests. The PR's Vercel preview failed by design: previews may not upgrade the shared database.
+
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
 - Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.
 - Sync now pulls every page the member's link can see into the team's Notion library, with database properties (status, dates, people) as text. Only new and changed pages are read, 25 per request, and the screen repeats until it is up to date. Syncing starts straight after linking.
