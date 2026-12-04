@@ -22,6 +22,8 @@
 
 ## Resolved
 
+- Live on Postgres: production (`trueandfair.vercel.app`) deployed from commit 850cb7d on 4 December 2026. Health check, every read route and the CSV export return 200 from London against Neon, with no runtime errors. Writes are proven by the test suite and locally, not yet by a real entry in production.
+
 - Neon region: London (lhr1), confirmed from the Vercel store record (4 December 2026).
 
 - Route into GISD: UN DESA hosts the Alliance and sits on the steering group (4 December 2026).
