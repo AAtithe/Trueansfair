@@ -13,7 +13,8 @@
     "seed:reference": "node src/seed.js --reference",
     "build:outreach": "node scripts/build-outreach.js",
     "build:assistant": "node scripts/build-assistant.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node --test test/e2e.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

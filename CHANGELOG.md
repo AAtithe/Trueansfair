@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
+
+- Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
+- Fixed: the phone menu now closes the moment you tap a link.
+- New standard test suite in a real browser, on a phone and a desktop, run with every `npm test`:
+  - every one of the 19 screens fits the width and has no script errors;
+  - every long screen scrolls down and back up, by finger swipe on the phone and mouse wheel on desktop;
+  - the assistant reply appears inside the conversation, never over the text box, is formatted, and the conversation scrolls to the first message and back to the last;
+  - the page scrolls again once the assistant is closed;
+  - the phone menu reaches its last link, navigates and closes;
+  - pop-up forms keep Save on screen; desktop keeps the sidebar and the bar beside it.
 ## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
 
 - New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
