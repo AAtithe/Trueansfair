@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.7.1 (4 December 2026): UN DESA introduction request
+
+- Draft in `docs/drafts/un-desa-introduction-request.md`: covering email to UN DESA, forwardable notes for the five tier 1 GISD chief executives, one-page request text.
+- Allianz and Aviva research commissioned; their notes are marked to sharpen.
+
 ## 0.7.0 (4 December 2026): anchor long list
 
 - Ranked long list of asset owners on the Survey and evidence screen (`public/anchors.js`), linked to live CRM stages.

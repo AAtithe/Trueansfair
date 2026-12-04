@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (UN DESA request)
+
+- Ask UN DESA for introductions, not endorsement, and keep the paragraph 1.3 amendment out of the notes. Why: a UN body can back research into user needs far more easily than a standards change, and a first ask about evidence lowers the bar for each chief executive.
+- Anchor the request in GISD's own 2020 recommendation (G20 to call on the IASB and FASB to integrate sustainability into accounting standards), so it reads as the Alliance's next step rather than ours.
+- Double opt-in: forwardable notes under 150 words, so UN DESA writes nothing itself.
+
 ## 4 December 2026 (anchor list)
 
 - Anchor long list is tiered before it is scored: current GISD asset owners first, former GISD asset owners second, because access through UN DESA outweighs fit on paper. Founder's instruction.
