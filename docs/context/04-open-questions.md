@@ -42,6 +42,8 @@
 
 ## Resolved
 
+- Second admin: the founder added Ben as admin through the Team screen on 4 December 2026. The campaign no longer depends on one admin account.
+
 - First live sign-in: the founder signed up, verified by emailed code and became admin on 4 December 2026. The full Neon Auth flow (sign-up, code, token check against the JWKS) works in production.
 
 - Neon Auth trusted domain added by the founder on 4 December 2026 (Better Auth, Configuration, Domains, branch main). Retest: a sign-in from `https://trueandfair.vercel.app` now reaches the password check (401 for an unknown account) instead of INVALID_ORIGIN.
