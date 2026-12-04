@@ -12,8 +12,10 @@ import { mkdirSync } from 'node:fs';
 // team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
 // outreach_messages: drafted outbound messages waiting to be sent (Pending messages). Version 7 adds
 // messaging through Microsoft 365. Version 8 adds Notion linking: app_settings, notion_links (one per
-// member), notion_oauth_states and notion_pages (the library pulled in from Notion).
-export const SCHEMA_VERSION = 8;
+// member), notion_oauth_states and notion_pages (the library pulled in from Notion). Version 9 adds
+// Projects (Monday-style boards: boards, board_groups, board_items, board_updates) and the monday.com
+// mirror (monday_links, monday_tombstones, and monday ids on boards, groups and items).
+export const SCHEMA_VERSION = 9;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -328,6 +330,94 @@ CREATE TABLE IF NOT EXISTS notion_pages (
   synced_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE INDEX IF NOT EXISTS idx_notion_pages_edited ON notion_pages(last_edited);
+
+-- Version 9: Projects, Monday-style boards, and the monday.com mirror. Additive, so versions 4 to 8
+-- upgrade in place.
+CREATE TABLE IF NOT EXISTS boards (
+  id ${ID},
+  name TEXT NOT NULL,
+  description TEXT,
+  workstream TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  created_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  monday_board_id TEXT,
+  monday_columns TEXT,
+  monday_linked_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  monday_synced_at TEXT,
+  monday_sync_status TEXT,
+  monday_lock_until TEXT,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE IF NOT EXISTS board_groups (
+  id ${ID},
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  colour TEXT NOT NULL DEFAULT 'blue',
+  position INTEGER NOT NULL DEFAULT 0,
+  monday_group_id TEXT,
+  monday_title TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_groups_board ON board_groups(board_id, position);
+
+-- rev counts local changes; monday_pushed_rev is the rev last sent to monday.com (or taken from it), so
+-- a change is never missed when two land in the same second. monday_seen_at is monday.com's own
+-- updated_at when we last read or wrote the item. updated_at decides which side wins a conflict.
+CREATE TABLE IF NOT EXISTS board_items (
+  id ${ID},
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  group_id INTEGER NOT NULL REFERENCES board_groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  priority TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  start_date TEXT,
+  due_date TEXT,
+  stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  notes TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  done_at TEXT,
+  created_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  monday_item_id TEXT,
+  rev INTEGER NOT NULL DEFAULT 0,
+  monday_pushed_rev INTEGER,
+  monday_seen_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_items_board ON board_items(board_id, group_id, position);
+CREATE INDEX IF NOT EXISTS idx_board_items_owner ON board_items(owner_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_board_items_monday ON board_items(monday_item_id);
+
+-- The conversation on an item, as Monday's updates.
+CREATE TABLE IF NOT EXISTS board_updates (
+  id ${ID},
+  item_id INTEGER NOT NULL REFERENCES board_items(id) ON DELETE CASCADE,
+  team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_updates_item ON board_updates(item_id, created_at);
+
+-- Each member links their own monday.com with a personal API token. Never returned by the API.
+CREATE TABLE IF NOT EXISTS monday_links (
+  team_member_id INTEGER PRIMARY KEY REFERENCES team_members(id) ON DELETE CASCADE,
+  access_token TEXT NOT NULL,
+  monday_user_id TEXT,
+  monday_user_name TEXT,
+  account_name TEXT,
+  linked_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+-- Items deleted in the CRM that still exist on monday.com; the next sync archives them there.
+CREATE TABLE IF NOT EXISTS monday_tombstones (
+  monday_item_id TEXT PRIMARY KEY,
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.

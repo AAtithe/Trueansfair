@@ -42,3 +42,4 @@ What the founder asked for, in order. Key words quoted.
 38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
 39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
 40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
+41. "They would also like to have Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together. Check out the Monday website." Built as Projects (boards with table, kanban, timeline and dashboard views) and a two-way monday.com mirror linked by each member.

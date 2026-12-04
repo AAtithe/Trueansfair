@@ -5,10 +5,12 @@ import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
-  MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
+  MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft, BOARD_STATUS, BOARD_PRIORITY, GROUP_COLOURS,
   workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
 } from './domain.js';
 import { registerNotion } from './notion-routes.js';
+import { registerBoards } from './boards.js';
+import { SURVEY_CAMPAIGN } from '../public/playbook.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -31,13 +33,13 @@ export function parseTs(ts) {
   return new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z');
 }
 
-function toDate(value, field) {
+export function toDate(value, field) {
   if (value === null || value === '' || value === undefined) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(value).getTime())) fail(`${field} must be YYYY-MM-DD`);
   return value;
 }
 
-function toInt(value, field, { min, max, nullable = true } = {}) {
+export function toInt(value, field, { min, max, nullable = true } = {}) {
   if (value === null || value === '' || value === undefined) {
     if (nullable) return null;
     fail(`${field} is required`);
@@ -56,7 +58,7 @@ function toNum(value, field) {
   return n;
 }
 
-function toText(value, field, { required = false, max = 4000 } = {}) {
+export function toText(value, field, { required = false, max = 4000 } = {}) {
   if (value === null || value === undefined || String(value).trim() === '') {
     if (required) fail(`${field} is required`);
     return null;
@@ -72,7 +74,7 @@ function toUrl(value, field, opts) {
   return s;
 }
 
-function oneOf(value, allowed, field, fallback) {
+export function oneOf(value, allowed, field, fallback) {
   if (value === undefined || value === null || value === '') {
     if (fallback !== undefined) return fallback;
     fail(`${field} is required`);
@@ -201,6 +203,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
     legal_body_types: LEGAL_BODY_TYPES, legal_status: LEGAL_STATUS, legal_conclusions: LEGAL_CONCLUSIONS,
     message_status: MESSAGE_STATUS, message_kinds: MESSAGE_KINDS, message_channels: MESSAGE_CHANNELS, mail_enabled: mailer.enabled,
+    board_status: BOARD_STATUS, board_priority: BOARD_PRIORITY, group_colours: GROUP_COLOURS,
   }));
 
   // ----- team -----
@@ -1460,6 +1463,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   route('GET', '/api/session', () => ({ auth: Boolean(me()), user: me() && publicMember(me()) }));
 
   registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
+  registerBoards({ route, db, one, all, run, insert, tx, me, member, actor, adminOnly, fetch, playbookPlan: SURVEY_CAMPAIGN.plan });
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {

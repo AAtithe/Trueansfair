@@ -219,6 +219,8 @@ const routes = [
   [/^\/inbox$/, 'inbox', inboxView],
   [/^\/inbox\/(\d+)$/, 'inbox', inboxDetail],
   [/^\/tasks$/, 'tasks', tasks],
+  [/^\/projects$/, 'projects', projectsView],
+  [/^\/projects\/(\d+)$/, 'projects', boardView],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
   [/^\/evidence$/, 'evidence', evidenceView],
@@ -1245,6 +1247,334 @@ async function importExport() {
 }
 
 // ---------- boot ----------
+// ----- projects: Monday-style boards, mirrored to monday.com -----
+const BOARD_VIEWS = [['table', 'Main table'], ['kanban', 'Kanban'], ['timeline', 'Timeline'], ['dashboard', 'Dashboard']];
+const STATUS_ORDER = ['not_started', 'working_on_it', 'stuck', 'done'];
+const PRIORITY_ORDER = ['critical', 'high', 'medium', 'low'];
+const statusLabel = (s) => META.board_status?.[s] ?? cap(s);
+const priorityLabel = (p) => (p ? META.board_priority?.[p] ?? cap(p) : '');
+const statusPill = (s) => html`<span class="st-pill st-${s}">${statusLabel(s)}</span>`;
+const battery = (items) => {
+  const n = items.length || 1;
+  return html`<div class="battery" title="${join(STATUS_ORDER, (s) => `${statusLabel(s)}: ${items.filter((i) => i.status === s).length}. `)}">
+    ${join(STATUS_ORDER, (s) => { const c = items.filter((i) => i.status === s).length; return c ? html`<i class="st-${s}" style="width:${(c / n) * 100}%"></i>` : ''; })}</div>`;
+};
+const overdue = (i) => i.status !== 'done' && i.due_date && i.due_date < today();
+const mondayChip = (b) => (b.monday_board_id ? html`<span class="chip monday" title="Mirrored to monday.com board ${b.monday_board_id}">monday.com</span>` : '');
+let MONDAY_LINK = null;
+let SYNC_TIMER = null;
+
+async function projectsView() {
+  const [list, mine, mon] = await Promise.all([api('/api/boards'), api(`/api/my-work${whoQuery()}`), api(`/api/monday${whoQuery()}`)]);
+  MONDAY_LINK = mon.link;
+  view.innerHTML = html`
+    ${raw(pageHead('Projects', 'Boards for the work behind the campaign', 'Monday-style boards: groups, owners, status, priority and dates, viewed as a table, a kanban, a timeline or a dashboard. Any board can be mirrored to monday.com and kept in step both ways.', '<button class="btn" id="new-board">New board</button>'))}
+    <section class="grid g-2" style="margin-bottom:24px">
+      <article class="card">
+        <div class="card-head"><div><div class="eyebrow">My work</div><h2>${mine.length} open item${mine.length === 1 ? '' : 's'} assigned to you</h2></div></div>
+        ${mine.length ? html`<div class="table-wrap"><table><thead><tr><th>Item</th><th>Board</th><th>Status</th><th>Due</th></tr></thead><tbody>
+          ${join(mine.slice(0, 12), (i) => html`<tr class="row-link" data-href="#/projects/${i.board_id}?item=${i.id}"><td><span class="gdot g-${i.group_colour}"></span>${i.name}</td><td class="cell-sub">${i.board_name}, ${i.group_name}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtShort(i.due_date) : ''}</td></tr>`)}
+        </tbody></table></div>` : raw('<p class="empty">Nothing assigned to you. Items you own on any board show here.</p>')}
+      </article>
+      <article class="card">
+        <div class="eyebrow">monday.com</div>
+        ${MONDAY_LINK ? html`
+          <h2>Linked as ${MONDAY_LINK.monday_user_name ?? 'you'}</h2>
+          <p class="muted">${MONDAY_LINK.account_name ? `Account ${MONDAY_LINK.account_name}. ` : ''}Linked ${fmtDate(MONDAY_LINK.linked_at)}. Open a board and choose Mirror to monday.com, or attach a board you already have there.</p>
+          <button class="btn ghost" id="monday-unlink">Unlink</button>`
+        : html`
+          <h2>Not linked</h2>
+          <p class="muted">Link your own monday.com account to mirror boards there. Each member links their own; changes on monday.com are made in your name.</p>
+          <ol class="cell-sub">
+            <li>In monday.com: your avatar, Developers, My access tokens. Copy the personal API token.</li>
+            <li>Paste it here. It is checked with monday.com, stored in the CRM database and never shown again.</li>
+          </ol>
+          <form id="monday-token" class="form-grid" style="grid-template-columns:1fr auto;align-items:end">
+            <label class="field">Personal API token<input name="token" type="password" autocomplete="off" required></label>
+            <button class="btn">Link monday.com</button>
+          </form>`}
+        ${mon.links.length ? html`<p class="cell-sub" style="margin-top:12px">Linked: ${mon.links.map((l) => l.name).join(', ')}.</p>` : ''}
+      </article>
+    </section>
+    <section class="board-cards">
+      ${list.boards.length ? join(list.boards, (b) => html`
+        <article class="card board-card" data-href="#/projects/${b.id}">
+          <div class="card-head"><div><div class="eyebrow">${b.workstream ? META.workstreams[b.workstream]?.label ?? '' : 'Board'} ${mondayChip(b)}</div><h2>${b.name}</h2></div></div>
+          ${b.description ? html`<p class="muted">${b.description}</p>` : ''}
+          <div class="board-stats"><span><strong>${b.items}</strong> items</span><span><strong>${b.done}</strong> done</span><span><strong>${b.working}</strong> working</span>
+            <span class="${b.stuck ? 'harm-text' : ''}"><strong>${b.stuck}</strong> stuck</span><span class="${b.overdue ? 'harm-text' : ''}"><strong>${b.overdue}</strong> overdue</span></div>
+          <div class="battery big">${b.items ? join(STATUS_ORDER, (s) => { const c = { not_started: b.items - b.done - b.working - b.stuck, working_on_it: b.working, stuck: b.stuck, done: b.done }[s]; return c ? html`<i class="st-${s}" style="width:${(c / b.items) * 100}%"></i>` : ''; }) : ''}</div>
+          <p class="cell-sub">${b.owner_name ? `Owner ${b.owner_name}. ` : ''}Updated ${ago(b.updated_at)}.</p>
+        </article>`) : raw('<p class="empty card">No boards yet. Start with New board; the survey request plan template builds one from the playbook.</p>')}
+    </section>`;
+
+  $('#new-board').onclick = () => openModal(html`<h2>New board</h2><div class="form-grid">
+      <label class="field full">Name<input name="name" required maxlength="120"></label>
+      <label class="field full">Description<textarea name="description" rows="2"></textarea></label>
+      <label class="field">Start from<select name="template">${optionsFrom(list.templates, 'blank')}</select></label>
+      <label class="field">Workstream<select name="workstream"><option value="">None</option>${optionsFrom(META.workstreams, '', (w) => w.label)}</select></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(actingAs())}</select></label>
+    </div>${raw(modalFoot('Create board'))}`, async (d) => {
+    const b = await api('/api/boards', { method: 'POST', body: { ...d, created_by: actingAs() } });
+    location.hash = `#/projects/${b.id}`;
+  });
+  $('#monday-token')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { const r = await api('/api/monday/token', { method: 'POST', body: whoBody(formData(e.target)) }); toast(`monday.com linked as ${r.monday_user_name ?? 'you'}`); projectsView(); } catch (err) { toast(err.message, true); }
+  });
+  $('#monday-unlink')?.addEventListener('click', async () => {
+    if (!confirm('Unlink monday.com? Mirrored boards stay mirrored; another linked member can still sync them.')) return;
+    await api(`/api/monday/link${whoQuery()}`, { method: 'DELETE' });
+    toast('monday.com unlinked');
+    projectsView();
+  });
+}
+
+// Sync a mirrored board, repeating while writes remain. Quiet unless asked or something came in.
+async function mondaySync(boardId, { loud = false } = {}) {
+  const status = $('#monday-status');
+  if (status) status.textContent = 'Syncing with monday.com...';
+  let received = 0, last = null;
+  try {
+    for (let i = 0; i < 20; i++) {
+      last = await api(`/api/boards/${boardId}/monday/sync`, { method: 'POST', body: whoBody() });
+      received += last.pulled + last.created_here + last.removed_here;
+      if (!last.remaining) break;
+    }
+    if (status) status.textContent = `Synced just now: ${last.summary}.`;
+    if (loud) toast('In step with monday.com');
+    return received;
+  } catch (err) {
+    if (status) status.textContent = err.message;
+    if (loud) toast(err.message, true);
+    return 0;
+  }
+}
+// After an edit on a mirrored board, send it to monday.com a few seconds later.
+function queueSync(board) {
+  if (!board.monday_board_id || !MONDAY_LINK) return;
+  clearTimeout(SYNC_TIMER);
+  SYNC_TIMER = setTimeout(() => mondaySync(board.id), 3000);
+}
+
+async function boardView(params, id) {
+  const tab = BOARD_VIEWS.some(([k]) => k === params.get('view')) ? params.get('view') : 'table';
+  const [b, mon] = await Promise.all([api(`/api/boards/${id}`), MONDAY_LINK ? { link: MONDAY_LINK } : api(`/api/monday${whoQuery()}`)]);
+  MONDAY_LINK = mon.link;
+  const byGroup = (g) => b.items.filter((i) => i.group_id === g.id);
+  const patch = async (itemId, body, rerender = false) => {
+    try {
+      await api(`/api/board-items/${itemId}`, { method: 'PATCH', body: { ...body, updated_by: actingAs() } });
+      queueSync(b);
+      if (rerender) boardView(params, id);
+    } catch (err) { toast(err.message, true); boardView(params, id); }
+  };
+
+  const ownerSelect = (i) => html`<select class="cell-select" data-f="owner_id" data-id="${i.id}">${memberOptions(i.owner_id, '')}</select>`;
+  const statusSelect = (i) => html`<select class="cell-select st-cell st-${i.status}" data-f="status" data-id="${i.id}">${listOptions(STATUS_ORDER, i.status, statusLabel)}</select>`;
+  const prioritySelect = (i) => html`<select class="cell-select pr-cell pr-${i.priority ?? 'none'}" data-f="priority" data-id="${i.id}"><option value="">-</option>${listOptions(PRIORITY_ORDER, i.priority, priorityLabel)}</select>`;
+  const dateInput = (i, f) => html`<input type="date" class="cell-date ${f === 'due_date' && overdue(i) ? 'overdue' : ''}" data-f="${f}" data-id="${i.id}" value="${i[f] ?? ''}">`;
+
+  const tableView = () => join(b.groups, (g) => {
+    const items = byGroup(g);
+    return html`<section class="bgroup g-${g.colour}">
+      <header class="bgroup-head"><button class="bgroup-name" data-group="${g.id}" title="Rename, recolour or delete">${g.name}</button><span class="cell-sub">${items.length} item${items.length === 1 ? '' : 's'}</span></header>
+      <div class="table-wrap"><table class="btable"><colgroup><col><col style="width:130px"><col style="width:124px"><col style="width:96px"><col style="width:124px"><col style="width:124px"><col style="width:130px"><col style="width:84px"></colgroup><thead><tr><th>Item</th><th>Owner</th><th>Status</th><th>Priority</th><th>Start</th><th>Due</th><th>Stakeholder</th><th></th></tr></thead><tbody>
+        ${join(items, (i) => html`<tr data-item-row="${i.id}" draggable="true">
+          <td class="bname"><button class="link-btn" data-open="${i.id}">${i.name}</button></td>
+          <td>${ownerSelect(i)}</td><td class="st-td">${statusSelect(i)}</td><td>${prioritySelect(i)}</td>
+          <td>${dateInput(i, 'start_date')}</td><td>${dateInput(i, 'due_date')}</td>
+          <td class="cell-sub">${i.stakeholder_id ? raw(`<a href="#/stakeholders/${i.stakeholder_id}">${esc(i.stakeholder_name)}</a>`) : ''}</td>
+          <td><button class="link-btn cell-sub" data-open="${i.id}" title="Updates">${i.updates ? `${i.updates} update${i.updates === 1 ? '' : 's'}` : 'Open'}</button></td></tr>`)}
+        <tr class="add-row"><td colspan="8"><form class="add-item" data-group="${g.id}"><input name="name" placeholder="+ Add item" maxlength="300"></form></td></tr>
+      </tbody></table></div>
+      ${items.length ? battery(items) : ''}
+    </section>`;
+  });
+
+  const kanbanView = () => html`<div class="kanban">${join(STATUS_ORDER, (s) => {
+    const items = b.items.filter((i) => i.status === s);
+    return html`<section class="kcol" data-status="${s}"><header class="khead st-${s}">${statusLabel(s)} <span>${items.length}</span></header>
+      ${join(items, (i) => { const g = b.groups.find((x) => x.id === i.group_id); return html`<article class="kcard" draggable="true" data-kitem="${i.id}" data-open="${i.id}">
+        <div class="kcard-top"><span class="gdot g-${g?.colour}"></span><span class="cell-sub">${g?.name ?? ''}</span></div>
+        <strong>${i.name}</strong>
+        <div class="kcard-meta">${i.owner_name ? raw(`<span class="kav" title="${esc(i.owner_name)}">${esc(initials(i.owner_name))}</span>`) : ''}${i.priority ? raw(`<span class="pr-tag pr-${i.priority}">${esc(priorityLabel(i.priority))}</span>`) : ''}${i.due_date ? raw(`<span class="${overdue(i) ? 'overdue' : 'cell-sub'}">${esc(fmtShort(i.due_date))}</span>`) : ''}</div>
+      </article>`; })}</section>`;
+  })}</div>`;
+
+  const timelineView = () => {
+    const dated = b.items.filter((i) => i.start_date || i.due_date);
+    if (!dated.length) return raw('<p class="empty">No items have dates yet. Add a start or due date in the main table.</p>');
+    const day = 86400000;
+    const ds = dated.flatMap((i) => [i.start_date, i.due_date].filter(Boolean)).map((d) => Date.parse(d));
+    const from = Math.min(...ds, Date.parse(today())) - 3 * day, to = Math.max(...ds, Date.parse(today())) + 7 * day;
+    const span = to - from, x = (d) => ((Date.parse(d) - from) / span) * 100;
+    const months = [];
+    for (let d = new Date(from); d.getTime() <= to; d.setUTCDate(1), d.setUTCMonth(d.getUTCMonth() + 1)) months.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+    return html`<div class="timeline">
+      <div class="tl-scale">${join(months, (m) => html`<span style="left:${Math.max(0, x(m.toISOString().slice(0, 10)))}%">${m.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })}</span>`)}
+        <i class="tl-today" style="left:${x(today())}%" title="Today"></i></div>
+      ${join(b.groups.filter((g) => dated.some((i) => i.group_id === g.id)), (g) => html`<div class="tl-group g-${g.colour}"><div class="tl-gname">${g.name}</div>
+        ${join(dated.filter((i) => i.group_id === g.id), (i) => { const s = i.start_date ?? i.due_date, e = i.due_date ?? i.start_date; return html`<div class="tl-row">
+          <button class="tl-label link-btn" data-open="${i.id}">${i.name}</button>
+          <div class="tl-track"><i class="tl-today" style="left:${x(today())}%"></i><span class="tl-bar g-${g.colour} ${i.status === 'done' ? 'done' : ''}" style="left:${x(s)}%;width:${Math.max(x(e) + (100 * day) / span - x(s), 0.8)}%" title="${fmtDate(s)} to ${fmtDate(e)}, ${statusLabel(i.status)}"></span></div></div>`; })}
+      </div>`)}
+      ${b.items.length > dated.length ? html`<p class="cell-sub">${b.items.length - dated.length} item${b.items.length - dated.length === 1 ? ' has' : 's have'} no dates and ${b.items.length - dated.length === 1 ? 'is' : 'are'} not shown.</p>` : ''}
+    </div>`;
+  };
+
+  const dashboardView = () => {
+    const n = b.items.length;
+    const owners = [...new Set(b.items.map((i) => i.owner_name ?? 'Unassigned'))].sort();
+    return html`<div class="grid g-4" style="margin-bottom:18px">
+        ${join(STATUS_ORDER, (s) => html`<article class="card stat"><div class="eyebrow">${statusLabel(s)}</div><div class="stat-num"><span class="st-dot st-${s}"></span>${b.items.filter((i) => i.status === s).length}</div></article>`)}
+      </div>
+      <div class="grid g-2">
+        <article class="card"><div class="eyebrow">By group</div>${n ? join(b.groups, (g) => html`<div class="dash-row"><span><span class="gdot g-${g.colour}"></span>${g.name}</span><span class="cell-sub">${byGroup(g).filter((i) => i.status === 'done').length} of ${byGroup(g).length} done</span>${battery(byGroup(g))}</div>`) : raw('<p class="empty">No items yet.</p>')}</article>
+        <article class="card"><div class="eyebrow">Workload by owner</div>${n ? join(owners, (o) => { const mine = b.items.filter((i) => (i.owner_name ?? 'Unassigned') === o); return html`<div class="dash-row"><span>${o}</span><span class="cell-sub">${mine.filter((i) => i.status !== 'done').length} open, ${mine.filter(overdue).length} overdue</span>${battery(mine)}</div>`; }) : raw('<p class="empty">No items yet.</p>')}</article>
+      </div>
+      <article class="card" style="margin-top:18px"><div class="eyebrow">Overdue and stuck</div>
+        ${b.items.some((i) => overdue(i) || i.status === 'stuck') ? html`<div class="table-wrap"><table><tbody>${join(b.items.filter((i) => overdue(i) || i.status === 'stuck'), (i) => html`<tr class="row-link" data-open="${i.id}"><td>${i.name}</td><td>${i.owner_name ?? 'Unassigned'}</td><td>${statusPill(i.status)}</td><td class="${overdue(i) ? 'overdue' : ''}">${i.due_date ? fmtDate(i.due_date) : ''}</td></tr>`)}</tbody></table></div>` : raw('<p class="empty">Nothing overdue or stuck.</p>')}
+      </article>`;
+  };
+
+  const body = { table: tableView, kanban: kanbanView, timeline: timelineView, dashboard: dashboardView }[tab]();
+  view.innerHTML = html`
+    ${raw(pageHead('Projects', b.name, b.description ?? '', `<button class="btn ghost" id="board-edit">Edit board</button><button class="btn ghost" id="add-group">Add group</button><button class="btn" id="add-item">New item</button>`))}
+    <div class="board-bar">
+      <nav class="tabs">${join(BOARD_VIEWS, ([k, l]) => html`<a class="${k === tab ? 'active' : ''}" href="#/projects/${b.id}?view=${k}">${l}</a>`)}</nav>
+      <div class="monday-bar">
+        ${b.monday_board_id
+          ? html`${mondayChip(b)} <span class="cell-sub" id="monday-status">${b.monday_synced_at ? `Last sync ${ago(b.monday_synced_at)}: ${b.monday_sync_status ?? ''}` : b.monday_sync_status ?? ''}</span>
+              ${MONDAY_LINK ? raw('<button class="btn small" id="monday-sync">Sync now</button>') : raw('<span class="cell-sub">Link monday.com on Projects to sync.</span>')}
+              <button class="btn ghost small" id="monday-stop">Stop mirroring</button>`
+          : MONDAY_LINK ? raw('<button class="btn small ghost" id="monday-mirror">Mirror to monday.com</button>') : raw('<a class="cell-sub" href="#/projects">Link monday.com to mirror this board</a>')}
+      </div>
+    </div>
+    <div class="board-body">${body}</div>`;
+
+  // Inline edits.
+  view.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('change', () => {
+    if (el.dataset.f === 'status') el.className = `cell-select st-cell st-${el.value}`;
+    if (el.dataset.f === 'priority') el.className = `cell-select pr-cell pr-${el.value || 'none'}`;
+    patch(el.dataset.id, { [el.dataset.f]: el.value || null }, el.dataset.f === 'due_date' && tab !== 'table');
+  }));
+  view.querySelectorAll('.add-item').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = f.name.value.trim();
+    if (!name) return;
+    try { await api(`/api/boards/${b.id}/items`, { method: 'POST', body: { name, group_id: f.dataset.group, created_by: actingAs() } }); queueSync(b); await boardView(params, id); view.querySelector(`.add-item[data-group="${f.dataset.group}"] input`)?.focus(); } catch (err) { toast(err.message, true); }
+  }));
+  view.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); itemModal(b, Number(el.dataset.open), params, id); }));
+
+  // Drag rows between groups in the table; cards between statuses on the kanban.
+  view.querySelectorAll('[data-item-row], [data-kitem]').forEach((el) => el.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', el.dataset.itemRow ?? el.dataset.kitem)));
+  const dropZone = (el, field, value) => {
+    el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); const itemId = e.dataTransfer.getData('text/plain'); if (itemId) patch(itemId, { [field]: value }, true); });
+  };
+  view.querySelectorAll('.bgroup').forEach((el) => dropZone(el, 'group_id', el.querySelector('[data-group]').dataset.group));
+  view.querySelectorAll('.kcol').forEach((el) => dropZone(el, 'status', el.dataset.status));
+
+  view.querySelectorAll('.bgroup-name').forEach((btn) => btn.addEventListener('click', () => {
+    const g = b.groups.find((x) => x.id === Number(btn.dataset.group));
+    openModal(html`<h2>Group</h2><div class="form-grid">
+        <label class="field">Name<input name="name" required value="${g.name}"></label>
+        <label class="field">Colour<select name="colour">${listOptions(META.group_colours, g.colour, cap)}</select></label>
+      </div><p class="cell-sub">To delete a group, move or delete its items first.</p>
+      <div class="foot"><button class="btn danger" value="delete" type="button" id="group-delete">Delete group</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Save</button></div>`, async (d) => {
+      await api(`/api/board-groups/${g.id}`, { method: 'PATCH', body: d });
+      queueSync(b);
+      boardView(params, id);
+    }, (form) => form.querySelector('#group-delete').addEventListener('click', async () => {
+      try { await api(`/api/board-groups/${g.id}`, { method: 'DELETE' }); $('#modal').close(); boardView(params, id); } catch (err) { toast(err.message, true); }
+    }));
+  }));
+
+  $('#add-group').onclick = () => openModal(html`<h2>Add group</h2><div class="form-grid">
+      <label class="field">Name<input name="name" required maxlength="120"></label>
+      <label class="field">Colour<select name="colour">${listOptions(META.group_colours, META.group_colours[b.groups.length % META.group_colours.length], cap)}</select></label>
+    </div>${raw(modalFoot('Add group'))}`, async (d) => { await api(`/api/boards/${b.id}/groups`, { method: 'POST', body: d }); queueSync(b); boardView(params, id); });
+  $('#add-item').onclick = () => itemModal(b, null, params, id);
+  $('#board-edit').onclick = () => openModal(html`<h2>Edit board</h2><div class="form-grid">
+      <label class="field full">Name<input name="name" required value="${b.name}"></label>
+      <label class="field full">Description<textarea name="description" rows="2">${b.description ?? ''}</textarea></label>
+      <label class="field">Workstream<select name="workstream"><option value="">None</option>${optionsFrom(META.workstreams, b.workstream ?? '', (w) => w.label)}</select></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(b.owner_id)}</select></label>
+    </div>
+    <div class="foot">${raw(!SESSION.auth || SESSION.user?.is_admin ? '<button class="btn danger" type="button" id="board-archive">Archive board</button>' : '')}<button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  async (d) => { await api(`/api/boards/${b.id}`, { method: 'PATCH', body: d }); boardView(params, id); },
+  (form) => form.querySelector('#board-archive')?.addEventListener('click', async () => {
+    if (!confirm('Archive this board? It leaves Projects. A monday.com mirror is not touched.')) return;
+    await api(`/api/boards/${b.id}`, { method: 'DELETE' }); $('#modal').close(); location.hash = '#/projects';
+  }));
+
+  $('#monday-mirror')?.addEventListener('click', () => openModal(html`<h2>Mirror to monday.com</h2>
+    <p class="muted">The CRM keeps this board and a monday.com board in step: items, groups, status, owner, priority, dates and notes, both ways. Owners are matched on email address. The later change wins when both sides changed the same item.</p>
+    <div class="form-grid">
+      <label class="field full">Existing monday.com board (optional)<input name="monday_board_id" placeholder="Board link or id. Leave blank to create a new board."></label>
+      <label class="field">New board visibility<select name="kind"><option value="public">Main (whole account)</option><option value="private">Private</option><option value="share">Shareable</option></select></label>
+    </div>${raw(modalFoot('Mirror'))}`, async (d) => {
+    const r = await api(`/api/boards/${b.id}/monday`, { method: 'POST', body: whoBody(d) });
+    toast(`Mirrored: ${r.summary}`);
+    if (r.remaining) await mondaySync(b.id);
+    boardView(params, id);
+  }));
+  $('#monday-sync')?.addEventListener('click', async (e) => { e.currentTarget.disabled = true; await mondaySync(b.id, { loud: true }); boardView(params, id); });
+  $('#monday-stop')?.addEventListener('click', async () => {
+    if (!confirm('Stop mirroring? Both boards stay as they are; they just stop syncing.')) return;
+    await api(`/api/boards/${b.id}/monday`, { method: 'DELETE' }); toast('Mirroring stopped'); boardView(params, id);
+  });
+
+  if (params.get('item')) { const itemId = Number(params.get('item')); history.replaceState(null, '', `#/projects/${b.id}`); itemModal(b, itemId, new URLSearchParams(), id); }
+  // Opening a mirrored board pulls monday.com changes in first.
+  if (b.monday_board_id && MONDAY_LINK && !params.get('synced')) {
+    const got = await mondaySync(b.id);
+    if (got && location.hash.startsWith(`#/projects/${b.id}`)) { const p = new URLSearchParams(params); p.set('synced', '1'); boardView(p, id); }
+  }
+}
+
+let STAKEHOLDER_LIST = null;
+async function itemModal(b, itemId, params, boardId) {
+  const i = itemId ? await api(`/api/board-items/${itemId}`) : { name: '', status: 'not_started', group_id: b.groups[0]?.id, updates_list: [] };
+  STAKEHOLDER_LIST ??= (await api('/api/stakeholders')).map((s) => ({ id: s.id, name: s.name })).sort((a, c) => a.name.localeCompare(c.name));
+  openModal(html`<h2>${itemId ? 'Item' : 'New item'}</h2>
+    <div class="form-grid">
+      <label class="field full">Name<input name="name" required maxlength="300" value="${i.name}"></label>
+      <label class="field">Group<select name="group_id">${raw(b.groups.map((g) => `<option value="${g.id}" ${g.id === i.group_id ? 'selected' : ''}>${esc(g.name)}</option>`).join(''))}</select></label>
+      <label class="field">Status<select name="status">${listOptions(STATUS_ORDER, i.status, statusLabel)}</select></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(i.owner_id)}</select></label>
+      <label class="field">Priority<select name="priority"><option value="">None</option>${listOptions(PRIORITY_ORDER, i.priority, priorityLabel)}</select></label>
+      <label class="field">Start<input type="date" name="start_date" value="${i.start_date ?? ''}"></label>
+      <label class="field">Due<input type="date" name="due_date" value="${i.due_date ?? ''}"></label>
+      <label class="field full">Stakeholder<select name="stakeholder_id"><option value="">None</option>${raw(STAKEHOLDER_LIST.map((s) => `<option value="${s.id}" ${s.id === i.stakeholder_id ? 'selected' : ''}>${esc(s.name)}</option>`).join(''))}</select></label>
+      <label class="field full">Notes<textarea name="notes" rows="3">${i.notes ?? ''}</textarea></label>
+    </div>
+    ${itemId ? html`<div class="updates">
+      <div class="eyebrow">Updates</div>
+      <div class="update-new"><textarea id="update-body" rows="2" placeholder="Write an update. ${SESSION.user ? `Posted as ${SESSION.user.name}.` : ''}"></textarea><button class="btn small" type="button" id="update-post">Post</button></div>
+      ${i.updates_list.length ? join(i.updates_list, (u) => html`<div class="update"><div class="cell-sub"><strong>${u.member_name ?? (/monday\.com/.test(u.body) ? 'monday.com' : 'System')}</strong> ${ago(u.created_at)}</div><div>${u.body}</div></div>`) : raw('<p class="cell-sub">No updates yet.</p>')}
+    </div>` : ''}
+    <div class="foot">${itemId ? raw('<button class="btn danger" type="button" id="item-delete">Delete</button>') : ''}<button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">${itemId ? 'Save' : 'Add item'}</button></div>`,
+  async (d) => {
+    if (itemId) await api(`/api/board-items/${itemId}`, { method: 'PATCH', body: { ...d, updated_by: actingAs() } });
+    else await api(`/api/boards/${b.id}/items`, { method: 'POST', body: { ...d, created_by: actingAs() } });
+    queueSync(b);
+    boardView(params, boardId);
+  }, (form) => {
+    form.querySelector('#update-post')?.addEventListener('click', async () => {
+      const text = form.querySelector('#update-body').value.trim();
+      if (!text) return;
+      try { await api(`/api/board-items/${itemId}/updates`, { method: 'POST', body: whoBody({ body: text }) }); $('#modal').close(); itemModal(b, itemId, params, boardId); } catch (err) { toast(err.message, true); }
+    });
+    form.querySelector('#item-delete')?.addEventListener('click', async () => {
+      if (!confirm(`Delete "${i.name}"?${b.monday_board_id ? ' It will be archived on monday.com at the next sync.' : ''}`)) return;
+      await api(`/api/board-items/${itemId}`, { method: 'DELETE' }); $('#modal').close(); queueSync(b); boardView(params, boardId);
+    });
+  });
+}
+
 async function loadTeam() {
   TEAM = await api('/api/team');
   if (SESSION.user) return;

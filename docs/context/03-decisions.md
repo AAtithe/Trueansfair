@@ -2,6 +2,19 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Projects and monday.com)
+
+- Founder: "Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together". Read as two things: Monday-style boards inside the CRM, and a two-way mirror to the team's monday.com so either can be used. Inference, not confirmed; see open questions.
+- Boards live in the CRM, with monday.com as a mirror, not the other way round. Why: the CRM's controls, stakeholder links and assistant only work on data held here; the campaign keeps working if monday.com is not used.
+- Same pattern as Notion: each member links their own monday.com with a personal API token, entered in the app, never in Vercel. Writes on monday.com are made in the syncing member's name. Cost: the token sits in Neon, never returned by the API.
+- Personal API token, not a monday.com marketplace app with OAuth. Why: no app registration or review needed; it works today. OAuth can follow if the team grows.
+- Sync on open, after edits and on demand, not monday.com webhooks. Why: webhooks need a public open route with its own secret and challenge handling; polling at use is enough for a small team. What it rules out: a change made on monday.com shows here only when someone opens or syncs the board.
+- Conflict rule: changed on one side, that side wins; changed on both, the later change wins. Local changes are tracked by a revision counter, so two edits in the same second are not missed.
+- Deleted on monday.com removes the item here only if it is unchanged here since the last sync; otherwise it is sent back. Why: a deletion should not silently discard work done in the CRM.
+- Owners match on email address. Someone on monday.com who is not on the team leaves the CRM owner as it is; a CRM owner with no monday.com account leaves the monday.com person as it is.
+- Templates build only from text already in the record (the playbook plan). Why: rule 4, never invent owners, dates or figures.
+- The assistant may add and update items, not delete, archive, mirror or sync. Why: the mirror writes to an external system in a member's name; that stays a human act.
+
 ## 4 December 2026 (release of assistant and Notion)
 
 - Mail (Microsoft 365) reached production first as schema version 7, so the Notion tables become version 8. Why: a version number already live cannot be reused; production at 7 would otherwise skip the Notion tables.
