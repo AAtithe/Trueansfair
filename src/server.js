@@ -51,7 +51,9 @@ async function readBody(req) {
 // Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
 // The mail service endpoints check their own secrets (src/api.js). The Notion callback is where Notion
 // returns the browser after linking; a one-time state proves who started it.
-const OPEN = new Set(['/api/health', '/api/mail/notify', '/api/mail/cron', '/api/notion/callback']);
+// Meetings: the inbound webhook checks the member's webhook key, the cron checks CRON_SECRET, and the
+// Google callback carries a one-time state.
+const OPEN = new Set(['/api/health', '/api/mail/notify', '/api/mail/cron', '/api/notion/callback', '/api/meetings/inbound', '/api/meetings/cron', '/api/meetings/callback']);
 
 export function makeHandler(db, { auth = createAuth(), fetch, assistant = createAssistant({ fetch }) } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.

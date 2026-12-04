@@ -57,3 +57,6 @@ What the founder asked for, in order. Key words quoted.
 53. "push it to production" (the second-admin record).
 54. Mobile overhaul from 51 built and shipped as 0.15.1; `main` retirement left to the founder (this session cannot delete branches).
 55. "the response doesnt come back in text box, run playwright and test it again, must look much better". Fixed and restyled as 0.15.2, tested end to end in Playwright on phone and desktop with a stand-in model.
+56. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
+57. "Raise PR, test, then merge when all passes". Production had moved on to Projects at schema version 10, so meetings became schema version 11 and release 0.16.0; meetings closed to guests, as the inbox and Notion library are.
+58. "Merge to main". `main` is retired by decision 54 and production is `claude/jolly-fermat-ql8lsc`, the repository default, so meetings (PR #5) merges there.

@@ -18,6 +18,9 @@
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
+- Meetings (0.15.0): which tools the team actually use, so set-up starts there. Each needs a person: Fireflies and Granola keys per member (Granola's API needs a Business or Enterprise plan, per its docs; not checked against the firm's plan); a Zoom admin to create the Server-to-Server app; a Microsoft 365 admin to add the Teams permissions and access policy; a Google Workspace admin to create the OAuth client; a Recall.ai key for the bot (which workspace, region and plan to use: not checked).
+- Recording consent: recording and transcribing a call is processing of personal data. Confirm the campaign's line (tell participants at the start; the bot shows its name) and whether a privacy notice to stakeholders is needed.
+- Unverified against a live account (built from the vendors' documentation on 4 December 2026, tested against stand-ins): that Zoom's account token downloads transcript files; that Teams Copilot notes are readable with application permission on a single meeting; Google refresh-token lifetime while the OAuth app is in testing; Recall.ai auth header wording.
 
 ## Go live (from 4 December 2026)
 
