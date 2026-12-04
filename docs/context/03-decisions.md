@@ -1,0 +1,146 @@
+# Decisions
+
+Newest first. Each says what was decided, why, and what it rules out.
+
+## 4 December 2026 (sign-in fixes)
+
+- Previews refuse to upgrade an existing database. Why: it removes the outage risk in code, without waiting on a dashboard setting. Cost: a preview with a schema change fails to build until that change is released to production.
+- Not done: having the proxy send a localhost origin so Neon Auth accepts sign-in without the domain on its list. It works technically but defeats a security control the provider put there; the right fix is the trusted-domain entry.
+- Founder declined to give a Neon API key. The trusted domain stays a one-off console step.
+
+## 4 December 2026 (messaging in and out of the app)
+
+- Reverses "the CRM does not send email" from earlier today, on the founder's instruction. What made that decision right still holds and is kept: every message goes from a named person's own mailbox (Microsoft 365, not a bulk sending service), and a human reads it before it goes (only a message marked ready can be sent).
+- Microsoft 365 through Graph, not a sending service such as Postmark or Resend. Why: the firm already runs on Microsoft 365; mail from the member's own mailbox lands as a personal note, sits in their Sent Items, and replies come back to them. A sending service would need a new domain set up and would read as bulk mail to a chief executive's assistant.
+- Application permissions, limited by Exchange to the campaign mailboxes. Why: one admin consent instead of each member connecting their mailbox; the Exchange scope stops the app reaching anyone else's mail.
+- The app keeps only campaign mail from an inbox: messages on a thread it sent, or from an address already in the CRM. Why: reading a mailbox is a privacy risk; storing only what the campaign needs keeps it proportionate under UK GDPR.
+- A reply is logged as "conversation held" automatically, then a person records what it means. Why: the engagement is recorded at once and the follow-ups stop, but only a person can tell "interested" from a polite no.
+- Rules out: sending as another member, sending a draft without the ready step, and follow-ups after a reply.
+
+## 4 December 2026 (Pending messages)
+
+- Drafts stay in `docs/drafts` as the source of truth and are loaded into the CRM, not written there. Why: the repository keeps the reasoning, sources and history; the CRM is where the team works the queue. Edits made in the CRM are kept and never overwritten by a deploy.
+- The CRM does not send email. The team sends from their own mailbox and marks it sent. Why: a note to a chief executive must come from a named person's address, and the campaign has no sending domain set up. It also keeps a human check on every message before it goes.
+- A message with unfilled brackets cannot be marked ready or sent. Why: a "[Name]" reaching a chief executive costs the relationship; the control is cheap.
+- Marking sent drives the follow-up sequence in `docs/drafts/follow-ups.md` automatically, and a logged reply stops it. Why: the sequence only works if nobody has to remember it, and nothing is worse than a chaser after a reply.
+- Rules out: deleting a sent message, editing what was sent, and letters chased on the email cadence.
+
+## 4 December 2026 (follow-ups)
+
+- Every follow-up adds one new thing: a signatory first, then a second line in the fund's own words, then a relevant development. No "just checking in".
+- Two contacts to the chief executive, then switch to the working-level contact and close the loop with a revisit date. Why: a third chase to a chief executive loses the fund; the person who does the work usually wins it.
+- Silence is not a decline: the CRM stage stays "contacted" with a revisit date; only a clear no is "Declined".
+- Japan and Korea get 15 working days between contacts and letters; GIC and NBIM get one follow-up only.
+- Allianz: one chase to Thallinger on 15 December, none after 23 December; from 12 January a fresh note to Tomas Kunzmann, not framed as a follow-up.
+- If UN DESA has not introduced by 15 January 2027, tier 1 goes direct and UN DESA is told the same day.
+
+## 4 December 2026 (tier 3 notes)
+
+- Tier 3 notes are modular: a fund-specific opening in its own words, a common core identical across funds, and a fund-specific close. Why: cold notes survive only on the recipient's own words, and funds that compare notes should find the same request and figures.
+- Three waves from 1 February 2027: UK first (survey country, strongest fit, shared regulator), then North America and Europe, then Asia-Pacific and Brazil (translations, formal letters).
+- Caisse des Depots and FRR get one note to Olivier Sichel asking for two signatures.
+- NBIM is offered an alternative: its own letter to the IFRS Foundation supporting the survey. GIC is asked for its view, not a signature.
+- Pools are asked for advice on whether they can sign, not assumed to sign for partner funds.
+
+## 4 December 2026 (sign-in)
+
+- After the outage: a schema change goes to production straight after its preview, until preview deployments get their own Neon branch. Why: preview and production share one database, so a preview upgrade is a production upgrade.
+
+- Neon Auth, already provisioned with the database, over a separate provider. Why: no new vendor, users sit in the same Neon project, and no client library is needed.
+- Same-origin proxy (`/api/auth/*` to Neon Auth) rather than the browser calling Neon Auth directly. Why: a cross-site session cookie is blocked by Safari and increasingly by Chrome; a first-party cookie is not.
+- The API trusts only a signed token checked against Neon Auth's public keys, never a user id from the browser. Why: the verifier and legal controls are worthless if anyone can claim to be someone else.
+- Neon account does not equal access. Access needs a verified email that an admin has put on the team, bound to one Neon account on first sign-in. Why: Neon sign-up is open; without the binding, anyone who registers a teammate's address first walks in.
+- Email verification is required by the app, whatever the Neon setting. Why: an unverified email proves nothing about who is signing in.
+- First admin by first verified sign-in while no admin exists, not by an email in Vercel settings. Why: keeps the founder's address out of third-party configuration. The cost is a short window after deploy; the founder closes it by signing in first.
+- Admin-only actions are those that change who has access, move data in or out in bulk, delete records, or make a public claim (milestone done, regulator raised). Day-to-day logging stays open to every member.
+- Fail closed on Vercel: no Neon Auth configuration means no data, not open access.
+
+
+## 4 December 2026 (tier 2 notes)
+
+- Tier 2 goes direct from 19 January 2027, after the tier 1 deadline, so each note can name tier 1 signatories. Do not hold past end of January.
+- For funds outside the eight survey countries (GPIF, AP7, La Caisse), the gap is the argument: their own investors have not been asked. Never imply a country was surveyed when it was not.
+- La Caisse: the ask takes no position on materiality. If it says it only wants financially material information, the survey will show that.
+- GPIF: letter as well as email, Japanese translation offered, 30 minutes; route through the ISSB Investor Advisory Group if anyone can introduce.
+
+## 4 December 2026 (Ekvall note)
+
+- Lead with consistency, not principle: AP4's policy already advocates "transparent and suitable reporting" from "all pertinent parties" and commits it to influencing policymakers. The request applies AP4's own policy to the accounts.
+- Same sequencing as Aviva, CalPERS and ABP: follow-up to a UN DESA introduction, or direct if none by 15 January 2027.
+- The wider Swedish route (AP2, AP3, AP7) is raised on a call only. The reported procurement fine is not mentioned; it is a reason to keep the ask to evidence.
+
+## 4 December 2026 (ABP notes)
+
+- No note to Wuijster as APG: he left on 1 March 2026. The target was always ABP, so the main note goes to Harmen van Wijnen with a handover to Herman Bril. Wuijster gets a short advice note at Anthos, because he held APG's GISD seat and knows the people. Anthos is not asked to sign.
+- ABP is pitched on risk and return, its own second sentence ("stand a greater risk"), not on values. Why: 2026 commentary reads Bril's arrival as a turn towards returns.
+- Ask UN DESA whether it knows Bril from his UN Joint Staff Pension Fund years: possibly a warmer route than the chair.
+
+## 4 December 2026 (Frost note)
+
+- Same sequencing as Aviva: follow-up to the UN DESA introduction, or direct if none by 15 January 2027.
+- Lead with her July 2026 SEC letter: weaker disclosure shifts "the financial burden directly onto investors". Unpriced harm is the same shift, one level down. Why: it is her signed position, fully read, and in fiduciary language that survives US anti-ESG politics.
+- The 2015 IASB letter is cited as a fact only, because it could not be read. The 2020 "too much of a U.S.-focus" line is held for the call until verified.
+- Ask her for the handover to her own staff; do not go around her to the named contact.
+
+## 4 December 2026 (Blanc note)
+
+- The Blanc note waits behind the UN DESA introduction. It becomes the follow-up if UN DESA introduces us, or goes direct if there is no introduction by 15 January 2027. Why: there is no deadline at Aviva, unlike Allianz, and two unconnected approaches to one chief executive look disorganised.
+- Lead with her BBC warning on uninsurable homes and Aviva's own flood research: a cost created by one party, carried by others, absent from the creator's accounts. Leave out the 115,000 homes figure because the Government disputes it.
+- The Transition Plan Taskforce is framed as proof that market information can be specified; the survey asks the same question one level earlier.
+- Aviva plc signs, not Aviva Investors. Asking her to raise the survey with the FCA or the UK Endorsement Board happens on a call only.
+
+## 4 December 2026 (hosting and database)
+
+- Host on Vercel with Neon Postgres, London region for both. Founder set up Neon inside Vercel. Chosen over SQLite on a persistent disk because Neon Auth is already provisioned, which gives named sign-in for the verifier and legal controls.
+- Driver: `pg` over the pooled connection, not the Neon HTTP driver. Why: real transactions are needed for the stage, history and task writes.
+- Tests and local runs use PGlite, not a second SQLite path. Why: one SQL dialect, so a test that passes is evidence the production query works.
+- Timestamps stay as UTC text in the same format as before. Why: no change to the API, the front end or the date logic; moving to timestamptz is a later, separate change.
+- The zero-dependency rule ends here: `pg` at runtime, PGlite for development. Accepted because a Postgres client is not something to hand-write.
+- Each Vercel build loads reference data into an empty database, never demo records. Why: the live database starts with the campaign's research and nothing fictional.
+- Anchor research flows to the live database only for untouched entries. Why: research keeps improving the long list, but once someone owns or contacts an organisation, the record is theirs.
+- Schema version 4 is the first Postgres schema. SQLite versions 1 to 3 held only demo and reference data, which the seed recreates, so no data migration from SQLite is needed.
+
+## 4 December 2026 (Thallinger note)
+
+- Approach Thallinger directly in December, in parallel with the UN DESA route to Bate, not instead of it. Why: he is the only senior Allianz voice on record and leaves on 31 December; waiting for a chief executive introduction loses him.
+- Open with his own verified Die Zeit words. The unverified 2025 post is not used.
+- One ask: 20 minutes before year end. The real aims are internal sponsorship of the signature and a named handover (Kunzmann or Subran); his post-departure voice is raised only on a call.
+- No mention of paragraph 1.3. The first ask is evidence.
+
+## 4 December 2026 (UN DESA request)
+
+- Ask UN DESA for introductions, not endorsement, and keep the paragraph 1.3 amendment out of the notes. Why: a UN body can back research into user needs far more easily than a standards change, and a first ask about evidence lowers the bar for each chief executive.
+- Anchor the request in GISD's own 2020 recommendation (G20 to call on the IASB and FASB to integrate sustainability into accounting standards), so it reads as the Alliance's next step rather than ours.
+- Double opt-in: forwardable notes under 150 words, so UN DESA writes nothing itself.
+
+## 4 December 2026 (anchor list)
+
+- Anchor long list is tiered before it is scored: current GISD asset owners first, former GISD asset owners second, because access through UN DESA outweighs fit on paper. Founder's instruction.
+- ABP is the target, not APG: APG holds the GISD seat but manages ABP's money; only the asset owner can sign as one.
+- Allianz and Aviva count as asset owners (insurance balance sheets) and also feed the insurer workstream.
+- ISSB Investor Advisory Group membership scores access 3, the same as former GISD, because it is a direct channel into the IFRS Foundation.
+- Score = 2 x fit + access + jurisdiction weight. Fit counts double because a signature from an owner with no public stance on externalities will not persuade the IASB.
+
+## 4 December 2026 (later)
+
+- Ipsos remains the research partner for any rerun or expansion, whoever commissions it. Why: continuity of method makes every new wave comparable with the first.
+- Fallback route: if regulators do not pick up the survey, expand it country by country with Ipsos, self-funded by countries or partners. Run a second wave in parallel now rather than waiting, because new country data strengthens the ask and the fallback is already moving if the answer is no. Decision point 31 December 2027.
+- GISD Alliance is approached through UN DESA, which sits on the steering group, before any cold approach to members.
+- With no anchor asset owners, the first job is a ranked long list of 30, not outreach.
+
+## 4 December 2026
+
+- The headline ask is the survey request, not the paragraph 1.3 amendment. Why: asking for evidence is a low-cost yes for investors anxious about transition; it builds the signatory base; it targets the Board's own paragraph 1.8 test. Rules out leading investor conversations with the full amendment.
+- The IFRS Foundation is the commissioner, IOSCO the supporter. The Financial Stability Board is approached as a supporter only. Why: one owner of paragraph 1.8, one clear ask.
+- Investor targets: 25 signatories and $2,000bn by 31 March 2027, ahead of the Request for Information. Replaces the earlier $1,000bn investor letter. Targets are working numbers for the founder to confirm.
+- Investor networks are recorded as stakeholders (segment Investor network) with no fabricated activity.
+- Trueblood: frame as the report's own admission that user needs were unknown, not as an attack on the nine men. Use "elite", not "middle class": the members were the profession's senior figures.
+- Survey: lead with the 70% information finding, not the 35% expectation finding. Use the eight-country limit as the reason for the broader survey.
+- Legal route: a regulator is marked as put on notice only where a final opinion concludes a breach is arguable (enforced in the API). Audit regulators are the sharper target.
+- Knowledge is kept in the repository (`CLAUDE.md`, `docs/context/`, `CHANGELOG.md`), updated in every commit.
+
+## Earlier
+
+- The campaign is built around one goal (paragraph 1.3) with seven workstreams and one stage ladder, after the founder said the first build was over-focused on voluntary business action.
+- "Acted" requires evidence and verification by someone other than the owner. Milestones close only with evidence.
+- A weekly watch agent tracks IFRS and IOSCO developments rather than relying on memory.

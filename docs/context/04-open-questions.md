@@ -1,0 +1,61 @@
+# Open questions
+
+## Needed from the founder
+
+- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
+- Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
+- Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
+- Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
+- The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
+- Allianz: check Thallinger's March 2025 LinkedIn post against the original before quoting.
+- Aviva: check Blanc's "for sure" fragment against the BBC Big Boss Interview (29 September 2026) and the "one in nine" figure against Aviva's release of 18 February 2026, before sending the Blanc note.
+- CalPERS: read the 2015 Conceptual Framework letter (the site refused automated download) and confirm whether the 31 December 2020 letter to the IFRS Foundation says the Framework "retains too much of a U.S.-focus".
+- ABP: confirm van Wijnen and Bril in post on abp.nl; who now represents APG on the GISD Alliance; whether the UN DESA contact knows Bril.
+- AP4: who runs the Swedish Investors for Sustainable Development seat on the GISD Alliance, and whether it reaches the other Swedish funds.
+- Tier 2: AP7's GISD membership from a primary source; La Caisse's membership end date; Aware Super CIO (Simon Warner from December 2025) on the page; whether anyone can introduce us to GPIF through the ISSB Investor Advisory Group.
+- Tier 3: whether an LGPS pool can sign for its partner funds; FRR executive board on the official page; whether NZ Super's chief executive is stepping down; CalSTRS letters to the IFRS Foundation (2020, 2021, 2023); Adam Matthews still at the Church of England Pensions Board; Railpen's CIO.
+- Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
+- Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
+- The rest of an earlier cut-off message: "Does undermine the principle of".
+
+## Go live (from 4 December 2026)
+
+- Move the Vercel project and the Neon database from the founder's personal Vercel team to the Williams Stanley team. Vercel's Hobby plan is for non-commercial use, and campaign records should not sit in a personal account. Not yet confirmed which plan the personal team is on.
+- Preview and production deployments share one Neon database. Turn on Neon preview branches, or a preview deployment can change live data.
+- Production deploys from branch `claude/jolly-fermat-ql8lsc`; every push to it goes live, including the weekly watch task. Pick the production branch deliberately.
+- Neon free plan: confirm the restore window, and test one restore.
+- Neon Auth trusted domain: confirmed needed. First sign-in on 4 December 2026 failed with "Invalid origin": Neon Auth only accepts sign-in and sign-up from origins on its trusted-domain list (localhost is pre-approved). Confirmed by test on 4 December 2026: production origin gets INVALID_ORIGIN, localhost is accepted. Founder to add `https://trueandfair.vercel.app` in the Neon console, Auth, Configuration, Domains. Source: https://neon.com/docs/auth/troubleshooting and https://neon.com/docs/auth/guides/configure-domains. Also turn on email and password sign-up, and verify at sign-up with verification codes.
+- Neon preview branches: founder asked to turn them on (4 December 2026). Done in Vercel, not by API: Storage, neon-charcoal-ocean, Projects, menu next to trueandfair, Update Project Connection, tick Preview under Create database branch for deployment. Previews then get their own database branch and their own Neon Auth, and preview URLs are trusted automatically. Source: https://neon.com/docs/guides/vercel-native-integration-previews. Not yet confirmed done. Until then, previews refuse to upgrade the database (0.9.3); once on, set ALLOW_PREVIEW_MIGRATIONS=1 for Preview.
+- First admin: the first verified sign-in after the 0.9.0 deploy becomes admin. The founder signs in first, then adds the team by email on the Team screen.
+- Password reset is not built. A member who forgets their password needs it reset in the Neon console until it is.
+- Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
+- Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
+- UK GDPR: legitimate interests assessment, privacy notice, retention rule, data processing agreements with Vercel and Neon.
+
+## Resolved
+
+- First live sign-in: the founder signed up, verified by emailed code and became admin on 4 December 2026. The full Neon Auth flow (sign-up, code, token check against the JWKS) works in production.
+
+- Neon Auth trusted domain added by the founder on 4 December 2026 (Better Auth, Configuration, Domains, branch main). Retest: a sign-in from `https://trueandfair.vercel.app` now reaches the password check (401 for an unknown account) instead of INVALID_ORIGIN.
+
+- Sign-in live in production from 4 December 2026 (commit 8abd5e9). Production was down from about 17:45 to 17:51 UTC: the preview build of the sign-in branch upgraded the shared database to schema 5, and the version 4 production build refused it (a production build of b7711a5 also failed at seed). Fixed by deploying the sign-in build. Health returns 200 with sign-in on, the API returns 401 without a token, and the sign-in proxy reaches Neon Auth.
+- Preview and production still share one database. Until Neon preview branches are on, any schema change must go to production in the same hour as its preview, or be held off the preview branch.
+
+- Live on Postgres: production (`trueandfair.vercel.app`) deployed from commit 850cb7d on 4 December 2026. Health check, every read route and the CSV export return 200 from London against Neon, with no runtime errors. Writes are proven by the test suite and locally, not yet by a real entry in production.
+
+- Neon region: London (lhr1), confirmed from the Vercel store record (4 December 2026).
+
+- Route into GISD: UN DESA hosts the Alliance and sits on the steering group (4 December 2026).
+- First survey: funded by two campaign funders, run by Ipsos. Ipsos continues as research partner (4 December 2026).
+
+## To verify
+
+- Paragraph 1.8 wording against the 2018 Framework text.
+- Whether FASB SFAC 1 (1978) dropped Trueblood objective 12 entirely.
+- Birth years of the Trueblood members other than Cyert and Edwards.
+- Exact month of the 2027 Request for Information.
+- Full Monitoring Board membership from a primary source.
+- Governance seats for India, Singapore, Colombia, Spain.
+- Statutory remit wording for the five mapped regulators (counsel) and for the other 33.
+- Publication year of The Accounting Paradox.

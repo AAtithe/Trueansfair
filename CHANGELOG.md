@@ -1,0 +1,144 @@
+# Changelog
+
+Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
+
+## 0.11.0 (4 December 2026): messaging in and out of the app
+
+- Send now: a message marked ready goes from the signed-in member's own Microsoft 365 mailbox (Microsoft Graph). Follow-ups 1 and 2 go as replies on the original thread. On success the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted, carrying the address and attachments forward.
+- Each message has To, Cc and attachments. A message that says something is attached cannot be sent without one. Opted-out contacts are refused. A send is claimed first so it cannot go twice; a failure returns the message to ready with the reason.
+- Replies screen: replies are picked up from team inboxes daily, on demand, or within a minute with change notifications. Only campaign threads and known campaign addresses are kept. A real reply is logged as an inbound conversation and stops the follow-ups; out-of-office replies are marked automatic and change nothing. Each reply can be classified (interested moves to engaged, agreed to committed) and answered on the same thread.
+- Attachments library on the Pending messages screen: admins add the request and survey summary once (PDF, Office or image, 3 MB each).
+- Mark sent stays for letters, LinkedIn and anything sent outside the app.
+- Off until Microsoft 365 is connected: see `docs/mail-setup.md`. No new dependency.
+- Schema version 7: address, thread and attachment columns on messages; `documents`, `inbound_messages`, `mail_mailboxes`. Versions 4 to 6 upgrade in place.
+
+
+- New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.
+- Each message shows the bracketed fields still to fill. A message cannot be marked ready or sent while any remain.
+- Mark sent (after sending it from your own mailbox) logs the engagement, moves the stakeholder from identified to contacted, sets a follow-up task and drafts the next follow-up on the same thread, using the fund's prepared lines where there are any. Three follow-ups, then a task to park. Formal institutions (GPIF, Pension Fund Association, NPS) run on 21 days; GIC and NBIM get one follow-up only.
+- Logging any reply against a stakeholder cancels its pending follow-ups the same day.
+- Sent messages are read-only apart from notes, and cannot be deleted. Drafts loaded from `docs/drafts` are cancelled, not deleted.
+- Source of truth stays in `docs/drafts`. `npm run build:outreach` rebuilds `src/outreach-data.js`; the test suite fails if the two drift. Each deploy adds new drafts and refreshes drafts nobody has touched; anything edited, marked ready, sent or cancelled in the CRM is left alone.
+- Schema version 6: `outreach_messages`. Version 4 and 5 databases upgrade in place.
+
+## 0.9.3 (4 December 2026): previews cannot upgrade the shared database
+
+- A preview deployment refuses to upgrade an existing database and its build fails instead. Why: preview and production share one Neon database, and a preview upgrade took production down for six minutes earlier today. Set `ALLOW_PREVIEW_MIGRATIONS=1` on Preview once Neon preview branches are on.
+- Sign-in still needs `https://trueandfair.vercel.app` on Neon Auth's trusted domains. Confirmed by test: Neon Auth answers INVALID_ORIGIN for the production origin and accepts localhost. Presenting a localhost origin from the proxy was considered and rejected as getting around Neon's control; adding the domain through the Neon API was declined (no API key). It stays a console step.
+
+## 0.9.2 (4 December 2026): follow-up notes
+
+- Draft in `docs/drafts/follow-ups.md`: follow-up sequence for non-responders across all three tiers. Three contacts 10 working days apart, each adding one new thing; the third goes to the working-level contact and closes the loop. Exceptions for formal institutions, GIC and NBIM, UN DESA introductions, and Allianz after Thallinger leaves.
+- Second verified lines prepared for each tier 1 and tier 2 fund; tier 3 follow-ups lean on signatories and the country point.
+
+## 0.9.1 (4 December 2026): tier 3 notes
+
+- Draft in `docs/drafts/tier3-notes.md`: 20 notes for the 21 tier 3 asset owners (Caisse des Depots and FRR share one decision-maker), in three waves from 1 February 2027. Each note opens with the fund's own verified words, then a common core.
+- Corrections from research: BCI's chief executive is Gordon Fyfe; the NYC "universal owners" quote was not found and is replaced by the Comptroller's July 2026 SEC letter; NZ Super quote updated to the current chief executive's September 2026 keynote; CalSTRS quote sourced to its investment policy.
+- All 21 tier 3 anchor entries carry the addressee in post and tone cautions.
+
+## 0.9.0 (4 December 2026): sign-in with Neon Auth
+
+- Named sign-in through Neon Auth (Managed Better Auth): email and password, with an emailed code to verify the address. The browser only talks to this app; `/api/auth/*` is forwarded to Neon Auth, so the session cookie is first-party.
+- Every API call carries a short-lived token (15 minutes) that the server checks against Neon Auth's public keys. `/api/health` stays open and reports whether sign-in is on.
+- Access is for the team only. A Neon account gets in only when its verified email matches an active team member. On first sign-in the member is bound to that account; a second account using the same email is refused. Deactivating a member cuts access on their next request.
+- First admin: while no active admin exists, the first verified sign-in becomes admin. Sign in straight after this deploy.
+- Who did it comes from the sign-in, not the form: engagement logs, stage moves, follow-ups and check-ins are recorded against the signed-in member. "Checked by" on an acted claim is the signed-in member, and the relationship owner still cannot check their own claim. The "Working as" picker is replaced by the signed-in name and a sign-out button.
+- Admin only: adding and editing team members, import, export, deleting stakeholders and legal reviews, creating milestones, closing a milestone as done, and moving a regulator to raised or beyond.
+- On Vercel, a deployment without Neon Auth configured serves no data (503). Locally and in tests, sign-in is off unless `NEON_AUTH_BASE_URL` is set.
+- Schema version 5: `team_members.is_admin` and `team_members.auth_sub`, and case-insensitive unique emails. Version 4 databases upgrade in place.
+- No new dependency: token checks use Node's own crypto.
+- First live sign-in refused by Neon Auth with "Invalid origin": the production domain is not yet on Neon Auth's trusted-domain list. Console setting, no code change.
+- Live in production from 17:51 UTC on 4 December 2026, after a six-minute outage caused by the preview build upgrading the shared database first.
+
+
+## 0.8.5 (4 December 2026): tier 2 notes
+
+- Draft in `docs/drafts/tier2-notes.md`: direct notes to GPIF (Uchida), AP7 (Bergstrom), La Caisse (Emond) and Aware Super (Stewart), each built on the fund's own verified words. Leaders confirmed in post.
+- Tier 2 anchor entries updated with people in post, survey-country status and tone cautions.
+
+## 0.8.4 (4 December 2026): direct note to Ekvall
+
+- Draft in `docs/drafts/ap4-ekvall-note.md`: email and LinkedIn versions to Niklas Ekvall, AP4, built on AP4's Sustainability Policy of 11 December 2025 (read in full). Ekvall confirmed in post from the August 2026 half-year report. All five tier 1 notes now drafted.
+
+## 0.8.3 (4 December 2026): ABP notes and Wuijster correction
+
+- Ronald Wuijster left APG on 1 March 2026 and has led Anthos Fund & Asset Management since 10 August 2026. The UN DESA request named him for ABP; corrected to Harmen van Wijnen, chair of ABP's executive board.
+- Draft in `docs/drafts/abp-notes.md`: main note to van Wijnen (handover to Herman Bril, ABP investments) and a short advice note to Wuijster at Anthos.
+- ABP quote verified on page 5 of its March 2024 policy; anchor entry updated with the people now in post.
+
+## 0.8.2 (4 December 2026): direct note to Frost
+
+- Draft in `docs/drafts/calpers-frost-note.md`: email and LinkedIn versions to Marcie Frost, CalPERS, built on her own 28 July 2026 letter to the SEC (read in full). Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
+
+## 0.8.1 (4 December 2026): direct note to Blanc
+
+- Draft in `docs/drafts/aviva-blanc-note.md`: email and LinkedIn versions to Dame Amanda Blanc, Aviva plc, built on her September 2026 warning that new homes may become uninsurable. Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
+
+## 0.8.0 (4 December 2026): Postgres on Neon, deployable to Vercel
+
+- Data layer moved from SQLite (`node:sqlite`) to Postgres. Production uses Neon through `DATABASE_URL`; local runs and tests use PGlite, the Postgres engine running in-process, so tests exercise the production SQL dialect.
+- Schema version 4, the first Postgres schema, recorded in a `schema_meta` table. Migrations run under an advisory lock. A database at an older or newer version, or with campaign tables and no recorded version, is refused and nothing is dropped.
+- Every API route now awaits its queries. Transactions follow the request, so the stage change, its history row and any follow-up task commit or fail together, as before.
+- Behaviour unchanged: the same seed gives the same figures on every screen as the SQLite build. Search stays case-insensitive. Tied rows on the dashboard now sort by name or id instead of database order.
+- `src/server.js` exports a request handler for Vercel and still listens when run locally. New `/api/health` checks the database.
+- `vercel.json` pins functions to London (lhr1), the Neon database's region.
+- `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it as the build command (`vercel.json`); it does nothing once the database has data.
+- On a database that already has data, the build refreshes anchor entries nobody has worked yet (identified, no owner, no activity), so research edits to `public/anchors.js` reach the live record. The team's own records are never touched.
+- Node engines pinned to supported majors so Vercel does not jump versions unannounced.
+- Live on `trueandfair.vercel.app` from 4 December 2026.
+- First dependencies: `pg` (runtime) and `@electric-sql/pglite` (development only).
+
+## 0.7.2 (4 December 2026): direct note to Thallinger
+
+- Draft in `docs/drafts/allianz-thallinger-note.md`: email and LinkedIn versions to Gunther Thallinger, Allianz SE, with sender notes. Must land before he leaves the board on 31 December 2026.
+
+## 0.7.1 (4 December 2026): UN DESA introduction request
+
+- Draft in `docs/drafts/un-desa-introduction-request.md`: covering email to UN DESA, forwardable notes for the five tier 1 GISD chief executives, one-page request text.
+- Allianz and Aviva researched: fit raised to 4 (scores 18), own-balance-sheet assets added, notes in the draft rewritten in their own words. Allianz flagged as urgent: the board member on record leaves on 31 December 2026.
+
+## 0.7.0 (4 December 2026): anchor long list
+
+- Ranked long list of asset owners on the Survey and evidence screen (`public/anchors.js`), linked to live CRM stages.
+- Tiering: current GISD Alliance asset owners first (CalPERS, AP4, Allianz, Aviva, ABP via APG), then former GISD asset owners (GPIF, CDPQ, Aware Super, AP7), then the rest by score.
+- Full list of 30 researched from public sources: assets, best public statement on externalities or universal ownership, network memberships, cautions. Score = 2 x fit + access + jurisdiction weight.
+- All 30 loaded into the CRM as reference stakeholders, not yet approached. Reserves and findings in `docs/context/06-anchor-list.md`.
+
+## 0.6.1 (4 December 2026): fallback route and GISD access
+
+- Two milestones: a second Ipsos wave of three self-funded countries by September 2027, and a decision point on 31 December 2027 (regulators commit, or self-funded expansion becomes the main route). Milestones now 19.
+- GISD Alliance entry notes the warm route through UN DESA on the steering group.
+- Survey campaign plan: anchor five from zero, GISD through UN DESA, Ipsos as the proven instrument, expand anyway.
+- Context files updated with the funding, Ipsos and fallback decisions.
+
+## 0.6.0 (4 December 2026): survey request becomes the headline ask
+
+- Added the survey request: institutional investors sign a request for the IFRS Foundation, with IOSCO, to survey primary users across every IOSCO member jurisdiction. New action type, two metrics (signatories, assets), `/api/survey-request`, and a panel on the Survey and evidence screen.
+- Added the Investor network segment and nine real networks as reference entries (GISD Alliance, PRI, IIGCC, AIGCC, Ceres, ICGN, CFA Institute, Corporate Reporting Users' Forum, UNEP FI). Nothing is logged against them.
+- Milestones re-sequenced to 17: 25 signatories and $2,000bn by 31 March 2027; IFRS Foundation commits to the survey by June 2028.
+- Institutional investor ask rewritten around the survey request.
+- Added the repository knowledge base: `CLAUDE.md`, `docs/context/` and this changelog, so campaign knowledge survives beyond chat history.
+
+## 0.5.0 (4 December 2026): Trueblood origin
+
+- Playbook section on the Trueblood Report (1971 to 1973) as the source of paragraph 1.3: nine members, all men, all at US institutions; the report's own admission that user needs were not known; its dropped objective on activities affecting society.
+- New objection response to "paragraph 1.3 reflects decades of consensus".
+
+## 0.4.0 (4 December 2026): user evidence and legal routes
+
+- Survey and evidence screen: Global Investor Expectations Survey against paragraph 1.8, with expectation and location charts by country.
+- Legal route screen: market and audit regulators per jurisdiction, statutory remit, counsel, opinion, conclusion. Status gates enforced in the API.
+- Schema version 3 (legal_reviews table), upgrading version 2 in place.
+- India, Singapore, Colombia and Spain added as jurisdictions (19 in total).
+- README rewritten.
+
+## 0.3.1: route map label fix
+
+## 0.3.0: rebuilt around the paragraph 1.3 goal
+
+- One goal, seven workstreams, one stage ladder. Jurisdictions as first-class records with governance seats. Milestones with self-tracking metrics. Evidence and second-person verification for "acted". Playbook from the research agent. Weekly watch agent.
+
+## 0.1.0: first CRM
+
+- Stakeholders, contacts, engagement log, follow-ups, team check-ins, pipeline, CSV import and export.

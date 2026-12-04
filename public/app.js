@@ -1,9 +1,12 @@
 // True and Fair CRM front end. No build step, no framework.
+import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from './playbook.js';
+import { ANCHORS } from './anchors.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
 let META = null;
 let TEAM = [];
+let JURIS = [];
 
 // ---------- utilities ----------
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,10 +21,12 @@ const html = (strings, ...vals) => new Safe(strings.reduce((out, s, i) => out + 
 const join = (arr, fn) => raw(arr.map(fn).join(''));
 
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const bn = (n) => `$${new Intl.NumberFormat('en-GB', { maximumFractionDigits: n >= 100 ? 0 : 1 }).format(n ?? 0)}bn`;
 const pct = (n) => `${Math.round(n * 100)}%`;
-const asDate = (ts) => (ts ? new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z') : null);
+const asDate = (ts) => (ts ? new Date(ts.includes('T') || ts.length === 10 ? ts : ts.replace(' ', 'T') + 'Z') : null);
 const fmtDate = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 const fmtShort = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; };
+const fmtMonth = (ts) => { const d = asDate(ts); return d ? d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'No date'; };
 const ago = (ts) => {
   if (!ts) return 'Never';
   const days = Math.floor((Date.now() - asDate(ts)) / 86_400_000);
@@ -29,10 +34,55 @@ const ago = (ts) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-const actingAs = () => Number(localStorage.getItem('actingAs')) || null;
+// With sign-in on, the signed-in member is who acts; the server ignores identity fields in the body.
+let SESSION = { auth: false, user: null };
+const actingAs = () => SESSION.user?.id ?? (Number(localStorage.getItem('actingAs')) || null);
+// A "who did this" field: a picker when sign-in is off, a plain statement when it is on.
+const whoField = (name, label, blank) => SESSION.user
+  ? html`<div class="field">${label}<span class="signed-who">${SESSION.user.name}</span></div>`
+  : html`<label class="field">${label}<select name="${name}">${memberOptions(actingAs(), blank)}</select></label>`;
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
+
+// ---------- sign-in (Neon Auth, through /api/auth on this app) ----------
+let TOKEN = null;
+
+async function authCall(path, body) {
+  const res = await fetch(`/api/auth/${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => null);
+  return { res, data };
+}
+
+// The session cookie lives with Neon Auth's session; the API wants its short-lived JWT.
+async function refreshToken() {
+  TOKEN = null;
+  const { res, data } = await authCall('get-session');
+  if (!res.ok || !data?.session) return null;
+  TOKEN = res.headers.get('set-auth-jwt') || null;
+  if (!TOKEN) {
+    const t = await authCall('token');
+    TOKEN = t.res.ok ? t.data?.token ?? null : null;
+  }
+  return TOKEN;
+}
+
+async function fetchWithAuth(path, opts = {}, retry = true) {
+  const headers = { ...(opts.headers ?? {}) };
+  if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && SESSION.auth && retry) {
+    if (await refreshToken()) return fetchWithAuth(path, opts, false);
+    showSignIn('Your session has ended. Sign in again.');
+  }
+  return res;
+}
 
 async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetchWithAuth(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -55,24 +105,35 @@ const formData = (form) => {
 };
 
 // ---------- shared fragments ----------
-const stageChip = (stage) => html`<span class="chip stage ${stage === 'declined' ? 'declined' : ''}">${META.stage_labels[stage] ?? stage}</span>`;
+const stageChip = (stage) => html`<span class="chip stage ${stage === 'declined' ? 'declined' : stage === 'acted' ? 'acted' : ''}">${META.stage_labels[stage] ?? stage}</span>`;
 const bandChip = (e) => html`<span class="band ${e.band}" title="Engagement score ${e.score} of 100">${e.band[0].toUpperCase() + e.band.slice(1)} <span class="num muted">${e.score}</span></span>`;
-const dots = (n) => html`<span class="dots" title="Influence ${n} of 5">${join([1, 2, 3, 4, 5], (i) => `<i class="${i <= n ? 'on' : ''}"></i>`)}</span>`;
+const dots = (n, label = 'Influence') => html`<span class="dots" title="${label} ${n} of 5">${join([1, 2, 3, 4, 5], (i) => `<i class="${i <= n ? 'on' : ''}"></i>`)}</span>`;
 const segLabel = (k) => META.segments[k]?.label ?? k;
 const memberOptions = (selected, blank = 'Unassigned') =>
   raw(`<option value="">${esc(blank)}</option>` + TEAM.filter((m) => m.active).map((m) => `<option value="${m.id}" ${m.id === Number(selected) ? 'selected' : ''}>${esc(m.name)}</option>`).join(''));
+const jurisdictionOptions = (selected, blank = 'None') =>
+  raw(`<option value="">${esc(blank)}</option>` + [...JURIS].sort((a, b) => a.name.localeCompare(b.name)).map((j) => `<option value="${j.id}" ${j.id === Number(selected) ? 'selected' : ''}>${esc(j.name)}</option>`).join(''));
 const optionsFrom = (obj, selected, labelFn = (v) => v) =>
   raw(Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(labelFn(v, k))}</option>`).join(''));
 const listOptions = (arr, selected, labelFn = (v) => v) =>
   raw(arr.map((v) => `<option value="${esc(v)}" ${v === selected ? 'selected' : ''}>${esc(labelFn(v))}</option>`).join(''));
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
+const segmentOptions = (selected) => raw(Object.entries(META.workstreams).map(([wk, ws]) =>
+  `<optgroup label="${esc(ws.label)}">${Object.entries(META.segments).filter(([, s]) => s.workstream === wk)
+    .map(([k, s]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</optgroup>`).join(''));
+const seats = (j) => html`${j.monitoring_board ? raw('<span class="chip ink" title="Member of the IFRS Foundation Monitoring Board">Monitoring Board</span>') : ''}
+  ${j.asaf ? raw('<span class="chip brass" title="Body sits on the Accounting Standards Advisory Forum">ASAF</span>') : ''}
+  ${j.iosco_board ? raw('<span class="chip" title="Regulator sits on the IOSCO Board">IOSCO Board</span>') : ''}`;
+const statusChip = (m) => {
+  const cls = { done: 'stage acted', in_progress: 'stage', at_risk: 'harm', not_started: '' }[m.status];
+  return html`<span class="chip ${cls}">${cap(m.status)}</span>${m.overdue ? raw(' <span class="chip harm">Overdue</span>') : ''}`;
+};
 
 function pageHead(eyebrow, title, lede, actions = '') {
   return html`<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${lede ? raw(`<p class="lede">${esc(lede)}</p>`) : ''}</div><div class="actions">${raw(actions)}</div></header>`;
 }
 
 // ---------- modal ----------
-function openModal(content, onSubmit) {
+function openModal(content, onSubmit, onOpen) {
   const dlg = $('#modal');
   const form = $('#modal-form');
   form.innerHTML = content;
@@ -85,32 +146,95 @@ function openModal(content, onSubmit) {
     } catch (err) { toast(err.message, true); }
   };
   dlg.showModal();
+  onOpen?.(form);
   form.querySelector('input:not([type=hidden]), select, textarea')?.focus();
 }
 const modalFoot = (label) => `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">${esc(label)}</button></div>`;
 
+// ---------- route map ----------
+// The theory of change as a diagram, with live counts on every node.
+function routeMap(d) {
+  const ws = Object.fromEntries(d.workstreams.map((w) => [w.key, w]));
+  const W = 1000, H = 420, nw = 210, nh = 78;
+  const nodes = {
+    proof: { x: 10, y: 14 }, investors: { x: 10, y: 114 }, insurers: { x: 10, y: 214 }, coalition: { x: 10, y: 314 },
+    jurisdictions: { x: 330, y: 84 }, iosco: { x: 330, y: 254 },
+    ifrs: { x: 620, y: 168 },
+  };
+  const goal = { x: 870, y: 138, w: 120, h: 138 };
+  const right = (k) => [nodes[k].x + nw, nodes[k].y + nh / 2];
+  const left = (k) => [nodes[k].x, nodes[k].y + nh / 2];
+  const curve = ([x1, y1], [x2, y2], cls = '') => {
+    const mx = (x1 + x2) / 2;
+    return `<path class="flow ${cls}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}" marker-end="url(#arrow)"/>`;
+  };
+  const edges = [
+    ...['proof', 'investors', 'insurers', 'coalition'].map((k) => curve(right(k), left('jurisdictions'))),
+    curve(right('investors'), left('iosco')), curve(right('insurers'), left('iosco')),
+    curve(right('jurisdictions'), left('ifrs')), curve(right('iosco'), left('ifrs')),
+    curve([nodes.jurisdictions.x + nw / 2, nodes.jurisdictions.y + nh], [nodes.iosco.x + nw / 2, nodes.iosco.y + 6], 'vertical'),
+    curve(right('investors'), [nodes.ifrs.x, nodes.ifrs.y + 14], 'dashed'),
+    curve(right('ifrs'), [goal.x, goal.y + goal.h / 2]),
+  ];
+  const SHORT = { ifrs: 'IASB', investors: 'Investors' };
+  const node = (k) => {
+    const w = ws[k];
+    const { x, y } = nodes[k];
+    const share = w.total ? w.acted / w.total : 0;
+    return `<a href="#/pipeline?workstream=${k}"><g class="node phase-${w.phase}">
+      <rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="10"/>
+      <text class="n-title" x="${x + 14}" y="${y + 24}">${esc(SHORT[k] ?? w.label)}</text>
+      <text class="n-sub" x="${x + 14}" y="${y + 44}">${w.total} engaged, ${w.supportive} supportive</text>
+      <rect class="n-track" x="${x + 14}" y="${y + 56}" width="${nw - 28}" height="6" rx="3"/>
+      <rect class="n-fill" x="${x + 14}" y="${y + 56}" width="${Math.max(0, (nw - 28) * share)}" height="6" rx="3"/>
+      <text class="n-count" x="${x + nw - 14}" y="${y + 24}" text-anchor="end">${w.acted} acted</text></g></a>`;
+  };
+  const phaseLabel = (x, t) => `<text class="phase-label" x="${x}" y="${H - 2}">${t}</text>`;
+  return `<svg class="routemap" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="Route map from evidence to the IASB decision">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+    ${edges.join('')}
+    ${Object.keys(nodes).map(node).join('')}
+    <g class="goal-node"><rect x="${goal.x}" y="${goal.y}" width="${goal.w}" height="${goal.h}" rx="12"/>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 34}" text-anchor="middle" class="g-eyebrow">THE GOAL</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 62}" text-anchor="middle" class="g-title">Paragraph</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 86}" text-anchor="middle" class="g-title">1.3 amended</text>
+      <text x="${goal.x + goal.w / 2}" y="${goal.y + 114}" text-anchor="middle" class="g-sub">${d.totals.milestones_done} of ${d.totals.milestones_total} milestones</text></g>
+    ${phaseLabel(10, 'BUILD THE EVIDENCE AND THE PRESSURE')}${phaseLabel(330, 'MOVE GOVERNMENTS AND REGULATORS')}${phaseLabel(620, 'THE DECISION')}
+  </svg>`;
+}
+
 // ---------- views ----------
 const routes = [
   [/^\/?$/, 'overview', overview],
+  [/^\/route$/, 'route', routeView],
+  [/^\/jurisdictions$/, 'jurisdictions', jurisdictions],
+  [/^\/jurisdictions\/(\d+)$/, 'jurisdictions', jurisdictionDetail],
   [/^\/stakeholders$/, 'stakeholders', stakeholders],
   [/^\/stakeholders\/(\d+)$/, 'stakeholders', stakeholderDetail],
   [/^\/pipeline$/, 'pipeline', pipeline],
   [/^\/activity$/, 'activity', activityLog],
+  [/^\/outreach$/, 'outreach', outreachView],
+  [/^\/outreach\/(\d+)$/, 'outreach', outreachDetail],
+  [/^\/inbox$/, 'inbox', inboxView],
+  [/^\/inbox\/(\d+)$/, 'inbox', inboxDetail],
   [/^\/tasks$/, 'tasks', tasks],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
+  [/^\/evidence$/, 'evidence', evidenceView],
+  [/^\/legal$/, 'legal', legalView],
   [/^\/playbook$/, 'playbook', playbook],
   [/^\/import$/, 'import', importExport],
 ];
 
 async function router() {
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
+  const params = new URLSearchParams(qs);
   for (const [re, nav, fn] of routes) {
     const m = (path || '/').match(re);
     if (!m) continue;
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === nav));
     try {
-      await fn(...m.slice(1), new URLSearchParams(qs));
+      await fn(params, ...m.slice(1));
     } catch (err) {
       view.innerHTML = html`<div class="card"><h2>Something went wrong</h2><p class="muted">${err.message}</p></div>`;
     }
@@ -124,46 +248,62 @@ async function router() {
 async function overview() {
   const d = await api('/api/dashboard');
   const t = d.totals;
-  const funnel = (f, cls = '') => {
-    const max = Math.max(1, f.total - f.declined);
-    return html`<div class="funnel">${join(f.stages, (s) => html`
-      <div class="funnel-row"><span class="name">${s.label}</span>
-        <div class="bar ${cls}"><span style="width:${(s.reached / max) * 100}%"></span></div>
-        <span class="figure">${s.reached} <span class="muted">/ ${s.at}</span></span></div>`)}</div>
-      <p class="funnel-foot">Bars show how many have reached each stage. Second figure is how many sit there now. ${f.declined} declined.</p>`;
-  };
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.touches));
+  const next = d.milestones.filter((m) => m.status !== 'done').slice(0, 5);
   const stances = META.stances;
 
   view.innerHTML = html`
-    ${raw(pageHead('Campaign overview', 'Bringing the cost of harm into the accounts', ''))}
-    <section class="hero">
+    ${raw(pageHead('The goal', d.goal.title, ''))}
+    <section class="hero goal">
       <div>
-        <blockquote>Profit is only <em>true and fair</em> when it is stated after the costs a business imposes on everyone else.</blockquote>
-        <cite>The campaign case, drawing on Jeremy Nicholls, The Accounting Paradox (2026). See the Playbook.</cite>
+        <div class="eyebrow">Today, in summary</div>
+        <p class="current">${d.goal.current}</p>
       </div>
       <div>
-        <div class="ledger">
-          <div><span>Reported profit</span><span>10,000</span></div>
-          <div class="harm"><span>Cost of harm left to society</span><span>(3,400)</span></div>
-          <div class="total"><span>Profit after harm</span><span>6,600</span></div>
-        </div>
-        <div class="ledger-caption">Illustrative. The gap is what taxpayers, communities and the planet currently absorb.</div>
+        <div class="eyebrow">The change we want</div>
+        <blockquote>${d.goal.proposed.split('after compensating')[0]}<em>after compensating${d.goal.proposed.split('after compensating')[1]}</em></blockquote>
+        <cite>${d.goal.why}</cite>
       </div>
     </section>
 
     <section class="kpis">
-      <div class="kpi"><div class="label">Stakeholders</div><div class="value">${t.stakeholders}</div><div class="sub">${t.hot} running hot</div></div>
-      <div class="kpi accent"><div class="label">In the accounts</div><div class="value">${t.in_accounts}</div><div class="sub">${t.assured} assured</div></div>
-      <div class="kpi harm"><div class="label">Harm recognised</div><div class="value">${gbp.format(t.provisions)}</div><div class="sub">Provisions reported</div></div>
-      <div class="kpi"><div class="label">Supporters</div><div class="value">${t.supporters}</div><div class="sub">${t.champions} champions</div></div>
-      <div class="kpi"><div class="label">Touches this week</div><div class="value">${t.touches_this_week}</div><div class="sub">Monday to date</div></div>
+      <div class="kpi accent"><div class="label">Proof points</div><div class="value">${t.proof_points}</div><div class="sub">Businesses that have acted</div></div>
+      <div class="kpi"><div class="label">Capital behind it</div><div class="value">${bn(t.aum_bn)}</div><div class="sub">Supportive investors and insurers</div></div>
+      <div class="kpi"><div class="label">Supporters</div><div class="value">${t.supporters}</div><div class="sub">${t.acted} have acted</div></div>
+      <div class="kpi accent"><div class="label">Jurisdictions acting</div><div class="value">${t.jurisdictions_acted}</div><div class="sub">${t.jurisdictions_engaged} engaged</div></div>
+      <div class="kpi"><div class="label">Milestones</div><div class="value">${t.milestones_done}<small> / ${t.milestones_total}</small></div><div class="sub"><a href="#/route">The route</a></div></div>
       <div class="kpi ${t.overdue_tasks ? 'harm' : ''}"><div class="label">Overdue follow-ups</div><div class="value">${t.overdue_tasks}</div><div class="sub"><a href="#/tasks?status=overdue">Review</a></div></div>
     </section>
 
-    <section class="grid g-2">
-      <div class="card"><div class="card-head"><div><h2>Adoption</h2><p>Reporting entities putting the cost of harm in their accounts</p></div></div>${funnel(d.funnels.adoption)}</div>
-      <div class="card"><div class="card-head"><div><h2>Advocacy</h2><p>Regulators, investors, politicians, civil society and the public</p></div></div>${funnel(d.funnels.advocacy, 'brass')}</div>
+    <section class="card">
+      <div class="card-head"><div><h2>How the change happens</h2><p>Evidence and pressure move governments and regulators. They move the IASB. Counts are live. Click a box to open that pipeline.</p></div></div>
+      <div class="routemap-wrap">${raw(routeMap(d))}</div>
+    </section>
+
+    <section class="grid g-main section-gap">
+      <div class="card">
+        <div class="card-head"><div><h2>Next milestones</h2><p>In route order</p></div><a class="btn ghost small" href="#/route">Full route</a></div>
+        ${next.length ? raw(`<ul class="list-plain">${next.map((m) => html`<li><div style="flex:1;min-width:0"><div class="cell-title">${m.title}</div>
+          <div class="cell-sub">${[m.workstream_label, m.owner_name, m.target_date ? `by ${fmtMonth(m.target_date)}` : null].filter(Boolean).join(', ')}</div>
+          ${m.progress !== null ? raw(html`<div class="bar thin" style="margin-top:6px"><span style="width:${m.progress * 100}%"></span></div><span class="cell-sub num">${m.value} of ${m.target_value}</span>`) : ''}</div>
+          <div>${statusChip(m)}</div></li>`).join('')}</ul>`) : raw('<p class="empty">All milestones complete.</p>')}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Jurisdictions to prioritise</h2><p>Governance weight times receptiveness</p></div><a class="btn ghost small" href="#/jurisdictions">All</a></div>
+        <ul class="list-plain">${join(d.jurisdictions.slice(0, 7), (j) => html`<li><div><a href="#/jurisdictions/${j.id}">${j.name}</a><div class="cell-sub">${j.best_stage_label}, ${j.stakeholders} stakeholders</div></div><span class="num priority-pill" title="Priority score">${j.priority}</span></li>`)}</ul>
+      </div>
+    </section>
+
+    <section class="card section-gap">
+      <div class="card-head"><div><h2>Workstreams</h2><p>Where each lever stands. Bar shows the spread across stages.</p></div></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Workstream</th><th style="width:40%">Stage spread</th><th class="num">Engaged</th><th class="num">Supportive</th><th class="num">Acted</th></tr></thead>
+        <tbody>${join(d.workstreams, (w) => html`<tr class="link" data-href="#/pipeline?workstream=${w.key}">
+          <td><div class="cell-title">${w.label}</div><div class="cell-sub">${w.summary}</div></td>
+          <td><div class="spread">${join(w.stages, (s, i) => s.at ? `<span class="s${i}" style="flex:${s.at}" title="${esc(s.label)}: ${s.at}"></span>` : '')}${w.total ? '' : raw('<span class="empty-spread"></span>')}</div></td>
+          <td class="num">${w.total}</td><td class="num">${w.supportive}</td><td class="num"><b>${w.acted}</b></td></tr>`)}</tbody>
+      </table></div>
+      <div class="legend">${join(META.stages, (s, i) => `<span class="s${i}">${esc(META.stage_labels[s])}</span>`)}</div>
     </section>
 
     <section class="grid g-main section-gap">
@@ -194,7 +334,7 @@ async function overview() {
       <div class="card">
         <div class="card-head"><div><h2>How we are doing it</h2><p>Channels, last 90 days</p></div></div>
         ${d.channels.length ? raw(d.channels.map((c) => html`<div style="margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between"><b>${c.label}</b><span class="num muted">${c.touches} touch${c.touches === 1 ? '' : 'es'}, ${pct(c.positive_rate)} positive</span></div>
+          <div style="display:flex;justify-content:space-between;gap:8px"><b>${c.label}</b><span class="num muted">${c.touches} touch${c.touches === 1 ? '' : 'es'}, ${pct(c.positive_rate)} positive</span></div>
           <div class="bar thin"><span style="width:${c.positive_rate * 100}%"></span></div></div>`).join('')) : raw('<p class="empty">No activity logged yet.</p>')}
       </div>
       <div class="card">
@@ -206,7 +346,7 @@ async function overview() {
         <div class="legend"><span>All touches</span><span class="pos">Positive outcome</span></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Recent wins</h2><p>Commitments and adoptions</p></div></div>
+        <div class="card-head"><div><h2>Recent wins</h2><p>Support, commitments and actions</p></div></div>
         ${d.recent_wins.length ? raw(`<ul class="list-plain">${d.recent_wins.map((w) => html`<li><div><a href="#/stakeholders/${w.stakeholder_id}">${w.name}</a><div class="cell-sub">${w.segment_label}, ${fmtDate(w.changed_at)}</div></div>${stageChip(w.to_stage)}</li>`).join('')}</ul>`) : raw('<p class="empty">The first win goes here.</p>')}
       </div>
     </section>
@@ -218,7 +358,7 @@ async function overview() {
           <thead><tr><th>Person</th><th>This week</th><th class="num">Owned</th><th class="num">Wins</th><th>Flags</th></tr></thead>
           <tbody>${join(d.team, (m) => html`<tr class="link" data-href="#/team/${m.id}">
             <td><div class="cell-title">${m.name}</div><div class="cell-sub">${m.role ?? ''}</div></td>
-            <td style="min-width:140px"><div class="bar thin ${m.this_week >= m.weekly_target ? '' : 'brass'}"><span style="width:${Math.min(100, (m.this_week / Math.max(1, m.weekly_target)) * 100)}%"></span></div><span class="num cell-sub">${m.this_week} of ${m.weekly_target}</span></td>
+            <td style="min-width:120px"><div class="bar thin ${m.this_week >= m.weekly_target ? '' : 'brass'}"><span style="width:${Math.min(100, (m.this_week / Math.max(1, m.weekly_target)) * 100)}%"></span></div><span class="num cell-sub">${m.this_week} of ${m.weekly_target}</span></td>
             <td class="num">${m.owned}</td><td class="num">${m.wins}</td>
             <td><div class="flags">${join(m.flags, (f) => html`<span class="chip harm">${f}</span>`)}</div></td></tr>`)}</tbody>
         </table></div>
@@ -230,29 +370,153 @@ async function overview() {
     </section>`;
 }
 
+// ----- route (milestones) -----
+async function routeView() {
+  const list = await api('/api/milestones');
+  const byPhase = {};
+  for (const m of list) {
+    const phase = META.workstreams[m.workstream]?.phase ?? 'decision';
+    (byPhase[phase] ??= []).push(m);
+  }
+  const phases = [['evidence', 'Build the evidence and the pressure'], ['governance', 'Move governments and regulators'], ['decision', 'The decision and the transition']];
+  view.innerHTML = html`
+    ${raw(pageHead('The route', 'Milestones to the amendment', 'Each milestone either moves pressure up the chain or proves the change is workable. Milestones with a metric track themselves from the data. Closing one needs an evidence link.', '<button class="btn" id="add-ms">Add milestone</button>'))}
+    ${join(phases, ([key, label]) => html`<section class="phase-block">
+      <h2 class="phase-title">${label}</h2>
+      <ol class="milestones">${join(byPhase[key] ?? [], (m) => html`<li class="ms ${m.status}">
+        <span class="ms-dot" aria-hidden="true"></span>
+        <div class="ms-body card">
+          <div class="ms-head"><div><span class="ms-seq num">${m.sequence}</span> <b>${m.title}</b></div><div>${statusChip(m)} <button class="btn ghost small" data-ms="${m.id}">Edit</button></div></div>
+          ${m.description ? raw(html`<p class="muted" style="margin:6px 0 0">${m.description}</p>`) : ''}
+          <div class="ms-meta">${[m.workstream_label, m.owner_name ? `Owner: ${m.owner_name}` : 'No owner', m.target_date ? `Target ${fmtMonth(m.target_date)}` : null].filter(Boolean).join('  /  ')}
+            ${m.evidence_url ? raw(html` / <a href="${m.evidence_url}" target="_blank" rel="noopener noreferrer">Evidence</a>`) : ''}</div>
+          ${m.progress !== null ? raw(html`<div class="ms-progress"><div class="bar"><span style="width:${m.progress * 100}%"></span></div><span class="num">${m.metric_label}: ${m.metric === 'aum' ? bn(m.value) : m.value} of ${m.metric === 'aum' ? bn(m.target_value) : m.target_value}</span></div>`) : ''}
+        </div></li>`)}</ol>
+      ${(byPhase[key] ?? []).length ? '' : raw('<p class="empty">No milestones in this phase.</p>')}
+    </section>`)}`;
+  $('#add-ms').onclick = () => milestoneForm(null, list.length ? Math.max(...list.map((m) => m.sequence)) + 1 : 1);
+  view.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => milestoneForm(list.find((m) => m.id === Number(b.dataset.ms))); });
+}
+
+function milestoneForm(m, nextSeq) {
+  openModal(html`<h2>${m ? 'Edit milestone' : 'Add milestone'}</h2>
+    <div class="form-grid">
+      <label class="field full">Title<input name="title" required value="${m?.title ?? ''}"></label>
+      <label class="field">Order<input name="sequence" type="number" min="0" value="${m?.sequence ?? nextSeq}"></label>
+      <label class="field">Workstream<select name="workstream"><option value="">None</option>${optionsFrom(META.workstreams, m?.workstream, (v) => v.label)}</select></label>
+      <label class="field">Status<select name="status">${listOptions(META.milestone_status, m?.status ?? 'not_started', cap)}</select></label>
+      <label class="field">Target date<input name="target_date" type="date" value="${m?.target_date ?? ''}"></label>
+      <label class="field">Owner<select name="owner_id">${memberOptions(m?.owner_id)}</select></label>
+      <label class="field">Evidence link <small>needed to mark done</small><input name="evidence_url" type="url" value="${m?.evidence_url ?? ''}"></label>
+      <label class="field">Tracks automatically<select name="metric"><option value="">Nothing, update by hand</option>${optionsFrom(META.metrics, m?.metric)}</select></label>
+      <label class="field">Target value<input name="target_value" type="number" min="0" step="any" value="${m?.target_value ?? ''}"></label>
+      <label class="field full">Description<textarea name="description">${m?.description ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (m) await api(`/api/milestones/${m.id}`, { method: 'PATCH', body: data });
+    else await api('/api/milestones', { method: 'POST', body: data });
+    toast('Saved');
+    router();
+  });
+}
+
+// ----- jurisdictions -----
+async function jurisdictions() {
+  JURIS = await api('/api/jurisdictions');
+  view.innerHTML = html`
+    ${raw(pageHead('Jurisdictions', 'The governance route runs through countries', 'Governments and their regulators sit on the bodies that oversee the IFRS Foundation. Priority is governance weight (Monitoring Board 3, ASAF 2, IOSCO Board 1, plus 1) multiplied by how receptive we judge them to be.', '<button class="btn" id="add-j">Add jurisdiction</button>'))}
+    <div class="card"><div class="table-wrap"><table>
+      <thead><tr><th>Jurisdiction</th><th>Seats</th><th>Receptive</th><th>Stance</th><th>Furthest stage</th><th class="num">Stakeholders</th><th class="num">Acted</th><th>Lead</th><th class="num">Priority</th></tr></thead>
+      <tbody>${JURIS.length ? join(JURIS, (j) => html`<tr class="link" data-href="#/jurisdictions/${j.id}">
+        <td><div class="cell-title">${j.name}</div><div class="cell-sub">${META.ifrs_status[j.ifrs_status]}</div></td>
+        <td><div class="flags">${seats(j)}</div></td><td>${dots(j.receptiveness, 'Receptiveness')}</td><td>${cap(j.stance)}</td>
+        <td>${j.best_stage ? stageChip(j.best_stage) : raw('<span class="muted">No contact</span>')}</td>
+        <td class="num">${j.stakeholders}</td><td class="num"><b>${j.acted}</b></td><td>${j.owner_name ?? raw('<span class="muted">None</span>')}</td>
+        <td class="num"><span class="priority-pill">${j.priority}</span></td></tr>`) : raw('<tr><td colspan="9" class="empty">No jurisdictions yet.</td></tr>')}</tbody>
+    </table></div></div>`;
+  $('#add-j').onclick = () => jurisdictionForm();
+}
+
+function jurisdictionForm(j) {
+  openModal(html`<h2>${j ? 'Edit jurisdiction' : 'Add jurisdiction'}</h2>
+    <div class="form-grid">
+      <label class="field">Name<input name="name" required value="${j?.name ?? ''}"></label>
+      <label class="field">Code<input name="code" value="${j?.code ?? ''}" placeholder="UK, EU, JP"></label>
+      <label class="field">Region<input name="region" value="${j?.region ?? ''}"></label>
+      <label class="field">IFRS status<select name="ifrs_status">${optionsFrom(META.ifrs_status, j?.ifrs_status ?? 'required')}</select></label>
+      <label class="check"><input type="checkbox" name="monitoring_board" ${j?.monitoring_board ? 'checked' : ''}> Monitoring Board seat</label>
+      <label class="check"><input type="checkbox" name="asaf" ${j?.asaf ? 'checked' : ''}> ASAF seat</label>
+      <label class="check"><input type="checkbox" name="iosco_board" ${j?.iosco_board ? 'checked' : ''}> IOSCO Board seat</label>
+      <span></span>
+      <label class="field">Receptiveness <small>1 hostile, 5 likely to lead</small><select name="receptiveness">${listOptions(['1', '2', '3', '4', '5'], String(j?.receptiveness ?? 3))}</select></label>
+      <label class="field">Stance today<select name="stance">${listOptions(META.stances, j?.stance ?? 'neutral', cap)}</select></label>
+      <label class="field">Lead<select name="owner_id">${memberOptions(j?.owner_id)}</select></label>
+      <label class="field full">Key bodies<textarea name="key_bodies" placeholder="Finance ministry, securities regulator, endorsement body, standard setter">${j?.key_bodies ?? ''}</textarea></label>
+      <label class="field full">Our route in<textarea name="route">${j?.route ?? ''}</textarea></label>
+      <label class="field full">Notes<textarea name="notes">${j?.notes ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (j) await api(`/api/jurisdictions/${j.id}`, { method: 'PATCH', body: data });
+    else await api('/api/jurisdictions', { method: 'POST', body: data });
+    JURIS = await api('/api/jurisdictions');
+    toast('Saved');
+    router();
+  });
+}
+
+async function jurisdictionDetail(_, id) {
+  const j = await api(`/api/jurisdictions/${id}`);
+  view.innerHTML = html`
+    <div class="detail-head">
+      <div><div class="eyebrow"><a href="#/jurisdictions">Jurisdictions</a> / ${j.region ?? ''}</div><h1>${j.name}</h1>
+        <div class="meta-line">${seats(j)} <span class="chip">${META.ifrs_status[j.ifrs_status]}</span> ${dots(j.receptiveness, 'Receptiveness')} <span class="muted">${j.owner_name ? `Led by ${j.owner_name}` : 'No lead'}</span></div></div>
+      <div class="actions"><button class="btn" id="add-s">Add stakeholder here</button><button class="btn ghost" id="edit">Edit</button></div>
+    </div>
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi"><div class="label">Priority</div><div class="value">${j.priority}</div><div class="sub">Weight ${j.weight} x receptiveness ${j.receptiveness}</div></div>
+      <div class="kpi"><div class="label">Stakeholders</div><div class="value">${j.stakeholders}</div><div class="sub">${j.supportive} supportive</div></div>
+      <div class="kpi accent"><div class="label">Acted</div><div class="value">${j.acted}</div><div class="sub">Formal actions</div></div>
+      <div class="kpi"><div class="label">Furthest stage</div><div class="value" style="font-size:22px">${j.best_stage_label}</div><div class="sub">${cap(j.stance)} today</div></div>
+    </section>
+    <section class="grid g-main">
+      <div class="card"><div class="card-head"><h2>People and bodies</h2></div>
+        <div class="table-wrap"><table><thead><tr><th>Stakeholder</th><th>Influence</th><th>Stage</th><th>Engagement</th><th>Owner</th></tr></thead>
+        <tbody>${j.stakeholders_list.length ? join(j.stakeholders_list, (s) => html`<tr class="link" data-href="#/stakeholders/${s.id}">
+          <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.segment_label}</div></td><td>${dots(s.influence)}</td><td>${stageChip(s.stage)}</td><td>${bandChip(s.engagement)}</td><td>${s.owner_name ?? ''}</td></tr>`)
+          : raw('<tr><td colspan="5" class="empty">Nobody mapped yet. Start with the finance ministry, the securities regulator and the endorsement body.</td></tr>')}</tbody></table></div></div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Our route in</h2></div><p style="white-space:pre-wrap;margin:0">${j.route ?? 'Not written yet.'}</p></div>
+        <div class="card"><div class="card-head"><h2>Key bodies</h2></div><p style="white-space:pre-wrap;margin:0">${j.key_bodies ?? 'Not mapped yet.'}</p></div>
+        ${j.notes ? raw(html`<div class="card"><div class="card-head"><h2>Notes</h2></div><p style="white-space:pre-wrap;margin:0">${j.notes}</p></div>`) : ''}
+      </div>
+    </section>`;
+  $('#edit').onclick = () => jurisdictionForm(j);
+  $('#add-s').onclick = () => stakeholderForm(null, { jurisdiction_id: j.id, segment: 'government' });
+}
+
 // ----- stakeholders list -----
 async function stakeholders(params) {
-  const filters = { q: params.get('q') ?? '', segment: params.get('segment') ?? '', stage: params.get('stage') ?? '', owner: params.get('owner') ?? '', band: params.get('band') ?? '' };
+  const filters = { q: params.get('q') ?? '', workstream: params.get('workstream') ?? '', segment: params.get('segment') ?? '', jurisdiction: params.get('jurisdiction') ?? '', stage: params.get('stage') ?? '', owner: params.get('owner') ?? '', band: params.get('band') ?? '' };
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
   const rows = await api(`/api/stakeholders?${qs}`);
-  const allStages = [...new Set(Object.values(META.tracks).flat()), 'declined'];
 
   view.innerHTML = html`
-    ${raw(pageHead('Stakeholders', 'Everyone we need to move', 'Organisations and individuals across both tracks. Click a row to open the record, log a conversation or move the stage.', '<button class="btn" id="add-stakeholder">Add stakeholder</button>'))}
+    ${raw(pageHead('Stakeholders', 'Everyone we need to move', 'Organisations and individuals across all seven workstreams. Open a record to log a conversation or move the stage.', '<button class="btn" id="add-stakeholder">Add stakeholder</button>'))}
     <form class="filters" id="filters">
       <input type="search" name="q" placeholder="Search name, country or notes" value="${filters.q}">
-      <select name="segment"><option value="">All groups</option>${optionsFrom(META.segments, filters.segment, (v) => v.label)}</select>
-      <select name="stage"><option value="">All stages</option>${listOptions(allStages, filters.stage, (s) => META.stage_labels[s])}</select>
+      <select name="workstream"><option value="">All workstreams</option>${optionsFrom(META.workstreams, filters.workstream, (v) => v.label)}</select>
+      <select name="jurisdiction">${jurisdictionOptions(filters.jurisdiction, 'All jurisdictions')}</select>
+      <select name="stage"><option value="">All stages</option>${listOptions(META.all_stages, filters.stage, (s) => META.stage_labels[s])}</select>
       <select name="owner">${memberOptions(filters.owner, 'All owners')}</select>
       <select name="band"><option value="">Any engagement</option>${listOptions(['hot', 'warm', 'cold'], filters.band, cap)}</select>
     </form>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Stakeholder</th><th>Group</th><th>Influence</th><th>Stance</th><th>Stage</th><th>Engagement</th><th>Owner</th><th>Last touch</th></tr></thead>
+      <thead><tr><th>Stakeholder</th><th>Workstream</th><th>Jurisdiction</th><th>Influence</th><th>Stance</th><th>Stage</th><th>Engagement</th><th>Owner</th><th>Last touch</th></tr></thead>
       <tbody>${rows.length ? join(rows, (s) => html`<tr class="link" data-href="#/stakeholders/${s.id}">
-        <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.country ?? ''}${s.contact_count ? `, ${s.contact_count} contact${s.contact_count > 1 ? 's' : ''}` : ''}</div></td>
-        <td>${s.segment_label}</td><td>${dots(s.influence)}</td><td>${cap(s.stance)}</td><td>${stageChip(s.stage)}</td>
+        <td><div class="cell-title">${s.name}</div><div class="cell-sub">${s.segment_label}${s.aum_bn ? `, ${bn(s.aum_bn)}` : ''}</div></td>
+        <td>${s.workstream_label}</td><td>${s.jurisdiction_name ?? raw('<span class="muted">Global</span>')}</td><td>${dots(s.influence)}</td><td>${cap(s.stance)}</td><td>${stageChip(s.stage)}</td>
         <td>${bandChip(s.engagement)}</td><td>${s.owner_name ?? raw('<span class="muted">Unassigned</span>')}</td><td class="muted">${ago(s.last_touch)}</td></tr>`)
-        : raw('<tr><td colspan="8" class="empty">No stakeholders match.</td></tr>')}</tbody>
+        : raw('<tr><td colspan="9" class="empty">No stakeholders match.</td></tr>')}</tbody>
     </table></div></div>`;
 
   const f = $('#filters');
@@ -262,22 +526,23 @@ async function stakeholders(params) {
   f.q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 350); });
   f.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
   if (filters.q) { f.q.focus(); f.q.setSelectionRange(f.q.value.length, f.q.value.length); }
-  $('#add-stakeholder').onclick = () => stakeholderForm();
+  $('#add-stakeholder').onclick = () => stakeholderForm(null, { segment: filters.workstream ? Object.keys(META.segments).find((k) => META.segments[k].workstream === filters.workstream) : undefined });
 }
 
-function stakeholderForm(existing) {
-  const s = existing ?? { kind: 'organisation', influence: 3, stance: 'neutral', segment: 'company', owner_id: actingAs() };
+function stakeholderForm(existing, defaults = {}) {
+  const s = existing ?? { kind: 'organisation', influence: 3, stance: 'neutral', segment: 'investor_institutional', owner_id: actingAs(), ...Object.fromEntries(Object.entries(defaults).filter(([, v]) => v !== undefined)) };
   openModal(html`
     <h2>${existing ? 'Edit stakeholder' : 'Add stakeholder'}</h2>
     <div class="form-grid">
       <label class="field full">Name<input name="name" required value="${s.name ?? ''}"></label>
-      <label class="field">Group<select name="segment">${optionsFrom(META.segments, s.segment, (v) => v.label)}</select></label>
-      <label class="field">Type<select name="kind">${listOptions(['organisation', 'individual'], s.kind, cap)}</select></label>
+      <label class="field">Group<select name="segment">${segmentOptions(s.segment)}</select></label>
+      <label class="field">Jurisdiction<select name="jurisdiction_id">${jurisdictionOptions(s.jurisdiction_id, 'Global or none')}</select></label>
       <label class="field">Influence <small>1 low, 5 decisive</small><select name="influence">${listOptions(['1', '2', '3', '4', '5'], String(s.influence))}</select></label>
       <label class="field">Stance today<select name="stance">${listOptions(META.stances, s.stance, cap)}</select></label>
       <label class="field">Owner<select name="owner_id">${memberOptions(s.owner_id)}</select></label>
-      <label class="field">Country<input name="country" value="${s.country ?? ''}"></label>
-      <label class="field full">Website<input name="website" type="url" value="${s.website ?? ''}"></label>
+      <label class="field">Type<select name="kind">${listOptions(['organisation', 'individual'], s.kind, cap)}</select></label>
+      <label class="field">Assets (USD bn) <small>investors and insurers</small><input name="aum_bn" type="number" min="0" step="any" value="${s.aum_bn ?? ''}"></label>
+      <label class="field">Website<input name="website" type="url" value="${s.website ?? ''}"></label>
       ${existing ? raw(html`<label class="field full">Our ask<textarea name="ask">${s.ask ?? ''}</textarea></label>`) : ''}
       <label class="field full">Notes<textarea name="notes">${s.notes ?? ''}</textarea></label>
     </div>${raw(modalFoot(existing ? 'Save' : 'Add'))}`,
@@ -295,31 +560,32 @@ function stakeholderForm(existing) {
 }
 
 // ----- stakeholder detail -----
-async function stakeholderDetail(id) {
+async function stakeholderDetail(_, id) {
   const s = await api(`/api/stakeholders/${id}`);
-  const trackStages = META.tracks[s.track];
-  const currentIdx = trackStages.indexOf(s.stage);
-  const isAdoption = s.track === 'adoption';
+  const currentIdx = META.stages.indexOf(s.stage);
 
   view.innerHTML = html`
     <div class="detail-head">
       <div>
-        <div class="eyebrow"><a href="#/stakeholders">Stakeholders</a> / ${s.segment_label}</div>
+        <div class="eyebrow"><a href="#/stakeholders">Stakeholders</a> / <a href="#/pipeline?workstream=${s.workstream}">${s.workstream_label}</a> / ${s.segment_label}</div>
         <h1>${s.name}</h1>
         <div class="meta-line">${stageChip(s.stage)} ${bandChip(s.engagement)} <span class="chip">${cap(s.stance)}</span> ${dots(s.influence)}
+          ${s.jurisdiction ? raw(html`<a class="chip ink" href="#/jurisdictions/${s.jurisdiction.id}">${s.jurisdiction.name}</a>`) : ''}
+          ${s.aum_bn ? raw(html`<span class="chip brass">${bn(s.aum_bn)} assets</span>`) : ''}
           <span class="muted">${s.owner ? `Owned by ${s.owner.name}` : 'No owner'}</span></div>
       </div>
       <div class="actions"><button class="btn" id="log">Log engagement</button><button class="btn ghost" id="edit">Edit</button><button class="btn ghost" id="del">Delete</button></div>
     </div>
 
     <nav class="stepper" aria-label="Campaign stage">
-      ${join(trackStages, (st, i) => html`<button class="step ${i < currentIdx ? 'done' : ''} ${st === s.stage ? 'current' : ''}" data-stage="${st}"><small>Stage ${i + 1}</small><span>${META.stage_labels[st]}</span></button>`)}
+      ${join(META.stages, (st, i) => html`<button class="step ${i < currentIdx ? 'done' : ''} ${st === s.stage ? 'current' : ''}" data-stage="${st}"><small>Stage ${i + 1}</small><span>${META.stage_labels[st]}</span></button>`)}
       <button class="step decline ${s.stage === 'declined' ? 'current' : ''}" data-stage="declined"><small>Closed</small><span>Declined</span></button>
     </nav>
 
     <section class="grid g-main">
       <div class="grid" style="align-content:start">
-        <div class="card"><div class="card-head"><h2>Our ask</h2></div><p class="ask">${s.ask ?? META.segments[s.segment].ask}</p></div>
+        <div class="card"><div class="card-head"><h2>Our ask</h2></div><p class="ask">${s.ask ?? META.segments[s.segment].ask}</p>
+          <p class="muted" style="margin:14px 0 0;font-size:12.5px">Counts as acted when: ${s.acted_definition}.</p></div>
         <div class="card">
           <div class="card-head"><div><h2>Engagement</h2><p>${s.activities.length} logged</p></div></div>
           ${s.activities.length ? raw(`<ul class="timeline">${s.activities.map((a) => html`<li>
@@ -336,15 +602,16 @@ async function stakeholderDetail(id) {
       </div>
 
       <div class="grid" style="align-content:start">
-        ${isAdoption ? raw(html`<div class="card"><div class="card-head"><h2>In the accounts</h2></div>
-          ${s.accounts_period ? raw(html`<dl class="facts">
-            <dt>Period</dt><dd>${s.accounts_period}</dd>
-            <dt>Harm recognised</dt><dd>${s.harm_area ?? ''}</dd>
-            <dt>Method</dt><dd>${META.recognition_methods[s.recognition_method] ?? ''}</dd>
-            <dt>Amount</dt><dd class="num">${s.provision_amount != null ? gbp.format(s.provision_amount) : 'Not stated'}</dd>
-            <dt>Evidence</dt><dd>${s.evidence_url ? raw(html`<a href="${s.evidence_url}" target="_blank" rel="noopener noreferrer">Open source</a>`) : 'Not yet linked'}</dd>
-            <dt>Assured</dt><dd>${s.verifier ? `${s.verifier.name}, ${fmtDate(s.verified_at)}` : 'Not yet'}</dd></dl>`)
-            : raw('<p class="muted">Nothing recognised yet. Move to "In the accounts" when the financial statements carry the cost of harm.</p>')}</div>`) : ''}
+        <div class="card ${s.stage === 'acted' ? 'acted-card' : ''}"><div class="card-head"><h2>What they did</h2></div>
+          ${s.stage === 'acted' ? raw(html`<dl class="facts">
+            <dt>Action</dt><dd>${META.action_types[s.action_type] ?? ''}</dd>
+            <dt>Date</dt><dd>${fmtDate(s.action_date)}</dd>
+            <dt>Summary</dt><dd>${s.action_summary ?? ''}</dd>
+            ${s.harm_area ? raw(html`<dt>Harm</dt><dd>${s.harm_area}</dd>`) : ''}
+            ${s.amount != null ? raw(html`<dt>Amount</dt><dd class="num">${gbp.format(s.amount)}</dd>`) : ''}
+            <dt>Evidence</dt><dd><a href="${s.evidence_url}" target="_blank" rel="noopener noreferrer">Open source</a></dd>
+            <dt>Checked by</dt><dd>${s.verifier ? `${s.verifier.name}, ${fmtDate(s.verified_at)}` : ''}</dd></dl>`)
+            : raw(html`<p class="muted" style="margin:0">Not yet. Move to Acted when there is public evidence that they ${s.acted_definition.charAt(0).toLowerCase() + s.acted_definition.slice(1)}.</p>`)}</div>
         <div class="card">
           <div class="card-head"><h2>People</h2><button class="btn ghost small" id="add-contact">Add</button></div>
           ${s.contacts.length ? join(s.contacts, (c) => html`<div class="contact"><div><div class="cell-title">${c.name} ${c.decision_maker ? raw('<span class="chip brass">Decision maker</span>') : ''} ${c.opted_out ? raw('<span class="chip harm">Opted out</span>') : ''}</div>
@@ -355,7 +622,7 @@ async function stakeholderDetail(id) {
           ${s.tasks.length ? raw(`<ul class="list-plain">${s.tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Nothing scheduled.</p>')}
         </div>
         <div class="card"><div class="card-head"><h2>Record</h2></div><dl class="facts">
-          <dt>Type</dt><dd>${cap(s.kind)}</dd><dt>Country</dt><dd>${s.country ?? ''}</dd>
+          <dt>Type</dt><dd>${cap(s.kind)}</dd><dt>Jurisdiction</dt><dd>${s.jurisdiction?.name ?? 'Global'}</dd>
           <dt>Website</dt><dd>${s.website ? raw(html`<a href="${s.website}" target="_blank" rel="noopener noreferrer">${s.website}</a>`) : ''}</dd>
           <dt>Added</dt><dd>${fmtDate(s.created_at)}</dd><dt>Notes</dt><dd style="white-space:pre-wrap">${s.notes ?? ''}</dd></dl></div>
       </div>
@@ -378,23 +645,20 @@ async function stakeholderDetail(id) {
 
 function stageForm(s, to) {
   let gate = '';
-  if (to === 'in_accounts') {
-    gate = html`<div class="gate">Record what the financial statements now carry. This is the campaign's core result, so be specific.</div>
+  if (to === 'acted') {
+    const proof = s.workstream === 'proof';
+    gate = html`<div class="gate">Acted means: ${s.acted_definition}. The evidence base is only as strong as its weakest claim, so link the public source and have someone other than the owner check it.</div>
       <div class="form-grid">
-        <label class="field">Accounts period<input name="accounts_period" required placeholder="FY2026" value="${s.accounts_period ?? ''}"></label>
-        <label class="field">Recognition method<select name="recognition_method" required>${optionsFrom(META.recognition_methods, s.recognition_method)}</select></label>
-        <label class="field full">Harm recognised<input name="harm_area" required placeholder="For example: river pollution remediation" value="${s.harm_area ?? ''}"></label>
-        <label class="field">Amount (GBP)<input name="provision_amount" type="number" min="0" step="1" value="${s.provision_amount ?? ''}"></label>
-        <label class="field">Evidence link<input name="evidence_url" type="url" placeholder="Link to the published note" value="${s.evidence_url ?? ''}"></label>
-      </div>`;
-  } else if (to === 'assured') {
-    gate = html`<div class="gate">Assurance needs a second pair of eyes. The verifier must not be the relationship owner and must have read the published accounts.</div>
-      <div class="form-grid">
-        <label class="field">Verified by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>
-        <label class="field">Evidence link<input name="evidence_url" type="url" required value="${s.evidence_url ?? ''}"></label>
+        <label class="field">What they did<select name="action_type" required>${optionsFrom(META.action_types, proof ? 'provision' : 'public_statement')}</select></label>
+        <label class="field">When<input name="action_date" type="date" value="${today()}"></label>
+        <label class="field full">Summary<textarea name="action_summary" required placeholder="What exactly did they say or do, in one or two sentences"></textarea></label>
+        <label class="field full">Evidence link<input name="evidence_url" type="url" required placeholder="Annual report note, letter, statement or minutes"></label>
+        ${proof ? raw(html`<label class="field">Harm addressed<input name="harm_area" required placeholder="For example: river pollution"></label>
+        <label class="field">Amount (GBP) <small>if stated</small><input name="amount" type="number" min="0" step="1"></label>`) : ''}
+        ${SESSION.user ? raw(html`<div class="field">Checked by<span class="signed-who">You, ${SESSION.user.name}. You cannot check a stakeholder you own.</span></div>`) : raw(html`<label class="field">Checked by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>`)}
       </div>`;
   } else if (to === 'declined') {
-    gate = html`<label class="field">Why did they decline?<textarea name="decline_reason" required></textarea></label>`;
+    gate = html`<label class="field">Why did they decline or oppose?<textarea name="decline_reason" required></textarea></label>`;
   }
   openModal(html`<h2>Move to ${META.stage_labels[to]}</h2>${raw(gate)}
     <label class="field">Note <small>optional</small><input name="note"></label>${raw(modalFoot('Move'))}`,
@@ -414,7 +678,7 @@ function logForm(s) {
       <label class="field">With<select name="contact_id"><option value="">Organisation generally</option>${join(s.contacts, (c) => html`<option value="${c.id}">${c.name}${c.opted_out ? ' (opted out)' : ''}</option>`)}</select></label>
       <label class="field">Direction<select name="direction"><option value="outbound">We reached out</option><option value="inbound">They came to us</option></select></label>
       <label class="field">When<input name="occurred_at" type="datetime-local" value="${now}" required></label>
-      <label class="field">Logged by<select name="team_member_id">${memberOptions(actingAs())}</select></label>
+      ${whoField('team_member_id', 'Logged by')}
       <label class="field full">What happened<textarea name="summary" placeholder="What did they say, what moved, what is the objection?"></textarea></label>
       <label class="field">Next action <small>creates a follow-up</small><input name="next_action"></label>
       <label class="field">Due<input name="next_action_due" type="date"></label>
@@ -494,35 +758,300 @@ async function tasks(params) {
   bindTaskChecks();
 }
 
+// ----- pending messages -----
+// Every drafted outbound message in one queue. The text lives in docs/drafts and is loaded at deploy;
+// edits made here are kept. Marking a message sent logs the engagement and drafts the next follow-up.
+const msgChip = (o) => {
+  const cls = { draft: '', ready: 'brass', sending: 'harm', sent: 'stage acted', cancelled: 'declined' }[o.status];
+  return html`<span class="chip ${cls}">${o.status_label}</span>${o.due ? raw(' <span class="chip harm">Due</span>') : ''}`;
+};
+const OUTREACH_TABS = [['due', 'Due now'], ['upcoming', 'Upcoming'], ['sent', 'Sent'], ['cancelled', 'Cancelled'], ['all', 'All']];
+
+async function outreachView(params) {
+  const tab = OUTREACH_TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'due';
+  const { rows, summary, today: day } = await api('/api/outreach');
+  const pick = {
+    due: (r) => r.due, upcoming: (r) => ['draft', 'ready'].includes(r.status) && !r.due,
+    sent: (r) => ['sent', 'sending'].includes(r.status), cancelled: (r) => r.status === 'cancelled', all: () => true,
+  }[tab];
+  const list = rows.filter(pick);
+  if (tab === 'sent') list.sort((a, b) => (b.sent_at ?? '').localeCompare(a.sent_at ?? ''));
+  const groups = new Map();
+  for (const r of list) {
+    const key = tab === 'sent' ? fmtMonth(r.sent_at) : r.send_from ? `${fmtDate(r.send_from)}${r.wave ? `, ${r.wave}` : ''}` : 'No send date';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  view.innerHTML = html`
+    ${raw(pageHead('Pending messages', 'Everything drafted and waiting to go', 'Each message is the draft in docs/drafts, loaded into the CRM. Fill the bracketed fields and the address, mark it ready, then send it from here through your own mailbox (or send it elsewhere and mark it sent). Either way the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted.', '<button class="btn" id="new-msg">New message</button>'))}
+    <section class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+      <div class="kpi ${summary.due ? 'harm' : ''}"><div class="label">Due now</div><div class="value">${summary.due}</div><div class="sub">Send date on or before ${fmtShort(day)}</div></div>
+      <div class="kpi"><div class="label">Next 14 days</div><div class="value">${summary.next_14_days}</div><div class="sub">Not yet due</div></div>
+      <div class="kpi accent"><div class="label">Ready to send</div><div class="value">${summary.ready}</div><div class="sub">Fields filled and checked</div></div>
+      <div class="kpi"><div class="label">Pending</div><div class="value">${summary.pending}</div><div class="sub">${summary.with_placeholders} still have bracketed fields</div></div>
+      <div class="kpi ${summary.replies_new ? 'accent' : ''}"><div class="label">Sent</div><div class="value">${summary.sent}</div><div class="sub"><a href="#/inbox">${summary.replies_new} ${summary.replies_new === 1 ? 'reply' : 'replies'} to read</a></div></div>
+    </section>
+    <nav class="tabs">${join(OUTREACH_TABS, ([k, l]) => html`<a class="${k === tab ? 'active' : ''}" href="#/outreach?show=${k}">${l}</a>`)}</nav>
+    ${groups.size ? join([...groups], ([g, items]) => html`<div class="card" style="margin-bottom:16px"><div class="card-head"><h2>${g}</h2><span class="num muted">${items.length}</span></div>
+      <div class="table-wrap"><table><thead><tr><th>To</th><th>Subject</th><th>Type</th><th>Channel</th><th>Status</th><th>Fields to fill</th></tr></thead>
+      <tbody>${join(items, (r) => html`<tr class="link" data-href="#/outreach/${r.id}">
+        <td><div class="cell-title">${r.recipient}</div><div class="cell-sub">${r.stakeholder_name ?? r.organisation ?? ''}${r.tier ? `, tier ${r.tier}` : ''}</div></td>
+        <td style="max-width:360px">${r.subject}</td><td>${r.kind_label}</td><td>${cap(r.channel)}</td><td>${msgChip(r)}</td>
+        <td class="num ${r.placeholders.length ? '' : 'muted'}">${r.status === 'sent' ? fmtDate(r.sent_at) : r.placeholders.length || 'None'}</td></tr>`)}</tbody></table></div></div>`)
+      : raw(`<div class="card"><p class="empty">${tab === 'due' ? 'Nothing due today. See Upcoming for what is next.' : 'Nothing here.'}</p></div>`)}`;
+  $('#new-msg').onclick = () => outreachForm();
+  view.insertAdjacentHTML('beforeend', documentsCard(await api('/api/documents')).__html);
+  bindDocuments();
+}
+
+function outreachForm() {
+  openModal(html`<h2>New message</h2>
+    <div class="form-grid">
+      <label class="field">Recipient<input name="recipient" required></label>
+      <label class="field">Organisation<input name="organisation"></label>
+      <label class="field">Stakeholder id <small>from the stakeholder record's address</small><input name="stakeholder_id" type="number" min="1"></label>
+      <label class="field">Channel<select name="channel">${listOptions(META.message_channels, 'email', cap)}</select></label>
+      <label class="field">Type<select name="kind">${optionsFrom(META.message_kinds, 'note')}</select></label>
+      <label class="field">Send from<input name="send_from" type="date"></label>
+      <label class="field full">Subject<input name="subject" required></label>
+      <label class="field full">Body<textarea name="body" required rows="10"></textarea></label>
+    </div>${raw(modalFoot('Save draft'))}`,
+  async (data) => {
+    const m = await api('/api/outreach', { method: 'POST', body: data });
+    toast('Draft saved');
+    location.hash = `#/outreach/${m.id}`;
+  });
+}
+
+async function outreachDetail(_, id) {
+  const [o, docs] = await Promise.all([api(`/api/outreach/${id}`), api('/api/documents')]);
+  const open = ['draft', 'ready'].includes(o.status);
+  const text = `Subject: ${o.subject}\n\n${o.body}`;
+  const canApp = o.mail.enabled && o.channel === 'email';
+  const ro = open ? '' : 'readonly';
+  view.innerHTML = html`
+    ${raw(pageHead(`${o.kind_label}${o.tier ? `, tier ${o.tier}` : ''}${o.wave && o.wave !== `Tier ${o.tier}` ? `, ${o.wave}` : ''}`, o.recipient,
+      `${o.organisation ?? ''}${o.send_from ? `. Send from ${fmtDate(o.send_from)}` : ''}. ${cap(o.channel)}.`,
+      `<a class="btn ghost" href="#/outreach">All messages</a><button class="btn ghost" id="copy">Copy text</button>`))}
+    <section class="grid g-main">
+      <div class="card">
+        <div class="card-head"><div><h2>${o.subject}</h2><p>${msgChip(o)} ${o.edited ? raw('<span class="chip">Edited here</span>') : ''} ${o.sent_via === 'app' ? raw(`<span class="chip">Sent from the app, ${esc(o.mailbox)}</span>`) : ''}</p></div></div>
+        ${o.placeholders.length && open ? html`<p class="notice harm">Fill before sending: ${o.placeholders.join(', ')}</p>` : ''}
+        ${o.send_error && open ? html`<p class="notice harm">Last attempt failed: ${o.send_error}</p>` : ''}
+        ${o.status === 'sending' ? html`<p class="notice harm">This message was handed to Microsoft 365 but the CRM did not finish recording it. Check your Sent Items. If it went, use Mark sent below; nothing was logged yet.</p>` : ''}
+        ${o.in_reply_to ? html`<div class="quote"><div class="cell-sub">Replying to ${o.in_reply_to.from_name ?? o.in_reply_to.from_email}, ${fmtDate(o.in_reply_to.received_at)}</div><pre>${o.in_reply_to.body}</pre></div>` : ''}
+        <form id="msg-form" class="form-grid">
+          <label class="field">To <small>email address</small><input name="to_email" value="${o.to_email ?? ''}" ${ro} placeholder="name@fund.com"></label>
+          <label class="field">Cc<input name="cc_email" value="${o.cc_email ?? ''}" ${ro}></label>
+          <label class="field full">Subject<input name="subject" value="${o.subject}" ${ro}></label>
+          <label class="field full">Body<textarea name="body" rows="22" ${ro} style="font-family:inherit;line-height:1.5">${o.body}</textarea></label>
+          <fieldset class="field full attach"><legend>Attachments</legend>
+            ${docs.length ? join(docs, (d) => html`<label class="check"><input type="checkbox" name="att" value="${d.id}" ${o.attachment_ids.includes(d.id) ? 'checked' : ''} ${open ? '' : 'disabled'}> ${d.name} <span class="muted">${Math.max(1, Math.round(d.size / 1024))} KB</span></label>`)
+              : raw('<span class="muted">No files in the library yet. An admin adds them on the Pending messages screen.</span>')}
+          </fieldset>
+          <label class="field">Recipient name<input name="recipient" value="${o.recipient}" ${ro}></label>
+          <label class="field">Send from<input name="send_from" type="date" value="${o.send_from ?? ''}" ${ro}></label>
+          <label class="field full">Notes<textarea name="notes" rows="3">${o.notes ?? ''}</textarea></label>
+          <div class="field full actions" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" value="save">Save</button>
+            ${open && o.status === 'draft' ? raw('<button class="btn ghost" value="ready">Save and mark ready</button>') : ''}
+            ${open && o.status === 'ready' ? raw('<button class="btn ghost" value="draft">Back to draft</button>') : ''}
+            ${open ? raw('<button class="btn ghost" value="cancelled">Cancel message</button>') : ''}
+            ${o.status === 'cancelled' ? raw('<button class="btn ghost" value="draft">Reopen as draft</button>') : ''}
+          </div>
+        </form>
+      </div>
+      <div class="grid" style="align-content:start">
+        ${open && canApp ? html`<div class="card"><div class="card-head"><h2>Send from the app</h2></div>
+          <p class="muted">Goes from your own Microsoft 365 mailbox${SESSION.user ? `, ${SESSION.user.email}` : ''}, and appears in your Sent Items. ${o.parent_id && o.subject.startsWith('Re: ') ? 'Sent as a reply on the original thread. ' : ''}Then it is logged, the stakeholder moves to contacted and the next follow-up is drafted.</p>
+          ${o.status !== 'ready' ? raw('<p class="cell-sub">Mark it ready first: sending needs that second read.</p>') : ''}
+          <button class="btn" id="send-now" ${o.status === 'ready' ? '' : 'disabled'}>Send now</button></div>` : ''}
+        ${open && !o.mail.enabled && o.channel === 'email' ? raw('<div class="card"><p class="cell-sub">Sending from the app is not switched on yet. Send from your mailbox and use Mark sent.</p></div>') : ''}
+        ${open || o.status === 'sending' ? html`<div class="card"><div class="card-head"><h2>${canApp ? 'Sent elsewhere?' : 'Mark sent'}</h2></div>
+          <p class="muted">For a letter, LinkedIn, or an email you sent from your mailbox. This logs the engagement against ${o.stakeholder_name ?? 'the stakeholder'} and moves them to contacted${['note', 'advice', 'follow_up'].includes(o.kind) ? ', and drafts the next follow-up' : ''}. It is refused while bracketed fields remain.</p>
+          <form id="send-form" class="form-grid"><label class="field">Sent on<input name="sent_on" type="date" value="${today()}" max="${today()}"></label>
+          <div class="field" style="align-self:end"><button class="btn ghost">Mark sent</button></div></form></div>` : ''}
+        <div class="card"><div class="card-head"><h2>Record</h2></div><ul class="list-plain">
+          <li><span>Stakeholder</span>${o.stakeholder_id ? html`<a href="#/stakeholders/${o.stakeholder_id}">${o.stakeholder_name}</a>` : raw('<span class="muted">Not linked</span>')}</li>
+          ${o.source ? html`<li><span>Source draft</span><span class="cell-sub">${o.source}</span></li>` : ''}
+          ${o.sent_at ? html`<li><span>Sent</span><span>${fmtDate(o.sent_at)}${o.sent_by_name ? `, ${o.sent_by_name}` : ''}</span></li>` : ''}
+          ${o.follow_up?.length ? html`<li style="display:block"><div class="cell-title">Lines kept for the follow-ups</div>${join(o.follow_up, (l, i) => html`<p class="cell-sub">${i + 1}. ${l}</p>`)}</li>` : ''}
+        </ul></div>
+        ${o.replies.length ? html`<div class="card"><div class="card-head"><h2>Replies</h2></div><ul class="list-plain">${join(o.replies, (r) => html`<li><a href="#/inbox/${r.id}">${r.from_name ?? r.from_email}</a><span class="cell-sub">${r.auto_reply ? 'Automatic, ' : ''}${fmtDate(r.received_at)}</span></li>`)}</ul></div>` : ''}
+        ${o.thread.length > 1 ? html`<div class="card"><div class="card-head"><h2>Thread</h2></div><ul class="list-plain">${join(o.thread.filter((t) => t.id !== o.id), (t) => html`<li><a href="#/outreach/${t.id}">${t.subject}</a>${msgChip(t)}</li>`)}</ul></div>` : ''}
+      </div>
+    </section>`;
+  $('#copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste into your mailbox.'); } catch { toast('Copy failed: select the text by hand', true); }
+  };
+  const fields = () => {
+    const f = $('#msg-form');
+    const data = formData(f);
+    delete data.att;
+    data.attachment_ids = [...f.querySelectorAll('input[name=att]:checked')].map((c) => Number(c.value));
+    if (!open) { for (const k of ['subject', 'body', 'recipient', 'send_from', 'to_email', 'cc_email', 'attachment_ids']) delete data[k]; }
+    return data;
+  };
+  $('#msg-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const data = fields();
+    const v = e.submitter?.value;
+    if (v && v !== 'save') data.status = v;
+    try { await api(`/api/outreach/${o.id}`, { method: 'PATCH', body: data }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  };
+  const sn = $('#send-now');
+  if (sn) sn.onclick = async () => {
+    const att = docs.filter((d) => o.attachment_ids.includes(d.id)).map((d) => d.name);
+    if (!confirm(`Send now?\n\nTo: ${o.to_email ?? '(no address)'}${o.cc_email ? `\nCc: ${o.cc_email}` : ''}\nSubject: ${o.subject}\nAttachments: ${att.join(', ') || 'none'}\n\nIt goes from your own mailbox and cannot be recalled.`)) return;
+    sn.disabled = true; sn.textContent = 'Sending...';
+    try {
+      const r = await api(`/api/outreach/${o.id}/send-now`, { method: 'POST', body: { team_member_id: actingAs() } });
+      toast(r.follow_up ? `Sent. Follow-up drafted for ${fmtDate(r.follow_up.send_from)}.` : 'Sent and logged.');
+      location.hash = r.follow_up ? `#/outreach/${r.follow_up.id}` : '#/outreach?show=sent';
+    } catch (err) { toast(err.message, true); router(); }
+  };
+  const sf = $('#send-form');
+  if (sf) sf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api(`/api/outreach/${o.id}/send`, { method: 'POST', body: { ...formData(sf), team_member_id: actingAs() } });
+      toast(r.follow_up ? `Logged. Follow-up drafted for ${fmtDate(r.follow_up.send_from)}.` : 'Logged as sent.');
+      location.hash = r.follow_up ? `#/outreach/${r.follow_up.id}` : '#/outreach?show=sent';
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+// ----- replies -----
+// Campaign mail that came back into team mailboxes. Read it, say what it means, answer from here.
+const INBOX_TABS = [['new', 'To read'], ['reviewed', 'Read'], ['auto', 'Automatic replies'], ['all', 'All']];
+const REVIEW_OUTCOMES = ['interested', 'agreed', 'spoke', 'objection', 'declined'];
+
+async function inboxView(params) {
+  const show = INBOX_TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'new';
+  const d = await api(`/api/inbox?show=${show}`);
+  const boxes = d.mail.mailboxes;
+  view.innerHTML = html`
+    ${raw(pageHead('Replies', 'What came back', 'Replies to campaign mail, picked up from team mailboxes. Only campaign threads and known campaign addresses are kept; nothing else in a mailbox is stored. A reply stops that fund\'s follow-ups the same day. Read each one and record what it means.',
+      d.mail.enabled ? '<button class="btn" id="check">Check for replies</button>' : ''))}
+    ${d.mail.enabled ? '' : raw('<div class="card"><p class="notice harm">Reading replies is not switched on yet. It needs the Microsoft 365 connection (see docs/mail-setup.md). Until then, log replies from the stakeholder record.</p></div>')}
+    <section class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi ${d.counts.new ? 'accent' : ''}"><div class="label">To read</div><div class="value">${d.counts.new}</div><div class="sub">Real replies not yet read</div></div>
+      <div class="kpi"><div class="label">Read</div><div class="value">${d.counts.reviewed}</div><div class="sub">Outcome recorded</div></div>
+      <div class="kpi"><div class="label">Automatic replies</div><div class="value">${d.counts.auto}</div><div class="sub">Out of office: follow-ups carry on</div></div>
+    </section>
+    <nav class="tabs">${join(INBOX_TABS, ([k, l]) => html`<a class="${k === show ? 'active' : ''}" href="#/inbox?show=${k}">${l}</a>`)}</nav>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Received</th><th>From</th><th>Subject</th><th>Stakeholder</th><th>Outcome</th></tr></thead>
+      <tbody>${d.rows.length ? join(d.rows, (r) => html`<tr class="link" data-href="#/inbox/${r.id}">
+        <td class="num muted" style="white-space:nowrap">${fmtDate(r.received_at)}</td>
+        <td><div class="cell-title">${r.from_name ?? r.from_email}</div><div class="cell-sub">${r.from_email}</div></td>
+        <td style="max-width:360px">${r.subject}${r.auto_reply ? raw(' <span class="chip">Automatic</span>') : ''}</td>
+        <td>${r.stakeholder_name ?? ''}</td><td>${r.status === 'reviewed' && r.outcome ? META.outcomes[r.outcome]?.label : r.status === 'new' ? raw('<span class="chip brass">To read</span>') : ''}</td></tr>`)
+        : raw('<tr><td colspan="5" class="empty">Nothing here.</td></tr>')}</tbody></table></div>
+      ${boxes.length ? html`<p class="reference">${join(boxes, (b) => html`${b.mailbox}: ${b.last_error ? `problem, ${b.last_error}` : b.last_checked_at ? `checked ${ago(b.last_checked_at)}` : 'not yet checked'}. `)}${d.mail.instant ? 'New replies arrive within a minute.' : 'Checked daily and whenever you press Check for replies.'}</p>` : ''}</div>`;
+  const c = $('#check');
+  if (c) c.onclick = async () => {
+    c.disabled = true; c.textContent = 'Checking...';
+    try {
+      const r = await api('/api/inbox/check', { method: 'POST' });
+      const n = r.results.reduce((t, x) => t + (x.replies ?? 0), 0);
+      const errs = r.results.filter((x) => x.error);
+      toast(errs.length ? `${n} new. ${errs.length} mailbox could not be read: ${errs[0].error}` : `${n} new ${n === 1 ? 'reply' : 'replies'}`, Boolean(errs.length));
+      router();
+    } catch (err) { toast(err.message, true); c.disabled = false; c.textContent = 'Check for replies'; }
+  };
+}
+
+async function inboxDetail(_, id) {
+  const r = await api(`/api/inbox/${id}`);
+  view.innerHTML = html`
+    ${raw(pageHead(r.auto_reply ? 'Automatic reply' : 'Reply', r.subject || '(no subject)', `From ${r.from_name ?? ''} <${r.from_email}>, ${fmtDate(r.received_at)}. To ${r.mailbox}.`, '<a class="btn ghost" href="#/inbox">All replies</a>'))}
+    <section class="grid g-main">
+      <div class="card"><pre class="mail-body">${r.body}</pre></div>
+      <div class="grid" style="align-content:start">
+        ${!r.auto_reply ? html`<div class="card"><div class="card-head"><h2>What does it mean?</h2></div>
+          <p class="muted">Recorded against ${r.stakeholder_name ?? 'the stakeholder'}. Interested moves them to engaged, agreed to committed. A decline is recorded here; move the stage from the stakeholder record with the reason.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${join(REVIEW_OUTCOMES, (k) => html`<button class="btn ${r.outcome === k && r.status === 'reviewed' ? '' : 'ghost'}" data-outcome="${k}">${META.outcomes[k].label}</button>`)}</div></div>`
+          : html`<div class="card"><p class="muted">An automatic reply does not stop the follow-ups. If it names a return date or a colleague, note it on the message and adjust the next send date.</p><button class="btn ghost" data-outcome="">Mark read</button></div>`}
+        <div class="card"><div class="card-head"><h2>Answer</h2></div><p class="muted">Drafts a reply on the same thread, from the mailbox it came to.</p><button class="btn" id="reply">Draft a reply</button></div>
+        <div class="card"><ul class="list-plain">
+          ${r.stakeholder_id ? html`<li><span>Stakeholder</span><a href="#/stakeholders/${r.stakeholder_id}">${r.stakeholder_name}</a></li>` : ''}
+          ${r.outreach_id ? html`<li><span>In reply to</span><a href="#/outreach/${r.outreach_id}">${r.thread_subject}</a></li>` : ''}
+        </ul></div>
+      </div>
+    </section>`;
+  view.querySelectorAll('[data-outcome]').forEach((b) => { b.onclick = async () => {
+    try {
+      const out = await api(`/api/inbox/${r.id}/review`, { method: 'POST', body: { outcome: b.dataset.outcome || null, team_member_id: actingAs() } });
+      toast(out.stage_moved_to ? `Recorded. Moved to ${META.stage_labels[out.stage_moved_to]}.` : 'Recorded');
+      router();
+    } catch (err) { toast(err.message, true); }
+  }; });
+  $('#reply').onclick = async () => {
+    try { const m = await api(`/api/inbox/${r.id}/reply`, { method: 'POST' }); location.hash = `#/outreach/${m.id}`; } catch (err) { toast(err.message, true); }
+  };
+}
+
+// The attachments library: the signed request, the survey summary. Admins add and remove files.
+function documentsCard(docs) {
+  return html`<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Attachments library</h2><p>Files that can go with any message. PDF, Word, Excel, PowerPoint or image, 3 MB each.</p></div>
+      ${SESSION.user?.is_admin || !SESSION.user ? raw('<label class="btn ghost" style="cursor:pointer">Add a file<input type="file" id="doc-file" hidden accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg"></label>') : ''}</div>
+    ${docs.length ? html`<ul class="list-plain">${join(docs, (d) => html`<li><span>${d.name} <span class="cell-sub">${Math.max(1, Math.round(d.size / 1024))} KB, ${fmtDate(d.created_at)}</span></span>
+      ${SESSION.user?.is_admin || !SESSION.user ? html`<button class="btn ghost small" data-doc-del="${d.id}">Remove</button>` : ''}</li>`)}</ul>` : raw('<p class="empty">No files yet. Add the request for signature and the survey summary before the first send: the notes say they are attached.</p>')}</div>`;
+}
+function bindDocuments() {
+  const input = $('#doc-file');
+  if (input) input.onchange = () => {
+    const f = input.files[0];
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) { toast('Files are limited to 3 MB each', true); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const types = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+      const ext = f.name.split('.').pop().toLowerCase();
+      try {
+        await api('/api/documents', { method: 'POST', body: { name: f.name, content_type: types[ext] ?? f.type, data_b64: String(reader.result).split(',')[1] } });
+        toast('File added'); router();
+      } catch (err) { toast(err.message, true); }
+    };
+    reader.readAsDataURL(f);
+  };
+  view.querySelectorAll('[data-doc-del]').forEach((b) => { b.onclick = async () => {
+    if (!confirm('Remove this file from the library?')) return;
+    try { await api(`/api/documents/${b.dataset.docDel}`, { method: 'DELETE' }); toast('Removed'); router(); } catch (err) { toast(err.message, true); }
+  }; });
+}
+
 // ----- pipeline -----
 async function pipeline(params) {
-  const track = params.get('track') ?? 'adoption';
-  const rows = await api(`/api/stakeholders?track=${track}`);
-  const stages = [...META.tracks[track], 'declined'];
+  const wk = META.workstreams[params.get('workstream')] ? params.get('workstream') : 'investors';
+  const ws = META.workstreams[wk];
+  const rows = await api(`/api/stakeholders?workstream=${wk}`);
+  const stages = [...META.stages, 'declined'];
   view.innerHTML = html`
-    ${raw(pageHead('Pipeline', track === 'adoption' ? 'From first contact to assured accounts' : 'From first contact to public champion', track === 'adoption' ? 'Reporting entities. Success is the cost of harm recognised in published financial statements and checked by a second person.' : 'Everyone whose voice makes adoption normal. Success is public support.',
-      `<a class="btn ${track === 'adoption' ? '' : 'ghost'}" href="#/pipeline?track=adoption">Adoption</a><a class="btn ${track === 'advocacy' ? '' : 'ghost'}" href="#/pipeline?track=advocacy">Advocacy</a>`))}
+    ${raw(pageHead('Pipeline', ws.label, `${ws.summary} Acted means: ${ws.acted.charAt(0).toLowerCase() + ws.acted.slice(1)}.`))}
+    <nav class="tabs">${join(Object.entries(META.workstreams), ([k, w]) => html`<a class="${k === wk ? 'active' : ''}" href="#/pipeline?workstream=${k}">${w.label}</a>`)}</nav>
     <div class="board">${join(stages, (st) => {
       const items = rows.filter((r) => r.stage === st);
-      const cls = META.success_stages[track].includes(st) ? 'success' : st === 'declined' ? 'declined' : '';
+      const cls = st === 'acted' ? 'success' : st === 'declined' ? 'declined' : '';
       return html`<div class="column ${cls}"><div class="column-head"><h3>${META.stage_labels[st]}</h3><span class="num muted">${items.length}</span></div>
         ${join(items, (s) => html`<div class="tile" data-href="#/stakeholders/${s.id}">
           <div class="cell-title">${s.name}</div>
-          <div class="row"><span class="cell-sub">${s.segment_label}</span>${dots(s.influence)}</div>
-          <div class="row">${bandChip(s.engagement)}<span class="cell-sub">${s.owner_name ?? ''}</span></div></div>`)}</div>`;
+          <div class="row"><span class="cell-sub">${s.jurisdiction_name ?? s.segment_label}</span>${dots(s.influence)}</div>
+          <div class="row">${bandChip(s.engagement)}<span class="cell-sub">${s.aum_bn ? bn(s.aum_bn) : s.owner_name ?? ''}</span></div></div>`)}</div>`;
     })}</div>`;
 }
 
 // ----- activity log -----
 async function activityLog(params) {
-  const filters = { member: params.get('member') ?? '', channel: params.get('channel') ?? '', segment: params.get('segment') ?? '' };
+  const filters = { member: params.get('member') ?? '', channel: params.get('channel') ?? '', workstream: params.get('workstream') ?? '' };
   const list = await api(`/api/activities?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v))}&limit=200`);
   view.innerHTML = html`
     ${raw(pageHead('Engagement log', 'Every conversation, in one place', 'Log from the stakeholder record so stage, engagement score and follow-ups update together.'))}
     <form class="filters" id="filters">
       <select name="member">${memberOptions(filters.member, 'Whole team')}</select>
       <select name="channel"><option value="">All channels</option>${optionsFrom(META.channels, filters.channel)}</select>
-      <select name="segment"><option value="">All groups</option>${optionsFrom(META.segments, filters.segment, (v) => v.label)}</select>
+      <select name="workstream"><option value="">All workstreams</option>${optionsFrom(META.workstreams, filters.workstream, (v) => v.label)}</select>
     </form>
     <div class="card"><div class="table-wrap"><table>
       <thead><tr><th>When</th><th>Stakeholder</th><th>Channel</th><th>Outcome</th><th>By</th><th>Summary</th></tr></thead>
@@ -559,9 +1088,10 @@ function memberForm(m) {
       <label class="field">Name<input name="name" required value="${m?.name ?? ''}"></label>
       <label class="field">Email<input name="email" type="email" value="${m?.email ?? ''}"></label>
       <label class="field">Role<input name="role" value="${m?.role ?? ''}"></label>
-      <label class="field">Focus group<select name="focus_segment"><option value="">None</option>${optionsFrom(META.segments, m?.focus_segment, (v) => v.label)}</select></label>
+      <label class="field">Focus workstream<select name="focus_segment"><option value="">None</option>${optionsFrom(META.workstreams, m?.focus_segment, (v) => v.label)}</select></label>
       <label class="field">Weekly touch target<input name="weekly_target" type="number" min="0" value="${m?.weekly_target ?? 15}"></label>
       ${m ? raw(`<label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Active</label>`) : ''}
+      ${SESSION.auth ? raw(`<label class="check"><input type="checkbox" name="is_admin" ${m?.is_admin ? 'checked' : ''}> Admin <small class="muted">manages the team, imports, exports, closes milestones, raises regulators</small></label>`) : ''}
     </div>${raw(modalFoot('Save'))}`,
   async (data) => {
     if (m) await api(`/api/team/${m.id}`, { method: 'PATCH', body: data });
@@ -572,13 +1102,13 @@ function memberForm(m) {
   });
 }
 
-async function memberDetail(id) {
+async function memberDetail(_, id) {
   const m = await api(`/api/team/${id}`);
   const maxW = Math.max(1, m.weekly_target, ...m.weekly.map((w) => w.n));
   view.innerHTML = html`
     <div class="detail-head">
       <div><div class="eyebrow"><a href="#/team">Team</a></div><h1>${m.name}</h1>
-        <div class="meta-line"><span class="chip">${m.role ?? 'No role set'}</span>${m.focus_segment ? raw(html`<span class="chip brass">${segLabel(m.focus_segment)}</span>`) : ''}<span class="muted">Target ${m.weekly_target} touches a week</span></div></div>
+        <div class="meta-line"><span class="chip">${m.role ?? 'No role set'}</span>${m.focus_segment ? raw(html`<span class="chip brass">${META.workstreams[m.focus_segment]?.label ?? ''}</span>`) : ''}<span class="muted">Target ${m.weekly_target} touches a week</span></div></div>
       <div class="actions"><button class="btn" id="checkin">Record check-in</button><button class="btn ghost" id="edit">Edit</button></div>
     </div>
     <section class="grid g-main">
@@ -591,11 +1121,11 @@ async function memberDetail(id) {
             : raw('<p class="empty">No check-ins yet. Book one this week.</p>')}</div>
       </div>
       <div class="grid" style="align-content:start">
-        <div class="card"><div class="card-head"><div><h2>Output</h2><p>Touches per week, last 12 weeks. Line is target.</p></div></div>
-          <div class="spark" style="position:relative">${join(m.weekly, (w) => html`<div class="col"><div class="stack" style="height:${(w.n / maxW) * 100}%"><i class="pos" style="flex:1"></i></div><small>${fmtShort(w.week)}</small></div>`)}
-          <div style="position:absolute;left:0;right:0;bottom:calc(${(m.weekly_target / maxW) * 100}% * .82 + 18px);border-top:1px dashed var(--brass)"></div></div></div>
+        <div class="card"><div class="card-head"><div><h2>Output</h2><p>Touches per week, last 12 weeks</p></div></div>
+          <div class="spark">${join(m.weekly, (w) => html`<div class="col"><div class="stack" style="height:${(w.n / maxW) * 100}%"><i class="pos" style="flex:1"></i></div><small>${fmtShort(w.week)}</small></div>`)}</div></div>
         <div class="card"><div class="card-head"><h2>Open follow-ups</h2></div>${m.open_tasks.length ? raw(`<ul class="list-plain">${m.open_tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Clear.</p>')}</div>
         <div class="card"><div class="card-head"><h2>Relationships owned</h2></div>${m.owned.length ? raw(`<ul class="list-plain">${m.owned.map((s) => html`<li><a href="#/stakeholders/${s.id}">${s.name}</a>${stageChip(s.stage)}</li>`).join('')}</ul>`) : raw('<p class="empty">None.</p>')}</div>
+        ${m.jurisdictions.length ? raw(html`<div class="card"><div class="card-head"><h2>Jurisdictions led</h2></div><ul class="list-plain">${join(m.jurisdictions, (j) => html`<li><a href="#/jurisdictions/${j.id}">${j.name}</a></li>`)}</ul></div>`) : ''}
       </div>
     </section>`;
   $('#edit').onclick = () => memberForm(m);
@@ -610,7 +1140,7 @@ function checkinForm(m) {
     <div class="form-grid">
       ${scale('wellbeing', 'struggling', 'thriving')}${scale('workload', 'light', 'overloaded')}
       <label class="field">Date<input name="checkin_date" type="date" value="${today()}"></label>
-      <label class="field">Led by<select name="led_by">${memberOptions(actingAs(), 'Choose')}</select></label>
+      ${whoField('led_by', 'Led by', 'Choose')}
       <label class="field full">Wins<textarea name="wins" placeholder="What went well, and why"></textarea></label>
       <label class="field full">Blockers<textarea name="blockers"></textarea></label>
       <label class="field full">Support needed<textarea name="support_needed"></textarea></label>
@@ -626,27 +1156,54 @@ function checkinForm(m) {
 // ----- playbook -----
 async function playbook() {
   const d = await api('/api/dashboard');
-  const bySeg = Object.fromEntries(d.segments.map((s) => [s.segment, s]));
+  const byWs = Object.fromEntries(d.workstreams.map((w) => [w.key, w]));
+  const P = PLAYBOOK;
   view.innerHTML = html`
-    ${raw(pageHead('Playbook', 'The argument, and the ask for each audience', ''))}
-    <section class="card" style="margin-bottom:24px">
-      <div class="playbook-intro">
-        <p>Financial accounting decides what counts as profit. Costs a business imposes on people and the environment that it is not made to carry fall outside reported profit and are absorbed by society instead: by communities, by public services and ultimately by taxpayers. Capital then flows towards activity that looks profitable only because part of its cost sits elsewhere.</p>
-        <p>The paradox is that accounting also holds part of the remedy. Company law already requires accounts to give a true and fair view, and existing standards such as IAS 37 already require provisions for constructive obligations. Read properly, these tools can bring material costs of harm into the accounts without waiting for new legislation.</p>
-        <p>That is why the campaign runs on two tracks. Adoption asks reporting entities to recognise the cost of harm in their financial statements now. Advocacy builds the coalition that makes adoption normal: regulators and standard setters who interpret the rules, investors and auditors who apply pressure at the point of reporting, and politicians, civil society, human rights advocates and the public who create the demand.</p>
-        <p>The prize is wider than better accounts. Prices that reflect real costs make markets allocate capital more efficiently, reduce the bill that falls to the public purse, and give every stakeholder a clearer view of who is creating value and who is extracting it.</p>
-      </div>
-      <p class="reference">Reference: Jeremy Nicholls, The Accounting Paradox: How financial accounting is damaging the world (but can help repair it), Practical Inspiration Publishing, 2026. Nicholls is a co-founder of Social Value International and its True and Fair Project. The summary above is the campaign's own framing; check wording against the book before quoting it externally.</p>
+    ${raw(pageHead('Playbook', 'The argument, the route and the ask', ''))}
+    <section class="hero goal" style="margin-bottom:24px">
+      <div><div class="eyebrow">Today, in summary</div><p class="current">${META.goal.current}</p></div>
+      <div><div class="eyebrow">The change we want</div><blockquote>${META.goal.proposed}</blockquote><cite>${META.goal.why}</cite></div>
     </section>
-    <section class="grid g-3">${join(Object.entries(META.segments), ([k, seg]) => {
-      const stat = bySeg[k] ?? { total: 0, wins: 0 };
+    <section class="card" style="margin-bottom:24px">
+      <div class="card-head"><h2>The argument</h2></div>
+      <div class="playbook-intro">${join(P.argument, (p) => html`<p>${p}</p>`)}</div>
+    </section>
+    <section class="grid g-2" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><h2>How the IASB changes the framework</h2></div>
+        <ol class="steps">${join(P.process, (s) => html`<li><b>${s.step}</b><span>${s.detail}</span></li>`)}</ol></div>
+      <div class="card"><div class="card-head"><h2>Dates that matter</h2></div>
+        <ul class="list-plain">${join(P.dates, (x) => html`<li><div><div class="cell-title">${x.what}</div><div class="cell-sub">${x.note ?? ''}</div></div><span class="chip brass">${x.when}</span></li>`)}</ul></div>
+    </section>
+    <section class="grid g-main" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><div><h2>Where paragraph 1.3 came from</h2><p>The Trueblood Report, 1971 to 1973</p></div></div>
+        <p style="margin-top:0">${P.origin.intro}</p>
+        <ol class="steps">${join(P.origin.facts, (t) => html`<li><span>${t}</span></li>`)}</ol>
+        <p class="ask" style="margin-top:16px">${P.origin.use}</p></div>
+      <div class="card"><div class="card-head"><h2>The nine members</h2></div>
+        <ul class="list-plain">${join(P.origin.members, ([n, a]) => html`<li><div><div class="cell-title">${n}</div><div class="cell-sub">${a}</div></div></li>`)}</ul></div>
+    </section>
+    <h2 style="margin:8px 0 14px">The ask, by audience</h2>
+    <section class="grid g-3" style="margin-bottom:24px">${join(Object.entries(META.workstreams), ([k, ws]) => {
+      const stat = byWs[k] ?? { total: 0, acted: 0 };
+      const segs = Object.entries(META.segments).filter(([, s]) => s.workstream === k);
       return html`<article class="card segment-card">
-        <div class="eyebrow">${seg.track === 'adoption' ? 'Adoption track' : 'Advocacy track'}</div>
-        <h3>${seg.label}</h3>
-        <div class="cell-sub">${stat.total} in campaign, ${stat.wins} won</div>
-        <p class="ask">${seg.ask}</p>
-        <a class="btn ghost small" style="margin-top:14px" href="#/stakeholders?segment=${k}">View stakeholders</a></article>`;
-    })}</section>`;
+        <div class="eyebrow">${ws.phase === 'evidence' ? 'Evidence and pressure' : ws.phase === 'governance' ? 'Governance route' : 'Decision'}</div>
+        <h3>${ws.label}</h3>
+        <div class="cell-sub">${stat.total} in campaign, ${stat.acted} acted</div>
+        ${P.messages[k] ? raw(html`<p class="ask">${P.messages[k]}</p>`) : ''}
+        <ul class="asks">${join(segs, ([, s]) => html`<li><b>${s.label}.</b> ${s.ask}</li>`)}</ul>
+        <a class="btn ghost small" style="margin-top:14px" href="#/pipeline?workstream=${k}">Open pipeline</a></article>`;
+    })}</section>
+    <section class="card" style="margin-bottom:24px">
+      <div class="card-head"><div><h2>What they will say, and our answer</h2><p>Prepare for these in every IASB, regulator and preparer meeting</p></div></div>
+      <div class="table-wrap"><table><thead><tr><th style="width:40%">Objection</th><th>Response</th></tr></thead>
+      <tbody>${join(P.objections, (o) => html`<tr><td><b>${o.objection}</b></td><td>${o.response}</td></tr>`)}</tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Sources</h2></div>
+      <ul class="sources">${join(P.sources, (s) => html`<li>${s.label}${s.url ? raw(html` <a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.url.replace(/^https?:\/\//, '').slice(0, 70)}</a>`) : ''}</li>`)}</ul>
+      <p class="reference">${P.caveat}</p>
+    </section>`;
 }
 
 // ----- import / export -----
@@ -656,18 +1213,25 @@ async function importExport() {
     <section class="grid g-2">
       <div class="card">
         <div class="card-head"><div><h2>Import stakeholders</h2><p>CSV with a header row. Required columns: name, segment.</p></div></div>
-        <p class="muted">Optional columns: kind, country, influence, stance, owner (name or email), website, notes, contact_name, contact_role, contact_email, contact_phone. Segment may be the key or the label, for example "investor" or "Institutional investor".</p>
+        <p class="muted">Optional columns: kind, jurisdiction (name or code, must exist), influence, stance, owner (name or email), aum_bn, website, notes, contact_name, contact_role, contact_email, contact_phone. Segment may be the key or the label, for example "insurer" or "Institutional investor".</p>
         <input type="file" id="file" accept=".csv,text/csv">
-        <textarea id="csv" style="margin-top:12px;min-height:160px;font-family:var(--mono);font-size:12px" placeholder="name,segment,influence,stance,owner&#10;Example Pension Fund,investor,5,neutral,Sam Okafor"></textarea>
+        <textarea id="csv" style="margin-top:12px;min-height:160px;font-family:var(--mono);font-size:12px" placeholder="name,segment,jurisdiction,influence,stance,aum_bn&#10;Example Pension Fund,Institutional investor,UK,5,neutral,80"></textarea>
         <div class="actions" style="margin-top:12px"><button class="btn" id="run-import">Import</button></div>
         <div id="import-result"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Export</h2><p>Every stakeholder with stage, adoption detail and assurance.</p></div></div>
-        <a class="btn" href="/api/export/stakeholders.csv">Download CSV</a>
+        <div class="card-head"><div><h2>Export</h2><p>Every stakeholder with stage, jurisdiction, assets and evidence of action.</p></div></div>
+        <button class="btn" id="run-export">Download CSV</button>
         <p class="muted" style="margin-top:16px">Contact details are not included in the export. Personal data stays in the system.</p>
       </div>
     </section>`;
+  $('#run-export').onclick = async () => {
+    const res = await fetchWithAuth('/api/export/stakeholders.csv');
+    if (!res.ok) return toast((await res.json().catch(() => ({}))).error || 'Export failed', true);
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: 'true-and-fair-stakeholders.csv' });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
   $('#file').onchange = async (e) => { const f = e.target.files[0]; if (f) $('#csv').value = await f.text(); };
   $('#run-import').onclick = async () => {
     try {
@@ -681,9 +1245,121 @@ async function importExport() {
 // ---------- boot ----------
 async function loadTeam() {
   TEAM = await api('/api/team');
+  if (SESSION.user) return;
   const sel = $('#acting-as');
   if (!actingAs() && TEAM[0]) localStorage.setItem('actingAs', TEAM[0].id);
   sel.innerHTML = memberOptions(actingAs(), 'Choose yourself').__html;
+}
+
+// The sign-in screen: sign in, create an account, or enter the emailed verification code.
+let signinMode = 'in';
+let pending = null; // { email, password } kept in memory only, to sign in after verification
+
+function showSignIn(message = '', mode = signinMode) {
+  signinMode = mode;
+  TOKEN = null;
+  $('.shell').hidden = true;
+  const box = $('#signin');
+  box.hidden = false;
+  const title = { in: 'Sign in', up: 'Create your account', verify: 'Check your email' }[mode];
+  box.innerHTML = html`<form class="signin-card" id="signin-form" novalidate>
+      <div class="eyebrow">True and Fair campaign</div>
+      <h1>${title}</h1>
+      ${message ? raw(html`<p class="signin-msg">${message}</p>`) : ''}
+      ${mode === 'verify' ? raw(html`
+        <p class="muted">We sent a code to ${pending?.email ?? 'your email'}. It expires after 15 minutes.</p>
+        <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
+        <button class="btn" type="submit">Verify and sign in</button>
+        <button class="btn ghost" type="button" id="resend">Send a new code</button>`) : raw(html`
+        ${mode === 'up' ? raw('<label class="field">Name<input name="name" autocomplete="name" required></label>') : ''}
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="8" required></label>
+        <button class="btn" type="submit">${mode === 'up' ? 'Create account' : 'Sign in'}</button>`)}
+      <p class="signin-switch">${mode === 'in' ? raw('New to the team? <a href="#" data-mode="up">Create your account</a>') : raw('Already have an account? <a href="#" data-mode="in">Sign in</a>')}</p>
+      <p class="muted signin-note">Access is for the campaign team. An admin adds your email to the team first.</p>
+    </form>`;
+  box.querySelectorAll('[data-mode]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); showSignIn('', a.dataset.mode); }; });
+  $('#resend')?.addEventListener('click', async () => {
+    const { res, data } = await authCall('email-otp/send-verification-otp', { email: pending?.email, type: 'email-verification' });
+    showSignIn(res.ok ? 'A new code is on its way.' : data?.message || 'Could not send a code', 'verify');
+  });
+  $('#signin-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const button = e.target.querySelector('button[type=submit]');
+    button.disabled = true;
+    try { await signinStep(mode, f); } finally { button.disabled = false; }
+  };
+  box.querySelector('input')?.focus();
+}
+
+const needsVerification = (res, data) => res.status === 403 && /verif/i.test(`${data?.code} ${data?.message}`);
+
+async function signinStep(mode, f) {
+  if (mode === 'verify') {
+    const { res, data } = await authCall('email-otp/verify-email', { email: pending.email, otp: f.otp.trim() });
+    if (!res.ok) return showSignIn(data?.message || 'That code did not work', 'verify');
+    return passwordSignIn(pending.email, pending.password);
+  }
+  pending = { email: f.email.trim(), password: f.password };
+  if (mode === 'up') {
+    const { res, data } = await authCall('sign-up/email', { email: pending.email, password: pending.password, name: f.name.trim() });
+    if (!res.ok) return showSignIn(data?.message || 'Could not create the account', 'up');
+    if (!data?.user?.emailVerified) {
+      // With "Verify at sign-up" on, Neon Auth has already sent the code and returned no session.
+      // With it off, the account is live but unverified, and this app still requires verification.
+      if (data?.token) await authCall('email-otp/send-verification-otp', { email: pending.email, type: 'email-verification' });
+      return showSignIn('', 'verify');
+    }
+  }
+  return passwordSignIn(pending.email, pending.password);
+}
+
+async function passwordSignIn(email, password) {
+  const { res, data } = await authCall('sign-in/email', { email, password });
+  if (needsVerification(res, data)) {
+    await authCall('email-otp/send-verification-otp', { email, type: 'email-verification' });
+    return showSignIn('Verify your email to finish signing in.', 'verify');
+  }
+  if (!res.ok) return showSignIn(data?.message || 'Email or password not recognised', 'in');
+  pending = null;
+  await start();
+}
+
+async function signOut() {
+  await authCall('sign-out', {}).catch(() => {});
+  TOKEN = null;
+  SESSION.user = null;
+  showSignIn('Signed out.', 'in');
+}
+
+async function start() {
+  if (SESSION.auth) {
+    if (!(await refreshToken())) return showSignIn('', 'in');
+    const res = await fetchWithAuth('/api/session', {}, false);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && /verif/i.test(data.error ?? '')) {
+      const { data: s } = await authCall('get-session');
+      pending = { email: s?.user?.email, password: pending?.password };
+      await authCall('email-otp/send-verification-otp', { email: pending.email, type: 'email-verification' });
+      return showSignIn(data.error, 'verify');
+    }
+    if (!res.ok) {
+      await authCall('sign-out', {}).catch(() => {});
+      return showSignIn(data.error || 'Sign-in failed', 'in');
+    }
+    SESSION.user = data.user;
+    const box = $('.acting');
+    box.innerHTML = html`<span class="acting-label">Signed in as</span><strong>${data.user.name}</strong>
+      <span class="acting-sub">${data.user.is_admin ? 'Admin' : 'Team member'}</span>
+      <button class="btn ghost small" id="sign-out" type="button">Sign out</button>`;
+    $('#sign-out').onclick = signOut;
+  }
+  $('#signin').hidden = true;
+  $('.shell').hidden = false;
+  META = await api('/api/meta');
+  [JURIS] = await Promise.all([api('/api/jurisdictions'), loadTeam()]);
+  router();
 }
 
 view.addEventListener('click', (e) => {
@@ -691,9 +1367,153 @@ view.addEventListener('click', (e) => {
   const target = e.target.closest('[data-href]');
   if (target) location.hash = target.dataset.href;
 });
-$('#acting-as').addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
+$('#acting-as')?.addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
 window.addEventListener('hashchange', router);
 
-META = await api('/api/meta');
-await loadTeam();
-router();
+SESSION.auth = Boolean((await (await fetch('/api/health')).json().catch(() => ({}))).sign_in);
+await start();
+
+// ----- user evidence (paragraph 1.8) -----
+async function evidenceView() {
+  const S = SURVEY;
+  const C = SURVEY_CAMPAIGN;
+  const R = await api('/api/survey-request');
+  const loc = Object.entries(S.location).map(([country, c]) => {
+    const total = c.reduce((a, b) => a + b, 0);
+    return { country, total, shares: c.map((n) => n / total), include: (c[0] + c[1] + c[2]) / total };
+  }).sort((a, b) => b.include - a.include);
+  const pro = S.professionals_location;
+  const proTotal = pro.reduce((a, b) => a + b, 0);
+  const stack = (shares) => html`<div class="stack">${join(shares, (v, i) => html`<span class="seg s${i}" style="width:${(v * 100).toFixed(2)}%" title="${S.location_labels[i]}: ${pct(v)}">${v >= 0.08 ? pct(v) : ''}</span>`)}</div>`;
+  view.innerHTML = html`
+    ${raw(pageHead('User evidence', 'Nobody has asked users at scale since 1973. We did.', `${S.by} ${S.respondents.toLocaleString('en-GB')} adults, ${S.investors.toLocaleString('en-GB')} of them investors, plus ${S.professionals} investment professionals.`))}
+    <section class="hero goal" style="margin-bottom:24px">
+      <div><div class="eyebrow">Conceptual Framework, paragraph 1.8</div><p class="current">${S.para18}</p></div>
+      <div><div class="eyebrow">What the evidence says</div><blockquote>70% of investors want the cost of harm in the accounts. <em>The information set the Board provides leaves it out.</em></blockquote>
+        <cite>On the Board's own test, the maximum number of primary users is not being served.</cite></div>
+    </section>
+    <section class="card ask-card" style="margin-bottom:24px">
+      <div class="card-head"><div><div class="eyebrow">The headline ask</div><h2>Rerun the survey across every IOSCO member</h2></div><a class="btn" href="#/stakeholders?workstream=investors">Open investor pipeline</a></div>
+      <blockquote class="ask-text">${C.ask}</blockquote>
+      <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0">
+        <div class="kpi accent"><div class="label">Signatories</div><div class="value">${R.totals.signatories}</div><div class="sub">Target 25 by March 2027</div></div>
+        <div class="kpi accent"><div class="label">Assets behind it</div><div class="value">${bn(R.totals.aum_bn)}</div><div class="sub">Target $2,000bn</div></div>
+        <div class="kpi"><div class="label">Countries signed</div><div class="value">${R.totals.countries}</div><div class="sub">Spread beats size</div></div>
+        <div class="kpi"><div class="label">Supportive, not yet signed</div><div class="value">${bn(R.totals.pipeline_aum_bn)}</div><div class="sub">Convert these first</div></div>
+      </div>
+      <div class="grid g-3">
+        <div><h3>Why they sign</h3><ol class="steps">${join(C.why_sign, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+        <div><h3>How we get there</h3><ol class="steps">${join(C.plan, (p) => html`<li><b>${p.h}</b><span>${p.t}</span></li>`)}</ol></div>
+        <div><h3>Signed</h3><ul class="list-plain">${R.signatories.length ? join(R.signatories, (x) => html`<li><a href="#/stakeholders/${x.id}">${x.name}</a><span class="num muted">${x.aum_bn ? bn(x.aum_bn) : ''}</span></li>`) : raw('<li class="muted">No signatories yet.</li>')}</ul>
+          <h3 style="margin-top:18px">Networks to carry it</h3><ul class="list-plain">${join(R.networks, (x) => html`<li><a href="#/stakeholders/${x.id}">${x.name}</a>${stageChip(x.stage)}</li>`)}</ul>
+          <p class="reference">${C.bodies}</p></div>
+      </div>
+    </section>
+    ${anchorTable(R)}
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${join(S.headlines, (h, i) => html`<div class="kpi ${i === 1 ? 'harm' : 'accent'}"><div class="label">${h.t}</div><div class="value">${h.n}</div><div class="sub">${h.s}</div></div>`)}</section>
+    <section class="grid g-2" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><div><h2>What investors expect from their investment</h2><p>${S.investors.toLocaleString('en-GB')} investors, one answer each. Paragraph 1.3 allows only the first.</p></div></div>
+        <div class="hbars">${join(S.expectation, (e) => html`<div class="hbar"><span class="hb-label">${e.label}</span><div class="bar ${e.key === 'returns' ? 'harm' : e.key === 'comp' ? '' : 'muted'}"><span style="width:${e.v / 50 * 100}%"></span></div><span class="num">${e.v}%</span></div>`)}</div>
+        <p class="reference">Table 4.1. Compensation-related answers total 31% here (32% in the paper, rounding).</p></div>
+      <div class="card"><div class="card-head"><div><h2>Should harm be in the accounts, and where?</h2><p>Investors by country, sorted by support for inclusion</p></div></div>
+        <div class="legend key">${join(S.location_labels, (l, i) => html`<span><i class="seg s${i}"></i>${l}</span>`)}</div>
+        <div class="stacks">${join(loc, (r) => html`<div class="stack-row"><span class="hb-label">${r.country}</span>${stack(r.shares)}<span class="num"><b>${pct(r.include)}</b></span></div>`)}
+          <div class="stack-row pro"><span class="hb-label">Investment professionals</span>${stack(pro.map((n) => n / proTotal))}<span class="num"><b>${pct((pro[0] + pro[1] + pro[2]) / proTotal)}</b></span></div></div>
+        <p class="reference">Tables 4.18 and 4.24. Right-hand figure is the share wanting harm included, in profit, notes or both.</p></div>
+    </section>
+    <section class="grid g-main" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><h2>How we use it</h2></div><ol class="steps">${join(S.implication, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+      <div class="card"><div class="card-head"><h2>Government as a primary user</h2></div>
+        <div class="kpi" style="border:0;padding:0"><div class="value">${S.government.total}%</div><div class="sub">of investors say yes. Highest ${S.government.high[0]} (${S.government.high[1]}%), lowest ${S.government.low[0]} (${S.government.low[1]}%).</div></div>
+        <p class="muted" style="margin-top:14px">Government is already an "other creditor" for tax. This is a second front, not the main ask. Keep it out of paragraph 1.3 conversations.</p>
+        <p class="reference">${S.caveat}</p></div>
+    </section>`;
+}
+
+// ----- legal route (public interest remits) -----
+async function legalView(params) {
+  const { rows, summary } = await api('/api/legal');
+  const types = Object.keys(META.legal_body_types);
+  const order = Object.keys(META.legal_status);
+  const byJ = new Map();
+  for (const r of rows) {
+    if (!byJ.has(r.jurisdiction_id)) byJ.set(r.jurisdiction_id, { name: r.jurisdiction_name, id: r.jurisdiction_id, cells: {} });
+    (byJ.get(r.jurisdiction_id).cells[r.body_type] ??= []).push(r);
+  }
+  const ladder = (r) => html`<span class="ladder" title="${r.status_label}">${join(order.slice(1), (k, i) => html`<i class="${i < r.status_index ? 'on' : ''}"></i>`)}</span>`;
+  const cell = (list) => list?.length ? join(list, (r) => html`<button class="legal-cell ${r.status}" data-legal="${r.id}">
+      <span class="lc-name">${r.body_name}</span>${ladder(r)}
+      <span class="lc-status">${r.status_label}${r.conclusion_label ? `, ${r.conclusion_label.toLowerCase()}` : ''}${r.overdue ? ', overdue' : ''}</span></button>`)
+    : raw('<span class="muted">None tracked</span>');
+  const funnel = [['Tracked', summary.reviews], ['Remit mapped', summary.remits_mapped], ['Counsel instructed', summary.counsel_instructed], ['Opinion final', summary.opinions_final], ['Put on notice', summary.raised]];
+  view.innerHTML = html`
+    ${raw(pageHead('Legal route', 'Regulators are breaching their own public interest remit', 'Market regulators and audit regulators must serve efficient, fair and transparent markets. Accepting accounts that leave out the cost of harm works against that. Counsel tests the argument jurisdiction by jurisdiction.', '<button class="btn" id="add-legal">Track a regulator</button>'))}
+    <section class="chain">${join(LEGAL_ARGUMENT.chain, (c, i) => html`<div class="chain-step"><span class="num">${i + 1}</span><b>${c.h}</b><p>${c.t}</p></div>`)}</section>
+    <section class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">${join(funnel, ([l, v], i) => html`<div class="kpi ${i >= 3 ? 'accent' : ''}"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${i === 0 ? `${summary.jurisdictions} jurisdictions` : pct(summary.reviews ? v / summary.reviews : 0) + ' of regulators'}</div></div>`)}</section>
+    <section class="grid g-main">
+      <div class="card"><div class="card-head"><div><h2>Every jurisdiction, both regulators</h2><p>The bar shows progress from remit mapped to regulator response. Click a regulator to update it.</p></div></div>
+        <div class="table-wrap"><table class="legal-grid"><thead><tr><th>Jurisdiction</th>${join(types, (t) => html`<th>${META.legal_body_types[t]}</th>`)}</tr></thead>
+        <tbody>${byJ.size ? join([...byJ.values()], (j) => html`<tr><td><a class="cell-title" href="#/jurisdictions/${j.id}">${j.name}</a></td>${join(types, (t) => html`<td>${cell(j.cells[t])}</td>`)}</tr>`)
+          : raw('<tr><td colspan="3" class="empty">No regulators tracked yet.</td></tr>')}</tbody></table></div>
+        <p class="reference">${summary.jurisdictions} jurisdictions loaded. Replace or add to them so the list matches the 20 the legal team is working on.</p></div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Rules of the route</h2></div><ol class="steps">${join(LEGAL_ARGUMENT.rules, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+        <div class="card"><div class="card-head"><h2>Next steps due</h2></div>
+          <ul class="list-plain">${join(rows.filter((r) => r.next_step && r.status !== 'responded').sort((a, b) => (a.next_date ?? '9999').localeCompare(b.next_date ?? '9999') || b.status_index - a.status_index).slice(0, 8),
+            (r) => html`<li><div><div class="cell-title">${r.body_name}</div><div class="cell-sub">${r.next_step}</div></div><span class="chip ${r.overdue ? 'harm' : 'brass'}">${r.next_date ? fmtShort(r.next_date) : 'No date'}</span></li>`)}</ul></div>
+      </div>
+    </section>`;
+  $('#add-legal').onclick = () => legalForm(null);
+  view.querySelectorAll('[data-legal]').forEach((b) => { b.onclick = () => legalForm(rows.find((r) => r.id === Number(b.dataset.legal))); });
+}
+
+function legalForm(l) {
+  openModal(html`<h2>${l ? l.body_name : 'Track a regulator'}</h2>
+    <div class="form-grid">
+      <label class="field">Jurisdiction<select name="jurisdiction_id" required>${jurisdictionOptions(l?.jurisdiction_id, 'Choose')}</select></label>
+      <label class="field">Type<select name="body_type">${optionsFrom(META.legal_body_types, l?.body_type ?? 'market')}</select></label>
+      <label class="field full">Regulator<input name="body_name" required value="${l?.body_name ?? ''}"></label>
+      <label class="field full">Statutory public interest remit <small>the wording, needed to mark the remit mapped</small><textarea name="remit_text">${l?.remit_text ?? ''}</textarea></label>
+      <label class="field full">Source of the remit<input name="remit_source_url" type="url" value="${l?.remit_source_url ?? ''}"></label>
+      <label class="field">Status<select name="status">${optionsFrom(META.legal_status, l?.status ?? 'not_started')}</select></label>
+      <label class="field">Counsel<input name="counsel" value="${l?.counsel ?? ''}"></label>
+      <label class="field">Opinion link <small>needed for a final opinion</small><input name="opinion_url" type="url" value="${l?.opinion_url ?? ''}"></label>
+      <label class="field">Counsel's conclusion<select name="conclusion"><option value="">Not yet</option>${optionsFrom(META.legal_conclusions, l?.conclusion)}</select></label>
+      <label class="field">Next step<input name="next_step" value="${l?.next_step ?? ''}"></label>
+      <label class="field">Due<input name="next_date" type="date" value="${l?.next_date ?? ''}"></label>
+      <label class="field">Lead<select name="owner_id">${memberOptions(l?.owner_id)}</select></label>
+      <label class="field full">Notes<textarea name="notes">${l?.notes ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (l) await api(`/api/legal/${l.id}`, { method: 'PATCH', body: data });
+    else await api('/api/legal', { method: 'POST', body: data });
+    toast('Saved');
+    router();
+  });
+}
+
+// ----- anchor long list (ranked asset owners for the survey request) -----
+function anchorTable(R) {
+  const A = ANCHORS;
+  const crm = new Map([...R.signatories, ...R.pipeline].map((x) => [x.name, x]));
+  const ranked = A.list.map((a) => ({ ...a, score: 2 * a.fit + a.access + a.weight }))
+    .sort((a, b) => a.tier - b.tier || b.score - a.score || (b.aum_bn ?? 0) - (a.aum_bn ?? 0));
+  const tierLabel = (t) => A.tiers[t];
+  return html`<section class="card" style="margin-bottom:24px">
+    <div class="card-head"><div><div class="eyebrow">Finding the anchor five</div><h2>Long list: ${ranked.length} asset owners, ranked</h2><p>${A.method}</p></div></div>
+    <div class="table-wrap"><table class="anchors">
+      <thead><tr><th class="num">#</th><th>Asset owner</th><th>Tier</th><th class="num">Assets</th><th class="num" title="Fit, scored 1 to 5, counts double">Fit</th><th class="num" title="Access, 1 to 5">Access</th><th class="num" title="Jurisdiction weight, 1 to 5">Weight</th><th class="num">Score</th><th>Why them</th><th>Stage</th></tr></thead>
+      <tbody>${join(ranked, (a, i) => {
+        const c = crm.get(a.name);
+        return html`<tr class="tier-${a.tier}">
+          <td class="num">${i + 1}</td>
+          <td><div class="cell-title">${c ? raw(html`<a href="#/stakeholders/${c.id}">${a.name}</a>`) : a.name}</div><div class="cell-sub">${a.country}, ${a.type}</div></td>
+          <td><span class="chip ${a.tier === 1 ? 'stage acted' : a.tier === 2 ? 'brass' : ''}">${tierLabel(a.tier)}</span></td>
+          <td class="num">${a.aum_bn ? bn(a.aum_bn) : ''}</td>
+          <td class="num">${a.fit}</td><td class="num">${a.access}</td><td class="num">${a.weight}</td><td class="num"><span class="priority-pill">${a.score}</span></td>
+          <td class="why">${a.why}${a.source ? raw(html` <a href="${a.source}" target="_blank" rel="noopener noreferrer">Source</a>`) : ''}${a.caution ? raw(html`<div class="caution">${a.caution}</div>`) : ''}</td>
+          <td>${c ? stageChip(c.stage) : raw('<span class="muted">Not in CRM</span>')}</td></tr>`;
+      })}</tbody></table></div>
+    <p class="reference">${A.caveat}</p>
+  </section>`;
+}

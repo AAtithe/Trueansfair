@@ -1,0 +1,53 @@
+# True and Fair campaign: working context
+
+Read this first in every session. The campaign's knowledge lives in this repository, not in chat history. Chat context gets summarised and detail is lost; these files are the record.
+
+## The goal
+
+Amend paragraph 1.3 of the IFRS Conceptual Framework so that investor expectations are expectations of financial returns after compensating for any harm done.
+
+## The headline ask (from 4 December 2026)
+
+Institutional investors, one by one, sign a request for the IFRS Foundation, with IOSCO, to rerun the Global Investor Expectations Survey across every IOSCO member jurisdiction. That survey tests the 1973 Trueblood assumption about what users need (paragraph 1.8), and its results feed the 2027 agenda consultation.
+
+## Where the knowledge lives
+
+| File | What it holds | Update when |
+|---|---|---|
+| `docs/context/01-campaign.md` | Goal, theory of change, routes, the headline ask, campaign plan | Strategy changes |
+| `docs/context/02-evidence.md` | Facts with sources: Framework text, Trueblood Report, survey, IASB process and dates, regulator remits, people | A fact is found, checked or corrected |
+| `docs/context/03-decisions.md` | Decisions with the reasoning behind them, newest first | Any choice of direction, design or wording |
+| `docs/context/04-open-questions.md` | Unverified items and inputs needed from the founder | Something is unknown, or gets resolved |
+| `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
+| `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
+| `docs/drafts/` | Outbound drafts (letters, requests) with status. Loaded into the Pending messages screen through `npm run build:outreach` | A draft is written, changed or sent; rebuild `src/outreach-data.js` in the same commit |
+| `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
+| `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
+| `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |
+
+## Rules for every session
+
+1. Read this file and the context files before changing anything.
+2. Every change updates `CHANGELOG.md` and the relevant context file in the same commit. Record new instructions in `05-instructions-log.md` and new decisions in `03-decisions.md`.
+3. Facts carry a source link. Anything inferred or unverified is marked as such and listed in `04-open-questions.md`.
+4. Never invent people, members, figures or dates. Demo records are marked (demo).
+5. Keep personal details of the founder and team out of the repository.
+
+## House style
+
+British English. No em dashes. No emojis or icons. No bold inside sentences. Blunt, directive, coaching: explain the reasoning and give examples. The founder is a chartered-level accountant and tax adviser; do not explain basics.
+
+## Technical notes
+
+- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm start`, `npm test`.
+- Schema version 7 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
+- Previews share production's Neon database; `migrate` refuses to upgrade an existing database when `VERCEL_ENV=preview` unless `ALLOW_PREVIEW_MIGRATIONS=1`.
+- Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
+- This cloud session's environment has its own `DATABASE_URL` for an unrelated database. Run local commands with `env -u DATABASE_URL -u DATABASE_URL_UNPOOLED`.
+- Sign-in: Neon Auth through `src/auth.js` (proxy at `/api/auth/*`, EdDSA token checked against the JWKS). The API takes identity from the token, never the body. Admin-only actions call `adminOnly()` in `src/api.js`. Tests sign their own tokens (`test/auth.test.js`).
+- Domain constants in `src/domain.js`; API in `src/api.js`; front end in `public/` (no build step).
+- Mail through Microsoft 365 in `src/mail.js` (Graph, application permissions). Off unless `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET` are set; setup in `docs/mail-setup.md`. Tests use a stand-in mailer (`test/mail.test.js`). `/api/mail/notify` and `/api/mail/cron` take no sign-in and check their own secrets.
+- Controls enforced in the API, with tests: a message with [bracketed] fields cannot be marked ready or sent; only a ready message can be sent from the app, from the signed-in member's own mailbox, never twice, and not without an attachment it mentions; "acted" needs evidence and a second verifier (the signed-in member, never the owner); milestones close only with evidence; legal status steps need their evidence; a regulator is put on notice only with a final opinion supporting a breach.
+- Work on branch `claude/jolly-fermat-ql8lsc`. No pull requests unless asked.
+- A weekly scheduled task (Mondays, 06:36 London) researches IFRS and IOSCO developments and updates `docs/watch-log.md` and dates and sources in `public/playbook.js`.
