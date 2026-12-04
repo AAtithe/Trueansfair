@@ -16,8 +16,29 @@ if (process.env.VERCEL && !process.env.DATABASE_URL) throw new Error('DATABASE_U
 const db = await openDb({ url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL });
 // Seeds an empty database only, so running it on every deploy is safe.
 const [{ n }] = await db.query('SELECT (SELECT COUNT(*) FROM stakeholders) + (SELECT COUNT(*) FROM jurisdictions) AS n');
+const anchorFields = (a) => ({
+  segment: a.type === 'insurer' ? 'insurer' : 'investor_institutional',
+  influence: a.aum_bn >= 500 ? 5 : a.aum_bn >= 100 ? 4 : 3,
+  country: a.country, aum_bn: a.aum_bn ?? null, website: a.source,
+  notes: `Anchor long list, ${ANCHORS.tiers[a.tier].toLowerCase()} tier. Reference entry: not yet approached. ${a.why}${a.caution ? ` Caution: ${a.caution}` : ''}`,
+});
+
 if (n > 0) {
-  console.log('Database already has data. Seed skipped.');
+  // Refresh anchor entries nobody has worked yet, so research edits to public/anchors.js reach the
+  // live database. Anything with an owner, a logged activity or a stage beyond identified is the
+  // team's record and is left alone.
+  let refreshed = 0;
+  for (const a of ANCHORS.list) {
+    const f = anchorFields(a);
+    const rows = await db.query(`UPDATE stakeholders s SET segment = ?, influence = ?, country = ?, aum_bn = ?, website = ?, notes = ?
+                                  WHERE s.name = ? AND s.stage = 'identified' AND s.owner_id IS NULL AND s.notes LIKE 'Anchor long list,%'
+                                    AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.stakeholder_id = s.id)
+                                    AND (s.notes IS DISTINCT FROM ? OR s.aum_bn IS DISTINCT FROM ? OR s.influence <> ? OR s.website IS DISTINCT FROM ?)
+                                  RETURNING s.id`,
+      [f.segment, f.influence, f.country, f.aum_bn, f.website, f.notes, a.name, f.notes, f.aum_bn, f.influence, f.website]);
+    refreshed += rows.length;
+  }
+  console.log(`Database already has data. Seed skipped; ${refreshed} untouched anchor entries refreshed.`);
   await db.close();
   process.exit(0);
 }
@@ -127,10 +148,8 @@ for (const name of [
 // ---------- anchor long list (real asset owners, reference entries, not yet approached) ----------
 for (const a of ANCHORS.list) {
   ids[a.name] = await call('POST', '/api/stakeholders', {
-    name: a.name, segment: a.type === 'insurer' ? 'insurer' : 'investor_institutional', owner_id: tid('investor'),
-    influence: a.aum_bn >= 500 ? 5 : a.aum_bn >= 100 ? 4 : 3, stance: 'neutral', country: a.country,
-    jurisdiction_id: a.jur ? J[a.jur].id : null, aum_bn: a.aum_bn, website: a.source,
-    notes: `Anchor long list, ${ANCHORS.tiers[a.tier].toLowerCase()} tier. Reference entry: not yet approached. ${a.why}${a.caution ? ` Caution: ${a.caution}` : ''}`,
+    ...anchorFields(a), name: a.name, owner_id: tid('investor'), stance: 'neutral',
+    jurisdiction_id: a.jur ? J[a.jur].id : null,
   });
 }
 

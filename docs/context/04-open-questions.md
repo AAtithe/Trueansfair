@@ -5,7 +5,7 @@
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work.
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
-- Allianz and Aviva: not researched beyond GISD membership.
+- Allianz: check Thallinger's March 2025 LinkedIn post against the original before quoting.
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".

@@ -14,6 +14,8 @@ What the founder asked for, in order. Key words quoted.
 10. Build a change log and context management into the repository so learning is retained beyond chat summarisation.
 11. Facts supplied: no anchor asset owners yet. UN DESA hosts the GISD Alliance and is on the steering group. The survey was funded by two funders and run by Ipsos; "we would want to continue to run that". If regulators will not pick it up, "we'll try and add countries to it and get countries to self-fund or partners to self-fund". The 20 legal countries to follow.
 12. Build the long list of 30 asset owners. "Start with the GISD asset owners first."
-13. Go-live items, "such as neonDB".
-14. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
-15. "do the migration to Neon now".
+13. Research Allianz and Aviva next.
+14. Draft the UN DESA introduction request for the tier 1 five.
+15. Go-live items, "such as neonDB".
+16. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
+17. "do the migration to Neon now".

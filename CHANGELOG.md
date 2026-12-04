@@ -11,8 +11,14 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - `src/server.js` exports a request handler for Vercel and still listens when run locally. New `/api/health` checks the database.
 - `vercel.json` pins functions to London (lhr1), the Neon database's region.
 - `npm run seed:reference` loads reference data only (jurisdictions, regulators, milestones, investor networks, anchor long list) with no owners and no demo records. Vercel runs it as the build command (`vercel.json`); it does nothing once the database has data.
+- On a database that already has data, the build refreshes anchor entries nobody has worked yet (identified, no owner, no activity), so research edits to `public/anchors.js` reach the live record. The team's own records are never touched.
 - Node engines pinned to supported majors so Vercel does not jump versions unannounced.
 - First dependencies: `pg` (runtime) and `@electric-sql/pglite` (development only).
+
+## 0.7.1 (4 December 2026): UN DESA introduction request
+
+- Draft in `docs/drafts/un-desa-introduction-request.md`: covering email to UN DESA, forwardable notes for the five tier 1 GISD chief executives, one-page request text.
+- Allianz and Aviva researched: fit raised to 4 (scores 18), own-balance-sheet assets added, notes in the draft rewritten in their own words. Allianz flagged as urgent: the board member on record leaves on 31 December 2026.
 
 ## 0.7.0 (4 December 2026): anchor long list
 

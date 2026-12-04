@@ -10,7 +10,14 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Timestamps stay as UTC text in the same format as before. Why: no change to the API, the front end or the date logic; moving to timestamptz is a later, separate change.
 - The zero-dependency rule ends here: `pg` at runtime, PGlite for development. Accepted because a Postgres client is not something to hand-write.
 - Each Vercel build loads reference data into an empty database, never demo records. Why: the live database starts with the campaign's research and nothing fictional.
+- Anchor research flows to the live database only for untouched entries. Why: research keeps improving the long list, but once someone owns or contacts an organisation, the record is theirs.
 - Schema version 4 is the first Postgres schema. SQLite versions 1 to 3 held only demo and reference data, which the seed recreates, so no data migration from SQLite is needed.
+
+## 4 December 2026 (UN DESA request)
+
+- Ask UN DESA for introductions, not endorsement, and keep the paragraph 1.3 amendment out of the notes. Why: a UN body can back research into user needs far more easily than a standards change, and a first ask about evidence lowers the bar for each chief executive.
+- Anchor the request in GISD's own 2020 recommendation (G20 to call on the IASB and FASB to integrate sustainability into accounting standards), so it reads as the Alliance's next step rather than ours.
+- Double opt-in: forwardable notes under 150 words, so UN DESA writes nothing itself.
 
 ## 4 December 2026 (anchor list)
 
