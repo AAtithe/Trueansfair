@@ -31,6 +31,8 @@
 
 ## Resolved
 
+- Neon Auth trusted domain added by the founder on 4 December 2026 (Better Auth, Configuration, Domains, branch main). Retest: a sign-in from `https://trueandfair.vercel.app` now reaches the password check (401 for an unknown account) instead of INVALID_ORIGIN.
+
 - Sign-in live in production from 4 December 2026 (commit 8abd5e9). Production was down from about 17:45 to 17:51 UTC: the preview build of the sign-in branch upgraded the shared database to schema 5, and the version 4 production build refused it (a production build of b7711a5 also failed at seed). Fixed by deploying the sign-in build. Health returns 200 with sign-in on, the API returns 401 without a token, and the sign-in proxy reaches Neon Auth.
 - Preview and production still share one database. Until Neon preview branches are on, any schema change must go to production in the same hour as its preview, or be held off the preview branch.
 
