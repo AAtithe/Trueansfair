@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+// Oldest version that can be upgraded in place. Version 3 only adds tables.
+const MIN_UPGRADABLE = 2;
 
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
@@ -143,6 +145,28 @@ CREATE TABLE IF NOT EXISTS checkins (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- The public interest legal route: one row per regulator per jurisdiction.
+CREATE TABLE IF NOT EXISTS legal_reviews (
+  id INTEGER PRIMARY KEY,
+  jurisdiction_id INTEGER NOT NULL REFERENCES jurisdictions(id) ON DELETE CASCADE,
+  body_type TEXT NOT NULL,
+  body_name TEXT NOT NULL,
+  stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  remit_text TEXT,
+  remit_source_url TEXT,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  counsel TEXT,
+  opinion_url TEXT,
+  conclusion TEXT,
+  next_step TEXT,
+  next_date TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  notes TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (jurisdiction_id, body_type, body_name)
+);
+
 CREATE INDEX IF NOT EXISTS idx_activities_stakeholder ON activities(stakeholder_id, occurred_at);
 CREATE INDEX IF NOT EXISTS idx_activities_member ON activities(team_member_id, occurred_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to, done, due_date);
@@ -156,7 +180,7 @@ export function openDb(file = process.env.CRM_DB ?? 'data/crm.db') {
   const db = new DatabaseSync(file);
   const version = db.prepare('PRAGMA user_version').get().user_version;
   const hasTables = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'stakeholders'").get().n > 0;
-  if (hasTables && version < SCHEMA_VERSION) {
+  if (hasTables && version < MIN_UPGRADABLE) {
     // Never drop data silently. Version 1 only ever held demo data.
     throw new Error(`Database ${file} is schema version ${version}; this build needs ${SCHEMA_VERSION}. Back it up and delete it, then run npm run seed.`);
   }

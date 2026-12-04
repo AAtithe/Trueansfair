@@ -51,6 +51,10 @@ for (const j of [
   { name: 'Germany', code: 'DE', region: 'Europe', asaf: 1, receptiveness: 3, key_bodies: 'DRSC (ASAF); BaFin' },
   { name: 'Italy', code: 'IT', region: 'Europe', asaf: 1, receptiveness: 3, key_bodies: 'Organismo Italiano di Contabilita (ASAF); CONSOB' },
   { name: 'Saudi Arabia', code: 'SA', region: 'Asia-Oceania', asaf: 1, receptiveness: 2, key_bodies: 'SOCPA (ASAF); Capital Market Authority' },
+  { name: 'India', code: 'IN', region: 'Asia-Oceania', receptiveness: 4, ifrs_status: 'converged', key_bodies: 'Ministry of Corporate Affairs; SEBI; NFRA; ICAI', notes: 'Survey country: 45% of investors chose a compensation-related expectation, the highest of the eight. Governance seats to verify.' },
+  { name: 'Singapore', code: 'SG', region: 'Asia-Oceania', receptiveness: 3, key_bodies: 'Monetary Authority of Singapore; ACRA; Accounting Standards Council', notes: 'Survey country. Governance seats to verify.' },
+  { name: 'Colombia', code: 'CO', region: 'Americas', receptiveness: 3, key_bodies: 'Superintendencia Financiera; Consejo Tecnico de la Contaduria Publica; Junta Central de Contadores', notes: 'Survey country: compensation-related expectations ahead of returns-only. Governance seats to verify.' },
+  { name: 'Spain', code: 'ES', region: 'Europe', receptiveness: 3, key_bodies: 'CNMV; ICAC', notes: 'Survey country. EU endorsement applies.' },
   { name: 'South Africa', code: 'ZA', region: 'Africa', receptiveness: 4, key_bodies: 'JSE; Financial Reporting Standards Council; PAFA (ASAF, regional)', notes: 'Strong integrated reporting tradition (King IV). Check route via PAFA.' },
 ]) {
   const { owner, ...body } = j;
@@ -138,6 +142,42 @@ await act('Endorsement board secretariat (demo)', { action_type: 'committee_rais
 await act('Centre for Accounting Futures (demo)', { action_type: 'publication', action_summary: 'Drafting paper published.', verified_by: team.policy.id });
 await call('POST', `/api/stakeholders/${ids['Hearth Family Office (demo)'].id}/stage`, { to_stage: 'supportive' });
 
+// ---------- legal route (reference data) ----------
+// Two regulators per jurisdiction. Remit wording is quoted only where the statute is known;
+// counsel confirms it. Owners are left blank: the legal work is run by its own team.
+const LEGAL = [
+  ['UK', 'market', 'Financial Conduct Authority', 'FSMA 2000 s1B: strategic objective of ensuring that the relevant markets function well; operational objectives include protecting and enhancing the integrity of the UK financial system.', 'https://www.legislation.gov.uk/ukpga/2000/8/section/1B'],
+  ['UK', 'audit', 'Financial Reporting Council'],
+  ['US', 'market', 'Securities and Exchange Commission', 'Securities Exchange Act 1934 s3(f) (15 U.S.C. 78c(f)): in rulemaking the Commission must consider, in addition to the protection of investors, whether the action will promote efficiency, competition and capital formation.', 'https://www.law.cornell.edu/uscode/text/15/78c'],
+  ['US', 'audit', 'Public Company Accounting Oversight Board', 'Sarbanes-Oxley Act s101(a) (15 U.S.C. 7211): to protect the interests of investors and further the public interest in the preparation of informative, accurate and independent audit reports.', 'https://www.law.cornell.edu/uscode/text/15/7211'],
+  ['EU', 'market', 'European Securities and Markets Authority', 'Regulation (EU) No 1095/2010 Art 1(5): protect the public interest by contributing to the stability and effectiveness of the financial system, including the integrity, transparency, efficiency and orderly functioning of financial markets.', 'https://eur-lex.europa.eu/eli/reg/2010/1095/oj'],
+  ['EU', 'audit', 'Committee of European Auditing Oversight Bodies'],
+  ['AU', 'market', 'Australian Securities and Investments Commission', 'ASIC Act 2001 s1(2)(a): maintain, facilitate and improve the performance of the financial system in the interests of commercial certainty, reducing business costs, and the efficiency and development of the economy.', 'https://www.legislation.gov.au/C2004A00819/latest'],
+  ['AU', 'audit', 'Financial Reporting Council (Australia)'],
+  ['JP', 'market', 'Financial Services Agency'], ['JP', 'audit', 'Certified Public Accountants and Auditing Oversight Board'],
+  ['BR', 'market', 'Comissao de Valores Mobiliarios'], ['BR', 'audit', 'Conselho Federal de Contabilidade'],
+  ['KR', 'market', 'Financial Services Commission'], ['KR', 'audit', 'Financial Supervisory Service'],
+  ['CN', 'market', 'China Securities Regulatory Commission'], ['CN', 'audit', 'Ministry of Finance'],
+  ['CA', 'market', 'Canadian Securities Administrators'], ['CA', 'audit', 'Canadian Public Accountability Board'],
+  ['NZ', 'market', 'Financial Markets Authority'], ['NZ', 'audit', 'Financial Markets Authority (audit oversight)'],
+  ['FR', 'market', 'Autorite des marches financiers'], ['FR', 'audit', 'Haute autorite de l\'audit'],
+  ['DE', 'market', 'BaFin'], ['DE', 'audit', 'APAS (Auditor Oversight Body)'],
+  ['IT', 'market', 'CONSOB'], ['IT', 'audit', 'CONSOB (audit oversight)'],
+  ['SA', 'market', 'Capital Market Authority'], ['SA', 'audit', 'SOCPA'],
+  ['ZA', 'market', 'Financial Sector Conduct Authority'], ['ZA', 'audit', 'Independent Regulatory Board for Auditors'],
+  ['IN', 'market', 'Securities and Exchange Board of India'], ['IN', 'audit', 'National Financial Reporting Authority'],
+  ['SG', 'market', 'Monetary Authority of Singapore'], ['SG', 'audit', 'Accounting and Corporate Regulatory Authority'],
+  ['CO', 'market', 'Superintendencia Financiera de Colombia'], ['CO', 'audit', 'Junta Central de Contadores'],
+  ['ES', 'market', 'CNMV'], ['ES', 'audit', 'ICAC'],
+];
+for (const [code, body_type, body_name, remit_text, remit_source_url] of LEGAL) {
+  await call('POST', '/api/legal', {
+    jurisdiction_id: J[code].id, body_type, body_name, remit_text, remit_source_url,
+    status: remit_text ? 'remit_mapped' : 'not_started',
+    next_step: remit_text ? 'Send remit wording to counsel for the opinion' : 'Find the statutory objective and its source',
+  });
+}
+
 // ---------- milestones (the route) ----------
 const M = [
   [1, 'Five businesses on record as proof points', 'proof', 'acted:proof', 5, '2027-03-31', 'proof', 'in_progress', 'Compensation paid, IAS 37 provision or note disclosure, each with a public source we can cite.'],
@@ -145,13 +185,16 @@ const M = [
   [3, 'Ten smaller portfolio investors asking their holdings', 'investors', 'acted:investors', 10, '2027-06-30', 'investor', 'in_progress', 'Portfolio companies asked to estimate returns after harm, results published.'],
   [4, 'Three insurers on record on insurability', 'insurers', 'acted:insurers', 3, '2027-06-30', 'investor', 'in_progress', 'Public statements linking unpriced harm to the protection gap.'],
   [5, 'Coalition submissions drafted for the 2027 consultation', 'coalition', 'acted:coalition', 15, '2027-03-31', 'community', 'in_progress', 'Civil society, human rights, academic and auditor submissions ready before the RfI opens.'],
-  [6, 'Three jurisdictions formally asking the IFRS Foundation', 'jurisdictions', 'jurisdictions_acted', 3, '2027-09-30', 'policy', 'in_progress', 'Priority: UK, EU, Japan, New Zealand. Through the Monitoring Board, ASAF or the endorsement body.'],
-  [7, 'Raised in IOSCO Committee 1', 'iosco', 'acted:iosco', 1, '2027-09-30', 'policy', 'not_started', 'Via a member regulator, framed as investor protection.'],
-  [8, 'Raised at the Monitoring Board', 'iosco', null, null, '2027-12-31', 'policy', 'not_started', 'By a member authority, in the context of the agenda consultation.'],
-  [9, 'Strong response to the joint IASB and ISSB agenda consultation', 'ifrs', null, null, '2027-10-31', 'lead', 'not_started', 'Request for Information expected by mid 2027 (planning date Q2 2027), 120 days for comment. Coordinated submissions from investors, insurers, jurisdictions and coalition.'],
-  [10, 'Paragraph 1.3 project on the IASB work plan', 'ifrs', 'acted:ifrs', 1, '2028-06-30', 'lead', 'not_started', 'Feedback statement on the consultation names it as a priority.'],
-  [11, 'Discussion Paper or Exposure Draft published', 'ifrs', null, null, '2029-06-30', 'lead', 'not_started', 'At least 120 days for comment. Campaign responds in force.'],
-  [12, 'Paragraph 1.3 amended, transition agreed', 'ifrs', null, null, '2030-12-31', 'lead', 'not_started', 'Supermajority vote. Transition plan for Standards that follow.'],
+  [6, 'Survey evidence put to the IFRS Foundation on paragraph 1.8', 'coalition', null, null, '2027-02-28', 'lead', 'in_progress', 'Global Investor Expectations Survey sent to the Trustees and the IASB chair with one ask: commission a broader survey of what primary users need. 70% of investors want harm information in the accounts.'],
+  [7, 'Final legal opinions on regulator remits in 20 jurisdictions', 'jurisdictions', 'legal_opinions', 20, '2027-06-30', 'policy', 'in_progress', 'Market regulators and audit regulators. Do they breach their own public interest remit by accepting accounts that leave out the cost of harm?'],
+  [8, 'Three jurisdictions formally asking the IFRS Foundation', 'jurisdictions', 'jurisdictions_acted', 3, '2027-09-30', 'policy', 'in_progress', 'Priority: UK, EU, Japan, New Zealand. Through the Monitoring Board, ASAF or the endorsement body.'],
+  [9, 'Five regulators put on notice of the public interest breach', 'jurisdictions', 'legal_raised', 5, '2027-09-30', 'policy', 'not_started', 'Only where counsel concludes a breach is arguable. Timed so regulators can answer in their own consultation responses.'],
+  [10, 'Raised in IOSCO Committee 1', 'iosco', 'acted:iosco', 1, '2027-09-30', 'policy', 'not_started', 'Via a member regulator. IOSCO\'s own objectives include markets that are fair, efficient and transparent.'],
+  [11, 'Raised at the Monitoring Board', 'iosco', null, null, '2027-12-31', 'policy', 'not_started', 'By a member authority, in the context of the agenda consultation.'],
+  [12, 'Strong response to the joint IASB and ISSB agenda consultation', 'ifrs', null, null, '2027-10-31', 'lead', 'not_started', 'Request for Information expected by mid 2027 (planning date Q2 2027), 120 days for comment. Coordinated submissions from investors, insurers, jurisdictions and coalition, citing the survey and the legal opinions.'],
+  [13, 'Paragraph 1.3 project on the IASB work plan', 'ifrs', 'acted:ifrs', 1, '2028-06-30', 'lead', 'not_started', 'Feedback statement on the consultation names it as a priority.'],
+  [14, 'Discussion Paper or Exposure Draft published', 'ifrs', null, null, '2029-06-30', 'lead', 'not_started', 'At least 120 days for comment. Campaign responds in force.'],
+  [15, 'Paragraph 1.3 amended, transition agreed', 'ifrs', null, null, '2030-12-31', 'lead', 'not_started', 'Supermajority vote. Transition plan for Standards that follow.'],
 ];
 for (const [sequence, title, workstream, metric, target_value, target_date, owner, status, description] of M) {
   await call('POST', '/api/milestones', { sequence, title, workstream, metric, target_value, target_date, owner_id: team[owner].id, status, description });

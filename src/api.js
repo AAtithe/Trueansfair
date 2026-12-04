@@ -1,7 +1,7 @@
 import { tx } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
-  ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS,
+  ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
   workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
 } from './domain.js';
 
@@ -184,6 +184,7 @@ export function createApi(db) {
     goal: GOAL, workstreams: WORKSTREAMS, segments: SEGMENTS, stages: STAGES, all_stages: ALL_STAGES,
     stage_labels: STAGE_LABELS, support_stages: SUPPORT_STAGES, stances: STANCES, channels: CHANNELS,
     outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
+    legal_body_types: LEGAL_BODY_TYPES, legal_status: LEGAL_STATUS, legal_conclusions: LEGAL_CONCLUSIONS,
   }));
 
   // ----- team -----
@@ -324,6 +325,112 @@ export function createApi(db) {
     return one('SELECT * FROM jurisdictions WHERE id = ?', j.id);
   });
 
+  // ----- legal route -----
+  const LEGAL_ORDER = Object.keys(LEGAL_STATUS);
+  const legalIndex = (st) => LEGAL_ORDER.indexOf(st);
+  const legalAtLeast = (st) => {
+    const ok = LEGAL_ORDER.slice(legalIndex(st));
+    return one(`SELECT COUNT(*) AS v FROM legal_reviews WHERE status IN (${ok.map(() => '?').join(',')})`, ...ok).v;
+  };
+
+  const legalFields = (b, e = {}) => {
+    const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
+    const j = jurisdiction(pick('jurisdiction_id'));
+    if (!j) fail('jurisdiction is required');
+    const stakeholderId = pick('stakeholder_id');
+    if (stakeholderId !== null && stakeholderId !== undefined && stakeholderId !== '') {
+      if (!one('SELECT id FROM stakeholders WHERE id = ?', toInt(stakeholderId, 'stakeholder'))) fail('Unknown stakeholder');
+    }
+    const conclusion = pick('conclusion') || null;
+    if (conclusion && !LEGAL_CONCLUSIONS[conclusion]) fail(`conclusion must be one of: ${Object.keys(LEGAL_CONCLUSIONS).join(', ')}`);
+    const f = {
+      jurisdiction_id: j.id,
+      body_type: oneOf(pick('body_type'), Object.keys(LEGAL_BODY_TYPES), 'body_type'),
+      body_name: toText(pick('body_name'), 'body_name', { required: true, max: 160 }),
+      stakeholder_id: stakeholderId ? toInt(stakeholderId, 'stakeholder') : null,
+      remit_text: toText(pick('remit_text'), 'remit_text', { max: 8000 }),
+      remit_source_url: toUrl(pick('remit_source_url'), 'remit_source_url'),
+      status: oneOf(pick('status'), LEGAL_ORDER, 'status', 'not_started'),
+      counsel: toText(pick('counsel'), 'counsel', { max: 200 }),
+      opinion_url: toUrl(pick('opinion_url'), 'opinion_url'),
+      conclusion,
+      next_step: toText(pick('next_step'), 'next_step', { max: 500 }),
+      next_date: toDate(pick('next_date'), 'next_date'),
+      owner_id: member(pick('owner_id'), 'owner')?.id ?? null,
+      notes: toText(pick('notes'), 'notes', { max: 20000 }),
+    };
+    // Each status needs the evidence that makes it true. A regulator is only put on
+    // notice with a final opinion that supports the breach argument.
+    const at = legalIndex(f.status);
+    if (at >= legalIndex('remit_mapped') && (!f.remit_text || !f.remit_source_url)) fail('Mapping the remit needs the statutory wording and a link to its source');
+    if (at >= legalIndex('counsel_instructed') && !f.counsel) fail('Name the counsel instructed');
+    if (at >= legalIndex('opinion_final') && (!f.opinion_url || !f.conclusion)) fail('A final opinion needs a link to the opinion and its conclusion');
+    if (at >= legalIndex('raised') && !['breach_arguable', 'breach_strong'].includes(f.conclusion)) fail('Only put a regulator on notice where counsel concludes a breach is arguable');
+    return f;
+  };
+
+  const LEGAL_SELECT = `SELECT l.*, j.name AS jurisdiction_name, j.code AS jurisdiction_code, m.name AS owner_name, s.name AS stakeholder_name
+                          FROM legal_reviews l JOIN jurisdictions j ON j.id = l.jurisdiction_id
+                          LEFT JOIN team_members m ON m.id = l.owner_id LEFT JOIN stakeholders s ON s.id = l.stakeholder_id`;
+  const decorateLegal = (l) => ({
+    ...l,
+    body_type_label: LEGAL_BODY_TYPES[l.body_type],
+    status_label: LEGAL_STATUS[l.status],
+    status_index: legalIndex(l.status),
+    conclusion_label: l.conclusion ? LEGAL_CONCLUSIONS[l.conclusion] : null,
+    overdue: Boolean(l.next_date && l.next_date < new Date().toISOString().slice(0, 10) && l.status !== 'responded'),
+  });
+
+  route('GET', '/api/legal', () => {
+    const rows = all(`${LEGAL_SELECT} ORDER BY j.name, l.body_type, l.body_name`).map(decorateLegal);
+    const byStatus = Object.fromEntries(LEGAL_ORDER.map((k) => [k, rows.filter((r) => r.status === k).length]));
+    const countries = new Set(rows.map((r) => r.jurisdiction_id));
+    return {
+      rows,
+      summary: {
+        reviews: rows.length,
+        jurisdictions: countries.size,
+        by_status: byStatus,
+        remits_mapped: rows.filter((r) => r.status_index >= legalIndex('remit_mapped')).length,
+        counsel_instructed: rows.filter((r) => r.status_index >= legalIndex('counsel_instructed')).length,
+        opinions_final: rows.filter((r) => r.status_index >= legalIndex('opinion_final')).length,
+        raised: rows.filter((r) => r.status_index >= legalIndex('raised')).length,
+        breach_supported: rows.filter((r) => ['breach_arguable', 'breach_strong'].includes(r.conclusion)).length,
+        overdue: rows.filter((r) => r.overdue).length,
+      },
+    };
+  });
+
+  route('POST', '/api/legal', ({ body }) => {
+    const f = legalFields(body);
+    try {
+      const r = run(`INSERT INTO legal_reviews (jurisdiction_id,body_type,body_name,stakeholder_id,remit_text,remit_source_url,status,counsel,opinion_url,conclusion,next_step,next_date,owner_id,notes)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        f.jurisdiction_id, f.body_type, f.body_name, f.stakeholder_id, f.remit_text, f.remit_source_url, f.status, f.counsel, f.opinion_url, f.conclusion, f.next_step, f.next_date, f.owner_id, f.notes);
+      return { status: 201, body: decorateLegal(one(`${LEGAL_SELECT} WHERE l.id = ?`, r.lastInsertRowid)) };
+    } catch (e) {
+      if (String(e.message).includes('UNIQUE')) fail('That regulator is already tracked for this jurisdiction');
+      throw e;
+    }
+  });
+
+  route('PATCH', '/api/legal/:id', ({ params, body }) => {
+    const l = one('SELECT * FROM legal_reviews WHERE id = ?', params.id);
+    if (!l) fail('Legal review not found', 404);
+    const f = legalFields(body, l);
+    run(`UPDATE legal_reviews SET jurisdiction_id=?, body_type=?, body_name=?, stakeholder_id=?, remit_text=?, remit_source_url=?, status=?, counsel=?,
+                opinion_url=?, conclusion=?, next_step=?, next_date=?, owner_id=?, notes=?, updated_at=datetime('now') WHERE id=?`,
+      f.jurisdiction_id, f.body_type, f.body_name, f.stakeholder_id, f.remit_text, f.remit_source_url, f.status, f.counsel, f.opinion_url, f.conclusion,
+      f.next_step, f.next_date, f.owner_id, f.notes, l.id);
+    return decorateLegal(one(`${LEGAL_SELECT} WHERE l.id = ?`, l.id));
+  });
+
+  route('DELETE', '/api/legal/:id', ({ params }) => {
+    if (!one('SELECT id FROM legal_reviews WHERE id = ?', params.id)) fail('Legal review not found', 404);
+    run('DELETE FROM legal_reviews WHERE id = ?', params.id);
+    return { status: 204 };
+  });
+
   // ----- milestones -----
   const metricValue = (metric) => {
     if (!metric) return null;
@@ -331,6 +438,8 @@ export function createApi(db) {
       return one(`SELECT COALESCE(SUM(aum_bn),0) AS v FROM stakeholders
                    WHERE segment IN ('investor_institutional','investor_portfolio','insurer') AND stage IN ('supportive','committed','acted')`).v;
     }
+    if (metric === 'legal_opinions') return legalAtLeast('opinion_final');
+    if (metric === 'legal_raised') return legalAtLeast('raised');
     if (metric === 'jurisdictions_acted') {
       return one(`SELECT COUNT(DISTINCT jurisdiction_id) AS v FROM stakeholders
                    WHERE jurisdiction_id IS NOT NULL AND stage = 'acted' AND segment IN ('government','securities_regulator','standard_setter','politician')`).v;
@@ -742,6 +851,9 @@ export function createApi(db) {
       aum_bn: metricValue('aum'),
       jurisdictions_acted: metricValue('jurisdictions_acted'),
       jurisdictions_engaged: jurisdictionRollup().filter((j) => j.best_stage && stageIndex(j.best_stage) >= stageIndex('engaged')).length,
+      legal_reviews: one('SELECT COUNT(*) AS n FROM legal_reviews').n,
+      legal_opinions: metricValue('legal_opinions'),
+      legal_raised: metricValue('legal_raised'),
       milestones_done: milestones.filter((m) => m.status === 'done').length,
       milestones_total: milestones.length,
       touches_this_week: one(`SELECT COUNT(*) AS n FROM activities WHERE occurred_at >= date('now','-6 days','weekday 1')`).n,

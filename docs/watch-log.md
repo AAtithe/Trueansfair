@@ -13,6 +13,12 @@ Kept by the weekly watch agent. Newest entry first. Each entry records what was 
 
 ## Entries
 
+### 4 December 2026 (survey and legal route added)
+
+- Global Investor Expectations Survey (SVI and Hult, November 2026; Ipsos fieldwork 30 January to 10 February 2026): 5,633 investors in eight countries. 70% want the cost of harm in company accounts, 16% do not; 35% chose financial returns only; 93% of 136 investment professionals want harm in the accounts; 63% say government should be a primary user. [Report](https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-Report.pdf)
+- Action for the campaign: put the survey to the Trustees and IASB chair against paragraph 1.8, with the ask for a broader Foundation survey, before the Request for Information opens.
+- Legal route: regulator remits tracked for 19 jurisdictions, five statutory remits mapped (FCA, SEC, PCAOB, ESMA, ASIC). Replace the list with the legal team's 20.
+
 ### 4 December 2026 (baseline)
 
 - Agenda consultation: joint IASB and ISSB Request for Information expected in 2027, work starting late 2026, concluding 2028. Month not announced. The Constitution requires a public consultation every five years from the last, which concluded July 2022. Inference: publication by mid 2027; planning date Q2 2027, comments closing Q3 or Q4 2027. Sources: [IASB September 2025 paper](https://www.ifrs.org/content/dam/ifrs/meetings/2025/september/iasb/ap24-project-direction.pdf), [DPOC update](https://www.ifrs.org/content/dam/ifrs/meetings/2025/september/dpoc/dp2-update-iasb-fourth-agenda-consultation.pdf), [project page](https://www.ifrs.org/projects/work-plan/fourth-agenda-consultation/).

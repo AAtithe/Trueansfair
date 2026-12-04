@@ -404,3 +404,45 @@ dialog::backdrop { background: rgba(15, 21, 36, .55); backdrop-filter: blur(2px)
 @media (max-width: 900px) {
   .hero.goal { grid-template-columns: 1fr; }
 }
+
+/* ----- user evidence ----- */
+.hbars { display: grid; gap: 10px; }
+.hbar, .stack-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 44px; gap: 12px; align-items: center; font-size: 13px; }
+.hbar .num, .stack-row .num { text-align: right; }
+.hb-label { color: var(--ink-2); }
+.bar.muted > span { background: var(--rule-strong); }
+.legend.key { flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; }
+.legend.key span { display: inline-flex; align-items: center; gap: 6px; }
+.legend.key span::before { display: none; }
+.legend.key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.stacks { display: grid; gap: 8px; }
+.stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; background: var(--paper-2); }
+.stack .seg { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; font-family: var(--mono); white-space: nowrap; overflow: hidden; }
+.seg.s0 { background: var(--accent); }
+.seg.s1 { background: #4f8a73; }
+.seg.s2 { background: var(--brass); }
+.seg.s3 { background: var(--harm); }
+.seg.s4 { background: var(--rule-strong); color: var(--ink-2); }
+.stack-row.pro { margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--rule-strong); }
+.stack-row.pro .hb-label { font-weight: 600; color: var(--ink); }
+
+/* ----- legal route ----- */
+.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 24px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.chain-step { padding: 18px 20px; border-right: 1px solid var(--rule); position: relative; }
+.chain-step:last-child { border-right: 0; background: var(--accent-soft); }
+.chain-step .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 11px; margin-right: 8px; }
+.chain-step b { font-family: var(--serif); font-size: 17px; }
+.chain-step p { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.legal-grid td { vertical-align: top; }
+.legal-cell { display: grid; gap: 5px; width: 100%; text-align: left; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; margin-bottom: 6px; }
+.legal-cell:hover { border-color: var(--accent); }
+.legal-cell.opinion_final, .legal-cell.raised, .legal-cell.responded { border-color: var(--accent); background: var(--accent-soft); }
+.lc-name { font-weight: 600; font-size: 13px; }
+.lc-status { font-size: 11.5px; color: var(--muted); }
+.ladder { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.ladder i { height: 5px; border-radius: 3px; background: var(--paper-2); }
+.ladder i.on { background: var(--accent); }
+@media (max-width: 900px) {
+  .chain { grid-template-columns: 1fr 1fr; }
+  .hbar, .stack-row { grid-template-columns: 110px minmax(0, 1fr) 40px; }
+}

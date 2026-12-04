@@ -7,6 +7,7 @@ export const PLAYBOOK = {
     'The people who pay include the investors themselves. A diversified institutional investor owns the economy. Harm one holding causes turns up as a loss in another, as a tax rise, or as a risk no insurer will cover. Returns earned before harm are borrowed from the same investors\' future returns. Insurers feel it first: the protection gap grows until risk becomes uninsurable.',
     'The change is one sentence: investor expectations are expectations of financial returns after compensating for any harm done. It does not widen the users of financial statements. It corrects what those users actually need to know. The IASB did not fundamentally reconsider Chapter 1 when it revised the Framework in 2018, so the chapter is overdue a look.',
     'The IASB will only move if the change looks inevitable and workable. So the campaign runs in order. First, evidence: businesses that already compensate for, provide for or disclose harm, and investors and insurers saying it must be done. Second, governance: jurisdictions and their regulators, through the Monitoring Board, ASAF and IOSCO, asking the IFRS Foundation to act. Third, the decision: a strong showing in the 2027 joint agenda consultation, a project on the work plan, then a Discussion Paper or Exposure Draft and a supermajority vote. Transition follows the amendment, not the other way round.',
+    'Two levers now run alongside the pressure. The first is the IASB\'s own test. Paragraph 1.8 says the Board will seek the information set that meets the needs of the maximum number of primary users. Our survey of 5,633 investors in eight countries shows 70% want information on the cost of harm in the accounts and only 16% do not. The Board has never asked. The second is the regulators\' own law. Market regulators and audit regulators carry statutory public interest remits built on efficient, fair and transparent markets. Accounts that leave out the cost of harm misprice capital, so a regulator that accepts them is working against its own remit. Counsel in 20 jurisdictions is testing that argument.',
   ],
   process: [
     { step: 'Agenda consultation', detail: 'Every five years, minimum 120 days for comment. The next is a joint IASB and ISSB Request for Information in 2027. This is the main window.' },
@@ -35,6 +36,18 @@ export const PLAYBOOK = {
     ifrs: 'Chapter 1 was not fundamentally reconsidered in 2018. The new IASB chair, Sam Woods, previously ran the PRA and has spoken about climate driving losses for banks and insurers. The door is more open than it has been.',
   },
   objections: [
+    {
+      objection: 'Investors only want financial returns. That is why paragraph 1.3 says what it says.',
+      response: 'The Board assumed it and never asked. When asked, only 35% of 5,633 investors chose financial returns only. 70% want information on the cost of harm in the accounts, and 93% of 136 investment professionals do. Paragraph 1.8 requires the information set that meets the needs of the maximum number of primary users. On the evidence, today\'s does not.',
+    },
+    {
+      objection: 'Your survey is eight countries and online. It does not represent all investors.',
+      response: 'Agreed, and the report says so. That is the ask: the IFRS Foundation should commission a broader survey of what primary users need. Eight countries of evidence beats none, and none is what paragraph 1.3 currently rests on.',
+    },
+    {
+      objection: 'Regulators enforce the standards. Setting their content is the IASB\'s job, not ours.',
+      response: 'Regulators choose whether to endorse and accept those standards, and their statutes tell them what to weigh: efficient markets, investor protection, the public good. The UK and EU endorsement tests both name the public good. Accepting accounts that hide the cost of harm is a choice, and it is measured against their own remit.',
+    },
     {
       objection: 'The Conceptual Framework is not a Standard. Nothing in it overrides any Standard.',
       response: 'That is why the ask is proportionate. Change the description of returns now; Standards follow through normal due process, with transition. The Framework also guides every future Standard and is used where Standards are silent, so the change compounds.',
@@ -79,7 +92,81 @@ export const PLAYBOOK = {
     { label: 'Sam Woods, speech on climate risks for banks and insurers (2022)', url: 'https://www.bankofengland.co.uk/speech/2022/may/sam-woods-speech-on-the-results-of-the-climate-bes-exercise-on-financial-risks-from-climate-change' },
     { label: 'GPIF, universal owner and externalities', url: 'https://www.gpif.go.jp/en/investment/GPIF_ESGReport_FY2022_E_02.pdf' },
     { label: 'Social Value International, True and Fair: a legal imperative for the financial sector', url: 'https://www.socialvalueint.org/blog/true-and-fair-a-legal-imperative-for-the-financial-sector' },
+    { label: 'Global Investor Expectations Survey, summary report (SVI and Hult, November 2026)', url: 'https://www.socialvalueint.org/s/Global-Investor-Survey-Survey-summary-report.pdf' },
+    { label: 'Global Investor Expectations Survey, full research report', url: 'https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-Report.pdf' },
+    { label: 'Survey page', url: 'https://www.socialvalueint.org/the-global-investor-expectations-survey' },
+    { label: 'IOSCO Objectives and Principles of Securities Regulation', url: 'https://www.iosco.org/library/pubdocs/pdf/IOSCOPD561.pdf' },
+    { label: 'EU IAS Regulation 1606/2002, Article 3(2) endorsement criteria', url: 'https://eur-lex.europa.eu/eli/reg/2002/1606/oj' },
+    { label: 'FSMA 2000 s1B, FCA objectives', url: 'https://www.legislation.gov.uk/ukpga/2000/8/section/1B' },
+    { label: 'Securities Exchange Act s3(f), efficiency, competition and capital formation', url: 'https://www.law.cornell.edu/uscode/text/15/78c' },
+    { label: 'Sarbanes-Oxley s101, PCAOB purpose', url: 'https://www.law.cornell.edu/uscode/text/15/7211' },
+    { label: 'ESMA Regulation 1095/2010, Article 1(5)', url: 'https://eur-lex.europa.eu/eli/reg/2010/1095/oj' },
     { label: 'Jeremy Nicholls, The Accounting Paradox: How financial accounting is damaging the world (but can help repair it), Practical Inspiration Publishing', url: 'https://www.socialvalueint.org/blog/out-now-the-accounting-paradox-by-svi-co-founder-jeremy-nicholls' },
   ],
-  caveat: 'Checked 4 December 2026. Not yet confirmed from primary sources: the exact month of the 2027 agenda consultation (the Q2 2027 planning date is our inference from the five-year rule); the full Monitoring Board membership (taken from a republished March 2026 release); the publication year of The Accounting Paradox (sources say 2025 and March 2026). Paragraph 1.3 is quoted from the Australian AASB\'s copy of the IASB text. Check wording against the source before using it externally.',
+  caveat: 'Checked 4 December 2026. Not yet confirmed from primary sources: the exact month of the 2027 agenda consultation (the Q2 2027 planning date is our inference from the five-year rule); the full Monitoring Board membership (taken from a republished March 2026 release); the publication year of The Accounting Paradox (sources say 2025 and March 2026). Paragraph 1.3 is quoted from the Australian AASB\'s copy of the IASB text. Check wording against the source before using it externally. Paragraph 1.8 is quoted from memory of the 2018 text; check it. Survey figures are from the November 2026 research report tables 4.1, 4.18, 4.24 and 4.29. Statutory remit wording is summarised, not quoted; counsel confirms it.',
+};
+
+// The Global Investor Expectations Survey. Figures from the November 2026 research report.
+export const SURVEY = {
+  title: 'Global Investor Expectations Survey',
+  by: 'Social Value International with Hult International Business School. Fieldwork by Ipsos, online, 30 January to 10 February 2026.',
+  respondents: 8275,
+  investors: 5633,
+  professionals: 136,
+  countries: ['India', 'South Africa', 'Colombia', 'Spain', 'United Kingdom', 'Australia', 'United States', 'Singapore'],
+  para18: 'Individual primary users have different, and possibly conflicting, information needs and desires. The Board, in developing Standards, will seek to provide the information set that will meet the needs of the maximum number of primary users.',
+  // Table 4.1, investors. Percentages of 5,633.
+  expectation: [
+    { label: 'Financial returns only', v: 35, key: 'returns' },
+    { label: 'Returns after compensation for harm', v: 13, key: 'comp' },
+    { label: 'Returns, compensation and benefits created', v: 18, key: 'comp' },
+    { label: 'Compensation and benefits, no returns', v: 9, key: 'other' },
+    { label: 'None of these', v: 9, key: 'other' },
+    { label: 'Do not know', v: 15, key: 'dk' },
+  ],
+  // Table 4.18, investors: counts for profit only, notes only, both, excluded, do not know.
+  location: {
+    India: [240, 305, 120, 83, 41],
+    'South Africa': [208, 187, 69, 72, 64],
+    Colombia: [209, 172, 51, 81, 83],
+    Spain: [154, 183, 41, 103, 81],
+    'United Kingdom': [216, 241, 60, 171, 183],
+    Australia: [126, 163, 54, 112, 72],
+    'United States': [187, 236, 66, 152, 104],
+    Singapore: [250, 284, 94, 143, 160],
+  },
+  location_labels: ['In the profit calculation', 'In the notes', 'Both', 'Leave it out', 'Do not know'],
+  // Table 4.24, investment professionals.
+  professionals_location: [45, 58, 23, 8, 2],
+  // Table 4.29, investors saying government should be a primary user.
+  government: { total: 63, high: ['India', 83], low: ['United Kingdom and United States', 53] },
+  headlines: [
+    { n: '70%', t: 'of investors want the cost of harm in company accounts', s: '28% in profit, 31% in the notes, 10% both. 16% say leave it out.' },
+    { n: '35%', t: 'chose financial returns only', s: 'The single expectation paragraph 1.3 assumes. 31% chose an expectation that includes compensation for harm.' },
+    { n: '93%', t: 'of investment professionals want it in the accounts', s: '126 of 136. Only 8 said leave it out.' },
+    { n: '63%', t: 'say government should be a primary user', s: 'Government is already a creditor for tax.' },
+  ],
+  implication: [
+    'Paragraph 1.8 sets the test: the information set that meets the needs of the maximum number of primary users. 70% of investors want information the current set excludes; 16% do not. On the Board\'s own test, the current set fails.',
+    'Lead with the information finding, not the expectation finding. Financial returns only is still the largest single answer at 35%, and critics will quote it. The answer: it is a minority, and it is the only expectation the Framework allows.',
+    'Use the limits as the ask. Eight countries, online panel. So the IFRS Foundation should run a broader survey of what primary users need. It cannot refuse to look and still claim to meet paragraph 1.8.',
+    'The country split helps the jurisdiction route. India, South Africa and Colombia lead on compensation-related expectations; India shows 84% wanting harm in the accounts. Use each country\'s own figures with its own regulators.',
+  ],
+  caveat: 'Online sample in eight countries, not designed to represent all investors worldwide. Percentages rounded; compensation-related options sum to 31% here and are reported as 32% in the paper.',
+};
+
+// The public interest legal route.
+export const LEGAL_ARGUMENT = {
+  chain: [
+    { h: 'The remit', t: 'Market regulators and audit regulators hold statutory public interest duties: markets that are fair, efficient and transparent; investor protection; the public good. IOSCO\'s own objectives, which every member signs, name efficient markets.' },
+    { h: 'The mechanism', t: 'Markets allocate capital on reported profit. Profit reported before the cost of harm overstates returns on harmful activity, so capital flows to it. That is mispricing, the opposite of an efficient market.' },
+    { h: 'The breach', t: 'A regulator that endorses, accepts or enforces accounts that leave out the cost of harm is acting against its own remit. Counsel tests whether that is arguable in each jurisdiction.' },
+    { h: 'The ask', t: 'Regulators carry that conclusion into IOSCO, the Monitoring Board and their own consultation responses: the Framework must recognise returns after compensating for harm.' },
+  ],
+  rules: [
+    'Map the statute before instructing counsel. The wording and the link come first.',
+    'Only put a regulator on notice where a final opinion says a breach is arguable. The system will not let you mark it otherwise.',
+    'Time opinions to land before the agenda consultation closes, so regulators can answer in their own submissions.',
+    'Treat audit regulators as a separate target. Their remit is the quality and reliability of reported information, which is the sharper point.',
+  ],
 };

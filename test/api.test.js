@@ -168,3 +168,37 @@ test('engagement decays with time', () => {
   const old = engagementScore(s, [{ outcome: 'agreed', occurred_at: new Date('2026-03-15') }], now).score;
   assert.ok(fresh > old);
 });
+
+test('legal route: each status needs its evidence, and only a supported breach is raised', async () => {
+  const base = { jurisdiction_id: uk.id, body_type: 'market', body_name: 'Testland Markets Authority' };
+  await rejects(call('POST', '/api/legal', { ...base, body_type: 'police' }), /body_type must be one of/);
+  await rejects(call('POST', '/api/legal', { ...base, status: 'remit_mapped' }), /statutory wording/);
+  const l = await ok('POST', '/api/legal', { ...base, status: 'remit_mapped', remit_text: 'Markets that are fair, efficient and transparent', remit_source_url: 'https://example.com/act' });
+  assert.equal(l.status_label, 'Remit mapped');
+  await rejects(call('POST', '/api/legal', base), /already tracked/);
+  await rejects(call('PATCH', `/api/legal/${l.id}`, { status: 'counsel_instructed' }), /counsel/);
+  await rejects(call('PATCH', `/api/legal/${l.id}`, { status: 'opinion_final', counsel: 'Chambers' }), /link to the opinion/);
+  await rejects(call('PATCH', `/api/legal/${l.id}`, { opinion_url: 'ftp://x' }), /must start with http/);
+  const weak = await ok('PATCH', `/api/legal/${l.id}`, { status: 'opinion_final', counsel: 'Chambers', opinion_url: 'https://example.com/op', conclusion: 'weak' });
+  assert.equal(weak.conclusion_label, 'Weak case');
+  await rejects(call('PATCH', `/api/legal/${l.id}`, { status: 'raised' }), /breach is arguable/);
+  const raised = await ok('PATCH', `/api/legal/${l.id}`, { status: 'raised', conclusion: 'breach_strong' });
+  assert.equal(raised.status, 'raised');
+  const all = await ok('GET', '/api/legal');
+  assert.equal(all.summary.opinions_final, 1);
+  assert.equal(all.summary.raised, 1);
+  const ms = await ok('POST', '/api/milestones', { title: 'Opinions', metric: 'legal_opinions', target_value: 20 });
+  assert.equal(ms.value, 1);
+  assert.equal(ms.progress, 0.05);
+});
+
+test('opens a version 2 database and adds the legal table in place', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'tf-')), 'v2.db');
+  openDb(file).close();
+  const old = new DatabaseSync(file);
+  old.exec('DROP TABLE legal_reviews; PRAGMA user_version = 2;');
+  old.close();
+  const db = openDb(file);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'legal_reviews'").get().n, 1);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+});

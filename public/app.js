@@ -1,5 +1,5 @@
 // True and Fair CRM front end. No build step, no framework.
-import { PLAYBOOK } from './playbook.js';
+import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT } from './playbook.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
@@ -171,6 +171,8 @@ const routes = [
   [/^\/tasks$/, 'tasks', tasks],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
+  [/^\/evidence$/, 'evidence', evidenceView],
+  [/^\/legal$/, 'legal', legalView],
   [/^\/playbook$/, 'playbook', playbook],
   [/^\/import$/, 'import', importExport],
 ];
@@ -930,3 +932,102 @@ window.addEventListener('hashchange', router);
 META = await api('/api/meta');
 [JURIS] = await Promise.all([api('/api/jurisdictions'), loadTeam()]);
 router();
+
+// ----- user evidence (paragraph 1.8) -----
+async function evidenceView() {
+  const S = SURVEY;
+  const loc = Object.entries(S.location).map(([country, c]) => {
+    const total = c.reduce((a, b) => a + b, 0);
+    return { country, total, shares: c.map((n) => n / total), include: (c[0] + c[1] + c[2]) / total };
+  }).sort((a, b) => b.include - a.include);
+  const pro = S.professionals_location;
+  const proTotal = pro.reduce((a, b) => a + b, 0);
+  const stack = (shares) => html`<div class="stack">${join(shares, (v, i) => html`<span class="seg s${i}" style="width:${(v * 100).toFixed(2)}%" title="${S.location_labels[i]}: ${pct(v)}">${v >= 0.08 ? pct(v) : ''}</span>`)}</div>`;
+  view.innerHTML = html`
+    ${raw(pageHead('User evidence', 'The Board has never asked what users need. We did.', `${S.by} ${S.respondents.toLocaleString('en-GB')} adults, ${S.investors.toLocaleString('en-GB')} of them investors, plus ${S.professionals} investment professionals.`))}
+    <section class="hero goal" style="margin-bottom:24px">
+      <div><div class="eyebrow">Conceptual Framework, paragraph 1.8</div><p class="current">${S.para18}</p></div>
+      <div><div class="eyebrow">What the evidence says</div><blockquote>70% of investors want the cost of harm in the accounts. <em>The information set the Board provides leaves it out.</em></blockquote>
+        <cite>On the Board's own test, the maximum number of primary users is not being served.</cite></div>
+    </section>
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${join(S.headlines, (h, i) => html`<div class="kpi ${i === 1 ? 'harm' : 'accent'}"><div class="label">${h.t}</div><div class="value">${h.n}</div><div class="sub">${h.s}</div></div>`)}</section>
+    <section class="grid g-2" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><div><h2>What investors expect from their investment</h2><p>${S.investors.toLocaleString('en-GB')} investors, one answer each. Paragraph 1.3 allows only the first.</p></div></div>
+        <div class="hbars">${join(S.expectation, (e) => html`<div class="hbar"><span class="hb-label">${e.label}</span><div class="bar ${e.key === 'returns' ? 'harm' : e.key === 'comp' ? '' : 'muted'}"><span style="width:${e.v / 50 * 100}%"></span></div><span class="num">${e.v}%</span></div>`)}</div>
+        <p class="reference">Table 4.1. Compensation-related answers total 31% here (32% in the paper, rounding).</p></div>
+      <div class="card"><div class="card-head"><div><h2>Should harm be in the accounts, and where?</h2><p>Investors by country, sorted by support for inclusion</p></div></div>
+        <div class="legend key">${join(S.location_labels, (l, i) => html`<span><i class="seg s${i}"></i>${l}</span>`)}</div>
+        <div class="stacks">${join(loc, (r) => html`<div class="stack-row"><span class="hb-label">${r.country}</span>${stack(r.shares)}<span class="num"><b>${pct(r.include)}</b></span></div>`)}
+          <div class="stack-row pro"><span class="hb-label">Investment professionals</span>${stack(pro.map((n) => n / proTotal))}<span class="num"><b>${pct((pro[0] + pro[1] + pro[2]) / proTotal)}</b></span></div></div>
+        <p class="reference">Tables 4.18 and 4.24. Right-hand figure is the share wanting harm included, in profit, notes or both.</p></div>
+    </section>
+    <section class="grid g-main" style="margin-bottom:24px">
+      <div class="card"><div class="card-head"><h2>How we use it</h2></div><ol class="steps">${join(S.implication, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+      <div class="card"><div class="card-head"><h2>Government as a primary user</h2></div>
+        <div class="kpi" style="border:0;padding:0"><div class="value">${S.government.total}%</div><div class="sub">of investors say yes. Highest ${S.government.high[0]} (${S.government.high[1]}%), lowest ${S.government.low[0]} (${S.government.low[1]}%).</div></div>
+        <p class="muted" style="margin-top:14px">Government is already an "other creditor" for tax. This is a second front, not the main ask. Keep it out of paragraph 1.3 conversations.</p>
+        <p class="reference">${S.caveat}</p></div>
+    </section>`;
+}
+
+// ----- legal route (public interest remits) -----
+async function legalView(params) {
+  const { rows, summary } = await api('/api/legal');
+  const types = Object.keys(META.legal_body_types);
+  const order = Object.keys(META.legal_status);
+  const byJ = new Map();
+  for (const r of rows) {
+    if (!byJ.has(r.jurisdiction_id)) byJ.set(r.jurisdiction_id, { name: r.jurisdiction_name, id: r.jurisdiction_id, cells: {} });
+    (byJ.get(r.jurisdiction_id).cells[r.body_type] ??= []).push(r);
+  }
+  const ladder = (r) => html`<span class="ladder" title="${r.status_label}">${join(order.slice(1), (k, i) => html`<i class="${i < r.status_index ? 'on' : ''}"></i>`)}</span>`;
+  const cell = (list) => list?.length ? join(list, (r) => html`<button class="legal-cell ${r.status}" data-legal="${r.id}">
+      <span class="lc-name">${r.body_name}</span>${ladder(r)}
+      <span class="lc-status">${r.status_label}${r.conclusion_label ? `, ${r.conclusion_label.toLowerCase()}` : ''}${r.overdue ? ', overdue' : ''}</span></button>`)
+    : raw('<span class="muted">None tracked</span>');
+  const funnel = [['Tracked', summary.reviews], ['Remit mapped', summary.remits_mapped], ['Counsel instructed', summary.counsel_instructed], ['Opinion final', summary.opinions_final], ['Put on notice', summary.raised]];
+  view.innerHTML = html`
+    ${raw(pageHead('Legal route', 'Regulators are breaching their own public interest remit', 'Market regulators and audit regulators must serve efficient, fair and transparent markets. Accepting accounts that leave out the cost of harm works against that. Counsel tests the argument jurisdiction by jurisdiction.', '<button class="btn" id="add-legal">Track a regulator</button>'))}
+    <section class="chain">${join(LEGAL_ARGUMENT.chain, (c, i) => html`<div class="chain-step"><span class="num">${i + 1}</span><b>${c.h}</b><p>${c.t}</p></div>`)}</section>
+    <section class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">${join(funnel, ([l, v], i) => html`<div class="kpi ${i >= 3 ? 'accent' : ''}"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${i === 0 ? `${summary.jurisdictions} jurisdictions` : pct(summary.reviews ? v / summary.reviews : 0) + ' of regulators'}</div></div>`)}</section>
+    <section class="grid g-main">
+      <div class="card"><div class="card-head"><div><h2>Every jurisdiction, both regulators</h2><p>The bar shows progress from remit mapped to regulator response. Click a regulator to update it.</p></div></div>
+        <div class="table-wrap"><table class="legal-grid"><thead><tr><th>Jurisdiction</th>${join(types, (t) => html`<th>${META.legal_body_types[t]}</th>`)}</tr></thead>
+        <tbody>${byJ.size ? join([...byJ.values()], (j) => html`<tr><td><a class="cell-title" href="#/jurisdictions/${j.id}">${j.name}</a></td>${join(types, (t) => html`<td>${cell(j.cells[t])}</td>`)}</tr>`)
+          : raw('<tr><td colspan="3" class="empty">No regulators tracked yet.</td></tr>')}</tbody></table></div>
+        <p class="reference">${summary.jurisdictions} jurisdictions loaded. Replace or add to them so the list matches the 20 the legal team is working on.</p></div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="card-head"><h2>Rules of the route</h2></div><ol class="steps">${join(LEGAL_ARGUMENT.rules, (t) => html`<li><span>${t}</span></li>`)}</ol></div>
+        <div class="card"><div class="card-head"><h2>Next steps due</h2></div>
+          <ul class="list-plain">${join(rows.filter((r) => r.next_step && r.status !== 'responded').sort((a, b) => (a.next_date ?? '9999').localeCompare(b.next_date ?? '9999') || b.status_index - a.status_index).slice(0, 8),
+            (r) => html`<li><div><div class="cell-title">${r.body_name}</div><div class="cell-sub">${r.next_step}</div></div><span class="chip ${r.overdue ? 'harm' : 'brass'}">${r.next_date ? fmtShort(r.next_date) : 'No date'}</span></li>`)}</ul></div>
+      </div>
+    </section>`;
+  $('#add-legal').onclick = () => legalForm(null);
+  view.querySelectorAll('[data-legal]').forEach((b) => { b.onclick = () => legalForm(rows.find((r) => r.id === Number(b.dataset.legal))); });
+}
+
+function legalForm(l) {
+  openModal(html`<h2>${l ? l.body_name : 'Track a regulator'}</h2>
+    <div class="form-grid">
+      <label class="field">Jurisdiction<select name="jurisdiction_id" required>${jurisdictionOptions(l?.jurisdiction_id, 'Choose')}</select></label>
+      <label class="field">Type<select name="body_type">${optionsFrom(META.legal_body_types, l?.body_type ?? 'market')}</select></label>
+      <label class="field full">Regulator<input name="body_name" required value="${l?.body_name ?? ''}"></label>
+      <label class="field full">Statutory public interest remit <small>the wording, needed to mark the remit mapped</small><textarea name="remit_text">${l?.remit_text ?? ''}</textarea></label>
+      <label class="field full">Source of the remit<input name="remit_source_url" type="url" value="${l?.remit_source_url ?? ''}"></label>
+      <label class="field">Status<select name="status">${optionsFrom(META.legal_status, l?.status ?? 'not_started')}</select></label>
+      <label class="field">Counsel<input name="counsel" value="${l?.counsel ?? ''}"></label>
+      <label class="field">Opinion link <small>needed for a final opinion</small><input name="opinion_url" type="url" value="${l?.opinion_url ?? ''}"></label>
+      <label class="field">Counsel's conclusion<select name="conclusion"><option value="">Not yet</option>${optionsFrom(META.legal_conclusions, l?.conclusion)}</select></label>
+      <label class="field">Next step<input name="next_step" value="${l?.next_step ?? ''}"></label>
+      <label class="field">Due<input name="next_date" type="date" value="${l?.next_date ?? ''}"></label>
+      <label class="field">Lead<select name="owner_id">${memberOptions(l?.owner_id)}</select></label>
+      <label class="field full">Notes<textarea name="notes">${l?.notes ?? ''}</textarea></label>
+    </div>${raw(modalFoot('Save'))}`,
+  async (data) => {
+    if (l) await api(`/api/legal/${l.id}`, { method: 'PATCH', body: data });
+    else await api('/api/legal', { method: 'POST', body: data });
+    toast('Saved');
+    router();
+  });
+}

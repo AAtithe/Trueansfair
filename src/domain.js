@@ -151,6 +151,35 @@ export const METRICS = {
   'support:investors': 'Investors supportive or better',
   aum: 'Investor and insurer assets behind the change (USD bn)',
   jurisdictions_acted: 'Jurisdictions with a formal action',
+  legal_opinions: 'Regulator remits with a final legal opinion',
+  legal_raised: 'Regulators formally put on notice',
+};
+
+// The public interest legal route. Market regulators and audit or accounting regulators
+// each carry a statutory public interest remit. The argument: accounts that leave out the
+// cost of harm misprice capital, so allowing them undermines the efficient markets those
+// remits require.
+export const LEGAL_BODY_TYPES = {
+  market: 'Market regulator',
+  audit: 'Audit and accounting regulator',
+};
+
+// Ordered. Each step needs the one before it to be real.
+export const LEGAL_STATUS = {
+  not_started: 'Not started',
+  remit_mapped: 'Remit mapped',
+  counsel_instructed: 'Counsel instructed',
+  opinion_draft: 'Opinion in draft',
+  opinion_final: 'Opinion final',
+  raised: 'Put to the regulator',
+  responded: 'Regulator responded',
+};
+
+export const LEGAL_CONCLUSIONS = {
+  breach_arguable: 'Breach arguable',
+  breach_strong: 'Breach strongly arguable',
+  weak: 'Weak case',
+  no_breach: 'No breach',
 };
 
 export const workstreamFor = (segment) => SEGMENTS[segment]?.workstream ?? 'coalition';
