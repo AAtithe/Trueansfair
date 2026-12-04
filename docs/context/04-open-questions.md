@@ -21,6 +21,8 @@
 
 ## Go live (from 4 December 2026)
 
+- Open sign-up until 18 December 2026 (0.14.0). Anyone who verifies an email sees the whole CRM, including investor contacts' names, emails and phone numbers. Contact details are now hidden from guests (0.14.1); free-text notes, activity summaries and message bodies remain visible, so keep personal contact data out of them. Guests can also use the campaign assistant, which runs on the paid Anthropic API key. Review the guest list on the Team screen before 18 December and tick "Keep on the team" for anyone staying.
+
 - Move the Vercel project and the Neon database from the founder's personal Vercel team to the Williams Stanley team. Vercel's Hobby plan is for non-commercial use, and campaign records should not sit in a personal account. Not yet confirmed which plan the personal team is on.
 - Preview and production deployments share one Neon database. Turn on Neon preview branches, or a preview deployment can change live data.
 - Production deploys from branch `claude/jolly-fermat-ql8lsc`; every push to it goes live, including the weekly watch task. Pick the production branch deliberately.
@@ -32,7 +34,7 @@
 - Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
 - Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
 - Assistant: founder confirmed `ANTHROPIC_API_KEY` is set (4 December 2026). Not yet exercised against the live API: the build sessions had no key, so the request shape is covered by tests with a stand-in client only. First live question should be a simple read.
-- The assistant and Notion work (schema version 8) is live: PR #2 merged into `claude/jolly-fermat-ql8lsc`, the branch Vercel deploys to production (confirmed from Vercel's deployment list, 4 December 2026). `main` received PR #1 but is not what production deploys from; decide whether to keep it or retire it.
+- The assistant and Notion work (schema version 8) is live: PR #2 merged into `claude/jolly-fermat-ql8lsc`, the branch Vercel deploys to production (confirmed from Vercel's deployment list, 4 December 2026). Founder asked to retire `main` (4 December 2026). Checked safe: it holds only the PR #1 merge commit, all of it already in production, no open pull requests, no protection. Not yet done: this session's GitHub access cannot delete branches (refused with 403). Founder to delete it on GitHub: the repository's Branches page, bin icon next to `main`.
 - Connect Notion: an admin registers a public Notion integration (notion.so/profile/integrations, type Public), adds the redirect URI shown on the Notion screen (`https://trueandfair.vercel.app/api/notion/callback` in production), and saves the client ID and secret on the Notion screen. Until then members link with an integration secret. Not yet confirmed: whether Notion asks for company details or review before a public integration can be used by people outside the founder's workspace.
 - Not yet exercised against the live Notion API; covered by tests with a stand-in for Notion.
 - Assistant data flow: CRM records, the context files and questions go to Anthropic; Notion content goes to Notion and Anthropic. Add Anthropic and Notion to the data processing agreements and privacy notice. Team emails and check-ins are kept out of what the assistant reads.

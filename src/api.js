@@ -5,10 +5,12 @@ import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
-  MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
-  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
+  MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft, BOARD_STATUS, BOARD_PRIORITY, GROUP_COLOURS,
+  workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority, openSignupUntil, accessEnded, isGuest, GUEST_HIDDEN_KEYS, GUEST_BLOCKED,
 } from './domain.js';
 import { registerNotion } from './notion-routes.js';
+import { registerBoards } from './boards.js';
+import { SURVEY_CAMPAIGN } from '../public/playbook.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -31,13 +33,13 @@ export function parseTs(ts) {
   return new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z');
 }
 
-function toDate(value, field) {
+export function toDate(value, field) {
   if (value === null || value === '' || value === undefined) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(value).getTime())) fail(`${field} must be YYYY-MM-DD`);
   return value;
 }
 
-function toInt(value, field, { min, max, nullable = true } = {}) {
+export function toInt(value, field, { min, max, nullable = true } = {}) {
   if (value === null || value === '' || value === undefined) {
     if (nullable) return null;
     fail(`${field} is required`);
@@ -56,7 +58,7 @@ function toNum(value, field) {
   return n;
 }
 
-function toText(value, field, { required = false, max = 4000 } = {}) {
+export function toText(value, field, { required = false, max = 4000 } = {}) {
   if (value === null || value === undefined || String(value).trim() === '') {
     if (required) fail(`${field} is required`);
     return null;
@@ -72,7 +74,7 @@ function toUrl(value, field, opts) {
   return s;
 }
 
-function oneOf(value, allowed, field, fallback) {
+export function oneOf(value, allowed, field, fallback) {
   if (value === undefined || value === null || value === '') {
     if (fallback !== undefined) return fallback;
     fail(`${field} is required`);
@@ -201,6 +203,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
     legal_body_types: LEGAL_BODY_TYPES, legal_status: LEGAL_STATUS, legal_conclusions: LEGAL_CONCLUSIONS,
     message_status: MESSAGE_STATUS, message_kinds: MESSAGE_KINDS, message_channels: MESSAGE_CHANNELS, mail_enabled: mailer.enabled,
+    board_status: BOARD_STATUS, board_priority: BOARD_PRIORITY, group_colours: GROUP_COLOURS,
   }));
 
   // ----- team -----
@@ -253,12 +256,14 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     adminOnly();
     const f = memberFields(body, m);
     f.is_admin = body.is_admin === undefined ? m.is_admin : bool(body.is_admin);
+    // Clearing access_until keeps a guest on the team after open sign-up ends.
+    f.access_until = body.access_until === undefined ? m.access_until : body.access_until ? toTs(body.access_until) : null;
     if (me()?.id === m.id && (!f.is_admin || !f.active)) fail('You cannot remove your own admin rights or deactivate yourself; ask another admin');
     // A changed email is a different person: the sign-in binding is cleared and rebinds on their first sign-in.
     const sub = (f.email ?? '').toLowerCase() === (m.email ?? '').toLowerCase() ? m.auth_sub : null;
     try {
-      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=? WHERE id=?',
-        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, m.id);
+      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=?, access_until=? WHERE id=?',
+        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, f.access_until, m.id);
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
@@ -995,7 +1000,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   };
 
   const allMilestones = async () =>
-    each(await all(`SELECT m.*, t.name AS owner_name FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`), decorateMilestone);
+    each(await all(`SELECT m.*, t.name AS owner_name,
+        (SELECT COUNT(*) FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.milestone_id = m.id AND b.archived = 0) AS project_items,
+        (SELECT COUNT(*) FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.milestone_id = m.id AND b.archived = 0 AND bi.status = 'done') AS project_items_done
+      FROM milestones m LEFT JOIN team_members t ON t.id = m.owner_id ORDER BY m.sequence, m.id`), decorateMilestone);
 
   route('GET', '/api/milestones', () => allMilestones());
 
@@ -1270,7 +1278,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     if (status === 'open') where.push('t.done = 0');
     if (status === 'overdue') where.push(`t.done = 0 AND t.due_date < ${TODAY}`);
     if (status === 'done') where.push('t.done = 1');
-    return all(`SELECT t.*, s.name AS stakeholder_name, m.name AS assigned_name
+    return all(`SELECT t.*, s.name AS stakeholder_name, m.name AS assigned_name,
+                  (SELECT bi.id FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_item_id,
+                  (SELECT bi.board_id FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_id,
+                  (SELECT b.name FROM board_items bi JOIN boards b ON b.id = bi.board_id WHERE bi.task_id = t.id AND b.archived = 0 ORDER BY bi.id LIMIT 1) AS board_name
                   FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id LEFT JOIN team_members m ON m.id = t.assigned_to
                   ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                  ORDER BY t.done, t.due_date IS NULL, t.due_date, t.id LIMIT 500`, ...p);
@@ -1294,6 +1305,14 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
       body.title === undefined ? t.title : toText(body.title, 'title', { required: true, max: 300 }),
       body.due_date === undefined ? t.due_date : toDate(body.due_date, 'due_date'),
       assigned, done, done ? t.done_at ?? toTs() : null, t.id);
+    // Projects: closing a follow-up closes the board items linked to it, with a line in their updates.
+    if (done && !t.done) {
+      const by = me() ?? null;
+      for (const i of await all("SELECT id, status FROM board_items WHERE task_id = ? AND status <> 'done'", t.id)) {
+        await run(`UPDATE board_items SET status = 'done', done_at = ?, updated_at = ? WHERE id = ?`, toTs(), toTs(), i.id);
+        await run('INSERT INTO board_updates (item_id, team_member_id, body) VALUES (?,?,?)', i.id, by?.id ?? null, `Status: ${BOARD_STATUS[i.status]} to Done (follow-up closed)`);
+      }
+    }
     return one('SELECT * FROM tasks WHERE id = ?', t.id);
   });
 
@@ -1460,9 +1479,22 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   route('GET', '/api/session', () => ({ auth: Boolean(me()), user: me() && publicMember(me()) }));
 
   registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
+  registerBoards({ route, db, one, all, run, insert, tx, me, member, actor, adminOnly, fetch, playbookPlan: SURVEY_CAMPAIGN.plan });
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {
+    const guest = isGuest(me());
+    if (guest) {
+      if (GUEST_BLOCKED.some((re) => re.test(pathname))) fail('Guests cannot open this. Ask an admin to keep you on the team.', 403);
+      if (/^\/api\/(contacts|stakeholders\/\d+\/contacts)/.test(pathname) && method !== 'GET') fail('Guests cannot add or change contact details.', 403);
+    }
+    const out = await route_(method, pathname, query, body, headers);
+    if (!guest || pathname === '/api/session') return out;
+    if (out.raw !== undefined) fail('Guests cannot download this.', 403);
+    return { ...out, body: redactForGuest(out.body) };
+  }
+
+  async function route_(method, pathname, query, body, headers) {
     for (const r of routes) {
       if (r.method !== method) continue;
       const m = pathname.match(r.re);
@@ -1497,6 +1529,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     const fast = await one('SELECT * FROM team_members WHERE auth_sub = ?', sub);
     if (fast) {
       if (!fast.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      if (accessEnded(fast)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
       return fast;
     }
     const email = String(claims.email ?? '').trim().toLowerCase();
@@ -1507,13 +1540,21 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
       const hasAdmin = (await one('SELECT COUNT(*) AS n FROM team_members WHERE is_admin = 1 AND active = 1')).n > 0;
       let m = await one('SELECT * FROM team_members WHERE lower(email) = ?', email);
       if (m?.auth_sub && m.auth_sub !== sub) fail('This email is already linked to another sign-in. Ask an admin.', 403);
+      const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
+      if (!m && hasAdmin) {
+        // Open sign-up: a verified stranger joins as a guest whose access ends with the window.
+        const until = openSignupUntil();
+        if (!until) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
+        const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub, access_until) VALUES (?,?,?,0,?,?)',
+          name, email, 'Guest (open sign-up)', sub, until);
+        return one('SELECT * FROM team_members WHERE id = ?', id);
+      }
       if (!m) {
-        if (hasAdmin) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
-        const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
         const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub) VALUES (?,?,?,1,?)', name, email, 'Admin', sub);
         return one('SELECT * FROM team_members WHERE id = ?', id);
       }
       if (!m.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      if (accessEnded(m)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
       await run('UPDATE team_members SET auth_sub = ?, is_admin = ? WHERE id = ?', sub, hasAdmin ? m.is_admin : 1, m.id);
       return one('SELECT * FROM team_members WHERE id = ?', m.id);
     });
@@ -1521,5 +1562,15 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   return handle;
 }
 
+function redactForGuest(v, key) {
+  if (Array.isArray(v)) {
+    // Contact records: who they are and their role, never how to reach them or private notes.
+    if (key === 'contacts') return v.map((c) => (c && typeof c === 'object' ? { id: c.id, stakeholder_id: c.stakeholder_id, name: c.name, role: c.role, decision_maker: c.decision_maker, opted_out: c.opted_out } : c));
+    return v.map((x) => redactForGuest(x));
+  }
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, GUEST_HIDDEN_KEYS.has(k) ? (x == null ? x : '') : redactForGuest(x, k)]));
+}
+
 const withoutSub = ({ auth_sub, ...m }) => ({ ...m, signed_in: auth_sub ? 1 : 0 });
-const publicMember = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, is_admin: m.is_admin });
+const publicMember = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, is_admin: m.is_admin, access_until: m.access_until ?? null });

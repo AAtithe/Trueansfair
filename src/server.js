@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { createApi, HttpError } from './api.js';
 import { createAuth, AuthError } from './auth.js';
+import { openSignupUntil } from './domain.js';
 import { createAssistant } from './assistant.js';
 
 const PUBLIC = resolve(fileURLToPath(new URL('../public', import.meta.url)));
@@ -78,7 +79,7 @@ export function makeHandler(db, { auth = createAuth(), fetch, assistant = create
         if (url.pathname === '/api/health') {
           await conn.query('SELECT 1');
           res.writeHead(200, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled, assistant: assistant.configured }));
+          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled, open_signup_until: auth.enabled ? openSignupUntil() : null, assistant: assistant.configured }));
         }
         if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
         let user = null;

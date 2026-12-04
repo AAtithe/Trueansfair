@@ -12,8 +12,11 @@ import { mkdirSync } from 'node:fs';
 // team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
 // outreach_messages: drafted outbound messages waiting to be sent (Pending messages). Version 7 adds
 // messaging through Microsoft 365. Version 8 adds Notion linking: app_settings, notion_links (one per
-// member), notion_oauth_states and notion_pages (the library pulled in from Notion).
-export const SCHEMA_VERSION = 8;
+// member), notion_oauth_states and notion_pages (the library pulled in from Notion). Version 9 adds
+// team_members.access_until: guest access from open sign-up ends at that UTC time (null = no end).
+// Version 10 adds Projects (Monday-style boards held in the CRM: boards, board_groups, board_items,
+// board_updates). Items link to a stakeholder, a follow-up (tasks), an outreach message and a milestone.
+export const SCHEMA_VERSION = 10;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -197,6 +200,9 @@ ALTER TABLE team_members ADD COLUMN IF NOT EXISTS auth_sub TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_auth_sub ON team_members(auth_sub);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_email_ci ON team_members(lower(email));
 
+-- Version 9: time-limited guest access from open sign-up.
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS access_until TEXT;
+
 -- Version 6: pending messages. Drafted outreach, loaded from docs/drafts through src/outreach-data.js
 -- (slug set) or written in the app (no slug). Additive, so versions 4 and 5 upgrade in place.
 CREATE TABLE IF NOT EXISTS outreach_messages (
@@ -328,6 +334,68 @@ CREATE TABLE IF NOT EXISTS notion_pages (
   synced_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE INDEX IF NOT EXISTS idx_notion_pages_edited ON notion_pages(last_edited);
+
+-- Version 10: Projects, Monday-style boards held in the CRM. Additive, so versions 4 to 9
+-- upgrade in place.
+CREATE TABLE IF NOT EXISTS boards (
+  id ${ID},
+  name TEXT NOT NULL,
+  description TEXT,
+  workstream TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  created_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE IF NOT EXISTS board_groups (
+  id ${ID},
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  colour TEXT NOT NULL DEFAULT 'blue',
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_groups_board ON board_groups(board_id, position);
+
+CREATE TABLE IF NOT EXISTS board_items (
+  id ${ID},
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  group_id INTEGER NOT NULL REFERENCES board_groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  priority TEXT,
+  owner_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  start_date TEXT,
+  due_date TEXT,
+  stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+  outreach_id INTEGER REFERENCES outreach_messages(id) ON DELETE SET NULL,
+  milestone_id INTEGER REFERENCES milestones(id) ON DELETE SET NULL,
+  notes TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  done_at TEXT,
+  created_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_items_board ON board_items(board_id, group_id, position);
+CREATE INDEX IF NOT EXISTS idx_board_items_owner ON board_items(owner_id, status);
+CREATE INDEX IF NOT EXISTS idx_board_items_stakeholder ON board_items(stakeholder_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_task ON board_items(task_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_outreach ON board_items(outreach_id);
+CREATE INDEX IF NOT EXISTS idx_board_items_milestone ON board_items(milestone_id);
+
+-- The conversation on an item, as Monday's updates.
+CREATE TABLE IF NOT EXISTS board_updates (
+  id ${ID},
+  item_id INTEGER NOT NULL REFERENCES board_items(id) ON DELETE CASCADE,
+  team_member_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_board_updates_item ON board_updates(item_id, created_at);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.
