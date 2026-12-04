@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.9.1 (4 December 2026): previews cannot upgrade the shared database
+
+- A preview deployment refuses to upgrade an existing database and its build fails instead. Why: preview and production share one Neon database, and a preview upgrade took production down for six minutes earlier today. Set `ALLOW_PREVIEW_MIGRATIONS=1` on Preview once Neon preview branches are on.
+- Sign-in still needs `https://trueandfair.vercel.app` on Neon Auth's trusted domains. Confirmed by test: Neon Auth answers INVALID_ORIGIN for the production origin and accepts localhost. Presenting a localhost origin from the proxy was considered and rejected as getting around Neon's control; adding the domain through the Neon API was declined (no API key). It stays a console step.
+
 ## 0.9.0 (4 December 2026): sign-in with Neon Auth
 
 - Named sign-in through Neon Auth (Managed Better Auth): email and password, with an emailed code to verify the address. The browser only talks to this app; `/api/auth/*` is forwarded to Neon Auth, so the session cookie is first-party.

@@ -29,3 +29,4 @@ What the founder asked for, in order. Key words quoted.
 25. Draft notes for the tier 2 asset owners.
 26. "add sign-in with Neon Auth now". Then, with production down after the preview upgraded the shared database: "push it to production now".
 27. "turn on Neon preview branches now". Reported: sign-in fails with "Invalid origin".
+28. "fix it so i dont have to do this" (the trusted domain and preview branches). Declined to provide a Neon API key.

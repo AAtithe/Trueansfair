@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (sign-in fixes)
+
+- Previews refuse to upgrade an existing database. Why: it removes the outage risk in code, without waiting on a dashboard setting. Cost: a preview with a schema change fails to build until that change is released to production.
+- Not done: having the proxy send a localhost origin so Neon Auth accepts sign-in without the domain on its list. It works technically but defeats a security control the provider put there; the right fix is the trusted-domain entry.
+- Founder declined to give a Neon API key. The trusted domain stays a one-off console step.
+
 ## 4 December 2026 (sign-in)
 
 - After the outage: a schema change goes to production straight after its preview, until preview deployments get their own Neon branch. Why: preview and production share one database, so a preview upgrade is a production upgrade.
