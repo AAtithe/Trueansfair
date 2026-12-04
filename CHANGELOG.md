@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.8.2 (4 December 2026): direct note to Frost
+
+- Draft in `docs/drafts/calpers-frost-note.md`: email and LinkedIn versions to Marcie Frost, CalPERS, built on her own 28 July 2026 letter to the SEC (read in full). Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
+
 ## 0.8.1 (4 December 2026): direct note to Blanc
 
 - Draft in `docs/drafts/aviva-blanc-note.md`: email and LinkedIn versions to Dame Amanda Blanc, Aviva plc, built on her September 2026 warning that new homes may become uninsurable. Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.

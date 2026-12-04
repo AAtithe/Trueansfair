@@ -73,3 +73,7 @@ Report: https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-
 
 - Jeremy Nicholls, The Accounting Paradox (Practical Inspiration Publishing); publication year unconfirmed (2025 or 2026).
 - IAS 37 Illustrative Example 2B: constructive obligation from published policy.
+
+## CalPERS (read 4 December 2026)
+
+- Letter to the SEC opposing full rescission of the 2024 climate disclosure rules, 28 July 2026, signed by Marcie Frost, Chief Executive Officer (https://www.sec.gov/comments/S7-2026-19/s7202619-979199-3062367.pdf). Read in full. About $600bn, nearly 2.4 million members. Quotes: rescission would shift "the financial burden directly onto investors"; inconsistent reporting "can weaken our ability to assess risk accurately, price it appropriately, and act as an informed steward consistent with our fiduciary duty"; "we strongly encourage voluntary adoption of ISSB standards by U.S. issuers". Contact named: Travis Antoniono, Investment Director, Sustainable Investments.

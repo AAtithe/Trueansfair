@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (Frost note)
+
+- Same sequencing as Aviva: follow-up to the UN DESA introduction, or direct if none by 15 January 2027.
+- Lead with her July 2026 SEC letter: weaker disclosure shifts "the financial burden directly onto investors". Unpriced harm is the same shift, one level down. Why: it is her signed position, fully read, and in fiduciary language that survives US anti-ESG politics.
+- The 2015 IASB letter is cited as a fact only, because it could not be read. The 2020 "too much of a U.S.-focus" line is held for the call until verified.
+- Ask her for the handover to her own staff; do not go around her to the named contact.
+
 ## 4 December 2026 (Blanc note)
 
 - The Blanc note waits behind the UN DESA introduction. It becomes the follow-up if UN DESA introduces us, or goes direct if there is no introduction by 15 January 2027. Why: there is no deadline at Aviva, unlike Allianz, and two unconnected approaches to one chief executive look disorganised.

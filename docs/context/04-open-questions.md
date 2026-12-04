@@ -7,6 +7,7 @@
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
 - Allianz: check Thallinger's March 2025 LinkedIn post against the original before quoting.
 - Aviva: check Blanc's "for sure" fragment against the BBC Big Boss Interview (29 September 2026) and the "one in nine" figure against Aviva's release of 18 February 2026, before sending the Blanc note.
+- CalPERS: read the 2015 Conceptual Framework letter (the site refused automated download) and confirm whether the 31 December 2020 letter to the IFRS Foundation says the Framework "retains too much of a U.S.-focus".
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
