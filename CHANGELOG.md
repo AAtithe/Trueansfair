@@ -2,17 +2,30 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.15.3 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
+## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
 
 - Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
 - Fixed: the phone menu now closes the moment you tap a link.
 - New standard test suite in a real browser, on a phone and a desktop, run with every `npm test`:
-  - every one of the 17 screens fits the width and has no script errors;
+  - every one of the 19 screens fits the width and has no script errors;
   - every long screen scrolls down and back up, by finger swipe on the phone and mouse wheel on desktop;
   - the assistant reply appears inside the conversation, never over the text box, is formatted, and the conversation scrolls to the first message and back to the last;
   - the page scrolls again once the assistant is closed;
   - the phone menu reaches its last link, navigates and closes;
   - pop-up forms keep Save on screen; desktop keeps the sidebar and the bar beside it.
+## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
+
+- New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
+- Only campaign meetings are kept: an attendee who is a campaign contact or from a stakeholder's domain, a stakeholder named in the title, or a campaign keyword. Client and internal meetings are read during sync and never stored.
+- Each meeting is linked to its stakeholders automatically, with the reason shown; link or remove by hand. Review it, then log it to the engagement log with an outcome (one entry per stakeholder, dated the day of the meeting, same stage rules as Log engagement) and tick action items to make follow-ups. Engagement entries and follow-ups link back to the meeting; the stakeholder record has a Meetings card.
+- Our own notetaker. Record a meeting: the browser transcribes live (Chrome, Edge) and Claude writes the summary and action items. Send the notetaker bot: it joins a Zoom, Teams or Google Meet call as "True and Fair notetaker" (Recall.ai), and the notes are written when the call ends.
+- Each member links their own tools on the screen. Admin set-up for Zoom, Google and the bot is on the same screen; Teams uses the Microsoft 365 app. Steps in `docs/meetings-setup.md`. Keys never leave the server; the webhook key is stored only as a hash.
+- Linked tools sync daily (`/api/meetings/cron`, 06:47 UTC).
+- The assistant can read meetings, add notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools or send the bot.
+- Schema version 11: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 10 upgrade in place.
+- Guests cannot open meetings, link tools or add notes: transcripts and attendee lists are free text that cannot be redacted, the same reason the inbox and Notion library are closed to them.
+- On phones the Meetings forms stack in one column, under the 0.15.1 phone layout.
+- Built from each vendor's documentation and tested against stand-ins (16 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
 
 ## 0.15.2 (4 December 2026): assistant replies show in the conversation
 

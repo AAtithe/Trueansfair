@@ -8,6 +8,10 @@
     {
       "path": "/api/mail/cron",
       "schedule": "17 6 * * *"
+    },
+    {
+      "path": "/api/meetings/cron",
+      "schedule": "47 6 * * *"
     }
   ]
 }

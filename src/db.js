@@ -16,7 +16,9 @@ import { mkdirSync } from 'node:fs';
 // team_members.access_until: guest access from open sign-up ends at that UTC time (null = no end).
 // Version 10 adds Projects (Monday-style boards held in the CRM: boards, board_groups, board_items,
 // board_updates). Items link to a stakeholder, a follow-up (tasks), an outreach message and a milestone.
-export const SCHEMA_VERSION = 10;
+// Version 11 adds meeting notes: meetings, meeting_stakeholders, meeting_links (each member's link to a
+// note-taking tool), meeting_bots (our notetaker bot), and meeting_id on activities and tasks.
+export const SCHEMA_VERSION = 11;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -396,6 +398,85 @@ CREATE TABLE IF NOT EXISTS board_updates (
   created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE INDEX IF NOT EXISTS idx_board_updates_item ON board_updates(item_id, created_at);
+
+-- Version 11: meeting notes, from Fireflies, Granola, Zoom, Teams, Google Meet, a webhook, pasted
+-- notes or our own notetaker. Only campaign meetings are stored. Additive, so versions 4 to
+-- 10 upgrade in place.
+CREATE TABLE IF NOT EXISTS meetings (
+  id ${ID},
+  source TEXT NOT NULL,
+  external_id TEXT,
+  title TEXT NOT NULL,
+  occurred_at TEXT NOT NULL,
+  duration_min INTEGER,
+  organiser TEXT,
+  attendees TEXT NOT NULL DEFAULT '[]',
+  summary TEXT,
+  action_items TEXT,
+  transcript TEXT,
+  url TEXT,
+  matched_on TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','reviewed','ignored')),
+  notes TEXT,
+  imported_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  reviewed_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  reviewed_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  UNIQUE (source, external_id)
+);
+CREATE INDEX IF NOT EXISTS idx_meetings_status ON meetings(status, occurred_at);
+
+CREATE TABLE IF NOT EXISTS meeting_stakeholders (
+  meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+  stakeholder_id INTEGER NOT NULL REFERENCES stakeholders(id) ON DELETE CASCADE,
+  matched_by TEXT NOT NULL DEFAULT 'manual',
+  reason TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  PRIMARY KEY (meeting_id, stakeholder_id)
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_stakeholders_s ON meeting_stakeholders(stakeholder_id);
+
+-- One row per member per tool. secret is the member's API key (Fireflies, Granola), refresh token
+-- (Google), account address (Zoom, Teams: the app's own credentials do the reading) or, for the
+-- webhook, a SHA-256 hash of the member's webhook key. Never returned by the API.
+CREATE TABLE IF NOT EXISTS meeting_links (
+  team_member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  account TEXT,
+  sync_cursor TEXT,
+  linked_at TEXT NOT NULL DEFAULT ${NOW},
+  last_sync_at TEXT,
+  last_sync_status TEXT,
+  PRIMARY KEY (team_member_id, provider)
+);
+
+-- Our notetaker bot: one row per bot sent to a call.
+CREATE TABLE IF NOT EXISTS meeting_bots (
+  id ${ID},
+  bot_id TEXT UNIQUE NOT NULL,
+  meeting_url TEXT NOT NULL,
+  title TEXT,
+  requested_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'requested',
+  meeting_id INTEGER REFERENCES meetings(id) ON DELETE SET NULL,
+  error TEXT,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE IF NOT EXISTS meeting_oauth_states (
+  state TEXT PRIMARY KEY,
+  team_member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS meeting_id INTEGER REFERENCES meetings(id) ON DELETE SET NULL;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS meeting_id INTEGER REFERENCES meetings(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_activities_meeting ON activities(meeting_id);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.

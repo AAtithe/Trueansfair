@@ -52,16 +52,18 @@ before(async () => {
   handler = makeHandler(db, { auth });
 });
 
-test('schema version 10 upgrades a version 4 database in place: sign-in, pending messages, mail, Notion, guest access, Projects', async () => {
-  assert.equal(SCHEMA_VERSION, 10);
+test('schema version 10 upgrades a version 4 database in place: sign-in, pending messages, mail, Notion, guest access, Projects, meetings', async () => {
+  assert.equal(SCHEMA_VERSION, 11);
   const old = await openDb({ memory: true });
   await old.query('INSERT INTO team_members (name, email) VALUES (?, ?)', ['Kept', 'k@example.com']);
-  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; ALTER TABLE team_members DROP COLUMN access_until; DROP TABLE board_updates; DROP TABLE board_items; DROP TABLE board_groups; DROP TABLE boards; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes');
+  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; ALTER TABLE team_members DROP COLUMN access_until; DROP TABLE board_updates; DROP TABLE board_items; DROP TABLE board_groups; DROP TABLE boards; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes; ALTER TABLE activities DROP COLUMN meeting_id; ALTER TABLE tasks DROP COLUMN meeting_id; DROP TABLE meeting_stakeholders; DROP TABLE meeting_bots; DROP TABLE meeting_links; DROP TABLE meeting_oauth_states; DROP TABLE meetings');
   await old.query('UPDATE schema_meta SET version = 4');
   await migrate(old);
   const [m] = await old.query('SELECT name, is_admin, auth_sub, access_until FROM team_members');
   assert.deepEqual(m, { name: 'Kept', is_admin: 0, auth_sub: null, access_until: null });
-  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 10);
+  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 11);
+  assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM meetings'))[0].n, 0);
+  assert.equal((await old.query('SELECT COUNT(meeting_id)::int AS n FROM activities'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM outreach_messages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM inbound_messages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM notion_pages'))[0].n, 0);

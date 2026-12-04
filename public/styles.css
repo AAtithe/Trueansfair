@@ -631,6 +631,10 @@ details summary { cursor: pointer; font-weight: 500; }
 .proj-link { display: block; color: inherit; text-decoration: none; }
 .proj-link:hover strong, .proj-link:hover .proj-top > span { text-decoration: underline; }
 
+/* Meetings: a form laid out on one row (fields, then the button), stacked on a phone. */
+.form-grid.row-form { grid-template-columns: 1fr auto; align-items: end; }
+.form-grid.row-form.cols-4 { grid-template-columns: 1fr 1fr 1fr auto; }
+
 /* ---------- phones (kept last so it wins over the rules above) ---------- */
 @media (max-width: 900px) {
   /* Phones and narrow tablets. minmax(0, 1fr) stops one wide table widening the whole page. */
@@ -667,6 +671,7 @@ details summary { cursor: pointer; font-weight: 500; }
   .card { padding: 16px; }
   .card-head { flex-wrap: wrap; }
   .hero, .g-2, .g-3, .g-main, .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid.row-form, .form-grid.row-form.cols-4 { grid-template-columns: minmax(0, 1fr); }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } /* beats the per-screen inline column counts */
   .kpi { border-right: 0; border-bottom: 1px solid var(--rule); padding: 14px 16px; }
   .kpi:nth-child(odd) { border-right: 1px solid var(--rule); }
