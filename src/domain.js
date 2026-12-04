@@ -223,3 +223,47 @@ export function governanceWeight(j) {
 export function jurisdictionPriority(j) {
   return governanceWeight(j) * (j.receptiveness ?? 3);
 }
+
+// ---------- pending messages ----------
+export const MESSAGE_STATUS = { draft: 'Draft', ready: 'Ready to send', sent: 'Sent', cancelled: 'Cancelled' };
+export const MESSAGE_KINDS = {
+  note: 'Note', introduction: 'Introduction request', advice: 'Advice request', follow_up: 'Follow-up', legal: 'Legal route', other: 'Other',
+};
+export const MESSAGE_CHANNELS = ['email', 'letter', 'linkedin'];
+// Ten working days between contacts (docs/drafts/follow-ups.md).
+export const FOLLOW_UP_DAYS = 14;
+// A message cannot be marked sent while it still carries a [placeholder].
+export const PLACEHOLDER = /\[[^\]\n]{1,200}\]/;
+
+const SIGN_OFF = 'With best wishes,\n\n[Your name]';
+
+// The next contact in the follow-up sequence, from docs/drafts/follow-ups.md. step is 1, 2 or 3.
+// lines are the fund's own "new things" (two per fund for tiers 1 and 2), when there are any.
+export function followUpDraft(step, { subject, recipient, organisation, lines = [] }) {
+  const thread = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
+  const first = recipient.split(',')[0];
+  if (step === 1) {
+    return {
+      subject: thread,
+      body: [`Dear ${first},`, lines[0] ?? '[NEW THING: a name that has signed, or a second line in the fund\'s own words.]',
+        'The request is short and asks for evidence, not for a change to any standard. I have attached it again. Would you, or a colleague, have 20 minutes in the next few weeks?',
+        SIGN_OFF].join('\n\n'),
+    };
+  }
+  if (step === 2) {
+    return {
+      subject: thread,
+      body: [`Dear ${first},`, lines[1] ?? '[SECOND NEW THING: one sentence.]',
+        'We aim to put the first signatures to the IFRS Foundation by 31 March 2027, before its next agenda consultation is drafted. If this sits better with a colleague, I would be grateful for a name. Otherwise ten minutes by phone would be enough.',
+        SIGN_OFF].join('\n\n'),
+    };
+  }
+  return {
+    subject: `A request to ${organisation ?? '[fund]'} about what investors need from company accounts`,
+    recipient: '[Working-level contact named in the draft]',
+    body: ['Dear [working-level contact],',
+      `I wrote to ${first} recently about a short request we are asking asset owners to sign. It asks the IFRS Foundation, with IOSCO, to survey what users of company accounts need, across every IOSCO member jurisdiction. Our 2026 survey of 5,633 investors in eight countries found that 70% want the cost of harm in company accounts. [Names] have signed so far.`,
+      `I imagine it has not reached the right desk. Could you tell me who at ${organisation ?? '[fund]'} should consider it? I attach the request and the survey summary. I will not write again on this before [revisit date], so that it does not become a burden.`,
+      SIGN_OFF].join('\n\n'),
+  };
+}

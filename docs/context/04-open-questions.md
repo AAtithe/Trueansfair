@@ -2,7 +2,8 @@
 
 ## Needed from the founder
 
-- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work.
+- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
 - Allianz: check Thallinger's March 2025 LinkedIn post against the original before quoting.

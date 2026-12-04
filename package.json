@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "seed": "node src/seed.js",
     "seed:reference": "node src/seed.js --reference",
+    "build:outreach": "node scripts/build-outreach.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

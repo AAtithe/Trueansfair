@@ -244,3 +244,58 @@ test('survey request: only verified signatures count, with their assets', async 
   const ms = await ok('POST', '/api/milestones', { title: 'Signatories', metric: 'survey_signatories', target_value: 25 });
   assert.ok(ms.value >= 1);
 });
+
+test('pending messages: sending is refused with blanks, then logs, moves the stage and drafts the follow-up', async () => {
+  const s = await ok('POST', '/api/stakeholders', { name: 'Message fund', segment: 'investor_institutional', owner_id: owner.id });
+  const m = await ok('POST', '/api/outreach', { stakeholder_id: s.id, recipient: 'Chief executive', organisation: 'Message fund', kind: 'note', send_from: '2026-01-01', subject: 'A request', body: 'Dear [Name], please sign.' });
+  assert.equal(m.status, 'draft');
+  await rejects(call('PATCH', `/api/outreach/${m.id}`, { status: 'ready' }), /bracketed/);
+  await rejects(call('POST', `/api/outreach/${m.id}/send`, { team_member_id: owner.id }), /bracketed/);
+  const list = await ok('GET', '/api/outreach', null, 'status=pending');
+  const row = list.rows.find((r) => r.id === m.id);
+  assert.ok(row.due);
+  assert.deepEqual(row.placeholders, ['[Name]']);
+
+  await ok('PATCH', `/api/outreach/${m.id}`, { body: 'Dear Ms Smith, please sign.', status: 'ready' });
+  const sent = await ok('POST', `/api/outreach/${m.id}/send`, { team_member_id: owner.id, sent_on: '2026-03-02' });
+  assert.equal(sent.message.status, 'sent');
+  assert.ok(sent.message.activity_id);
+  assert.equal(sent.follow_up.kind, 'follow_up');
+  assert.equal(sent.follow_up.parent_id, m.id);
+  assert.equal(sent.follow_up.send_from, '2026-03-16');
+  assert.match(sent.follow_up.subject, /^Re: A request/);
+  assert.equal(sent.task.due_date, '2026-03-16');
+  assert.equal((await ok('GET', `/api/stakeholders/${s.id}`)).stage, 'contacted');
+  await rejects(call('POST', `/api/outreach/${m.id}/send`, {}), /already marked sent/);
+  await rejects(call('PATCH', `/api/outreach/${m.id}`, { body: 'Rewritten' }), /Only its notes/);
+  await rejects(call('DELETE', `/api/outreach/${m.id}`), /cannot be deleted/);
+
+  // A reply stops the sequence the same day.
+  const r = await ok('POST', '/api/activities', { stakeholder_id: s.id, channel: 'email', outcome: 'interested', direction: 'inbound' });
+  assert.equal(r.follow_ups_cancelled, 1);
+  assert.equal((await ok('GET', `/api/outreach/${sent.follow_up.id}`)).status, 'cancelled');
+});
+
+test('pending messages: an unlinked message cannot be marked sent, and the sequence stops after three follow-ups', async () => {
+  const loose = await ok('POST', '/api/outreach', { recipient: 'Someone', subject: 'Hello', body: 'Text' });
+  await rejects(call('POST', `/api/outreach/${loose.id}/send`, {}), /Link the message to a stakeholder/);
+
+  const s = await ok('POST', '/api/stakeholders', { name: 'Quiet fund', segment: 'investor_institutional' });
+  let msg = await ok('POST', '/api/outreach', { stakeholder_id: s.id, recipient: 'CEO', organisation: 'Quiet fund', kind: 'note', subject: 'Ask', body: 'Text' });
+  const kinds = [];
+  for (let i = 0; i < 4; i += 1) {
+    if (msg.recipient.startsWith('[')) await ok('PATCH', `/api/outreach/${msg.id}`, { recipient: 'Head of stewardship' });
+    const b = await ok('GET', `/api/outreach/${msg.id}`);
+    if (b.placeholders.length) await ok('PATCH', `/api/outreach/${msg.id}`, { subject: b.subject.replace(/\[[^\]]+\]/g, 'x'), body: b.body.replace(/\[[^\]]+\]/g, 'x') });
+    const r = await ok('POST', `/api/outreach/${msg.id}/send`, { sent_on: '2026-03-02' });
+    kinds.push(r.follow_up ? r.follow_up.kind : null);
+    if (!r.follow_up) { assert.match(r.task.title, /^Park/); break; }
+    msg = r.follow_up;
+  }
+  assert.deepEqual(kinds, ['follow_up', 'follow_up', 'follow_up', null]);
+});
+
+test('pending messages data matches the drafts in docs/drafts', async () => {
+  const { execFileSync } = await import('node:child_process');
+  assert.match(execFileSync(process.execPath, ['scripts/build-outreach.js', '--check'], { encoding: 'utf8' }), /up to date/);
+});

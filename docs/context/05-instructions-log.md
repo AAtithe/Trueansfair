@@ -31,3 +31,5 @@ What the founder asked for, in order. Key words quoted.
 26. Draft notes for the tier 3 asset owners.
 27. Update the PR description.
 28. Draft the follow-up notes for non-responders.
+29. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
+30. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.

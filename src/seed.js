@@ -4,9 +4,10 @@
 //   scores are placeholders for the team to set.
 //   Team members and stakeholders are fictional, marked (demo), so the screens have something to show.
 // Run against an empty database only: npm run seed
-import { openDb } from './db.js';
+import { openDb, NOW } from './db.js';
 import { createApi } from './api.js';
 import { ANCHORS } from '../public/anchors.js';
+import { OUTREACH } from './outreach-data.js';
 
 // --reference loads only the reference data (jurisdictions, regulators, milestones, investor
 // networks, anchor long list) with no owners: the starting point for the live database.
@@ -23,6 +24,29 @@ const anchorFields = (a) => ({
   notes: `Anchor long list, ${ANCHORS.tiers[a.tier].toLowerCase()} tier. Reference entry: not yet approached. ${a.why}${a.caution ? ` Caution: ${a.caution}` : ''}`,
 });
 
+// Pending messages: the outbound drafts in docs/drafts, built into src/outreach-data.js by
+// scripts/build-outreach.js. New drafts are added; a draft nobody has edited, marked ready, sent or
+// cancelled is refreshed from the file. Anything the team has touched is theirs and is left alone.
+const loadOutreach = async () => {
+  let added = 0, refreshed = 0;
+  for (const m of OUTREACH) {
+    const [st] = await db.query('SELECT id FROM stakeholders WHERE name = ? ORDER BY id LIMIT 1', [m.stakeholder]);
+    const v = [st?.id ?? null, m.recipient, m.organisation, m.channel, m.kind, m.tier ?? null, m.wave ?? null, m.send_from ?? null,
+      m.subject, m.body, m.notes ?? null, m.source ?? null, m.follow_up ? JSON.stringify(m.follow_up) : null, m.follow_up_days ?? 14, m.max_follow_ups ?? 3];
+    const ins = await db.query(`INSERT INTO outreach_messages (stakeholder_id, recipient, organisation, channel, kind, tier, wave, send_from, subject, body, notes, source, follow_up, follow_up_days, max_follow_ups, slug)
+                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (slug) DO NOTHING RETURNING id`, [...v, m.slug]);
+    if (ins.length) { added += 1; continue; }
+    const up = await db.query(`UPDATE outreach_messages SET stakeholder_id = COALESCE(stakeholder_id, ?), recipient = ?, organisation = ?, channel = ?, kind = ?, tier = ?, wave = ?,
+                                 send_from = ?, subject = ?, body = ?, notes = ?, source = ?, follow_up = ?, follow_up_days = ?, max_follow_ups = ?, updated_at = ${NOW}
+                               WHERE slug = ? AND status = 'draft' AND edited = 0
+                                 AND (subject IS DISTINCT FROM ? OR body IS DISTINCT FROM ? OR send_from IS DISTINCT FROM ? OR recipient IS DISTINCT FROM ?
+                                      OR notes IS DISTINCT FROM ? OR follow_up IS DISTINCT FROM ? OR stakeholder_id IS NULL)
+                               RETURNING id`, [...v, m.slug, m.subject, m.body, m.send_from ?? null, m.recipient, m.notes ?? null, v[12]]);
+    refreshed += up.length;
+  }
+  return { added, refreshed };
+};
+
 if (n > 0) {
   // Refresh anchor entries nobody has worked yet, so research edits to public/anchors.js reach the
   // live database. Anything with an owner, a logged activity or a stage beyond identified is the
@@ -38,7 +62,8 @@ if (n > 0) {
       [f.segment, f.influence, f.country, f.aum_bn, f.website, f.notes, a.name, f.notes, f.aum_bn, f.influence, f.website]);
     refreshed += rows.length;
   }
-  console.log(`Database already has data. Seed skipped; ${refreshed} untouched anchor entries refreshed.`);
+  const o = await loadOutreach();
+  console.log(`Database already has data. Seed skipped; ${refreshed} untouched anchor entries refreshed; pending messages: ${o.added} added, ${o.refreshed} refreshed.`);
   await db.close();
   process.exit(0);
 }
@@ -152,6 +177,7 @@ for (const a of ANCHORS.list) {
     jurisdiction_id: a.jur ? J[a.jur].id : null,
   });
 }
+await loadOutreach();
 
 if (!REFERENCE_ONLY) {
 const log = (name, member, channel, outcome, days, summary, extra = {}) =>

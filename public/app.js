@@ -213,6 +213,8 @@ const routes = [
   [/^\/stakeholders\/(\d+)$/, 'stakeholders', stakeholderDetail],
   [/^\/pipeline$/, 'pipeline', pipeline],
   [/^\/activity$/, 'activity', activityLog],
+  [/^\/outreach$/, 'outreach', outreachView],
+  [/^\/outreach\/(\d+)$/, 'outreach', outreachDetail],
   [/^\/tasks$/, 'tasks', tasks],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
@@ -752,6 +754,132 @@ async function tasks(params) {
   $('#filters').onchange = () => { const p = new URLSearchParams(Object.entries(formData($('#filters'))).filter(([, v]) => v)); location.hash = `#/tasks?${p}`; };
   $('#new-task').onclick = () => taskForm();
   bindTaskChecks();
+}
+
+// ----- pending messages -----
+// Every drafted outbound message in one queue. The text lives in docs/drafts and is loaded at deploy;
+// edits made here are kept. Marking a message sent logs the engagement and drafts the next follow-up.
+const msgChip = (o) => {
+  const cls = { draft: '', ready: 'brass', sent: 'stage acted', cancelled: 'declined' }[o.status];
+  return html`<span class="chip ${cls}">${o.status_label}</span>${o.due ? raw(' <span class="chip harm">Due</span>') : ''}`;
+};
+const OUTREACH_TABS = [['due', 'Due now'], ['upcoming', 'Upcoming'], ['sent', 'Sent'], ['cancelled', 'Cancelled'], ['all', 'All']];
+
+async function outreachView(params) {
+  const tab = OUTREACH_TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'due';
+  const { rows, summary, today: day } = await api('/api/outreach');
+  const pick = {
+    due: (r) => r.due, upcoming: (r) => ['draft', 'ready'].includes(r.status) && !r.due,
+    sent: (r) => r.status === 'sent', cancelled: (r) => r.status === 'cancelled', all: () => true,
+  }[tab];
+  const list = rows.filter(pick);
+  if (tab === 'sent') list.sort((a, b) => (b.sent_at ?? '').localeCompare(a.sent_at ?? ''));
+  const groups = new Map();
+  for (const r of list) {
+    const key = tab === 'sent' ? fmtMonth(r.sent_at) : r.send_from ? `${fmtDate(r.send_from)}${r.wave ? `, ${r.wave}` : ''}` : 'No send date';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  view.innerHTML = html`
+    ${raw(pageHead('Pending messages', 'Everything drafted and waiting to go', 'Each message is the draft in docs/drafts, loaded into the CRM. Fill the bracketed fields, mark it ready, send it from your own mailbox, then mark it sent here. Marking it sent logs the engagement, moves the stakeholder to contacted and drafts the next follow-up.', '<button class="btn" id="new-msg">New message</button>'))}
+    <section class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+      <div class="kpi ${summary.due ? 'harm' : ''}"><div class="label">Due now</div><div class="value">${summary.due}</div><div class="sub">Send date on or before ${fmtShort(day)}</div></div>
+      <div class="kpi"><div class="label">Next 14 days</div><div class="value">${summary.next_14_days}</div><div class="sub">Not yet due</div></div>
+      <div class="kpi accent"><div class="label">Ready to send</div><div class="value">${summary.ready}</div><div class="sub">Fields filled and checked</div></div>
+      <div class="kpi"><div class="label">Pending</div><div class="value">${summary.pending}</div><div class="sub">${summary.with_placeholders} still have bracketed fields</div></div>
+      <div class="kpi"><div class="label">Sent</div><div class="value">${summary.sent}</div><div class="sub">${summary.follow_ups_pending} follow-ups drafted</div></div>
+    </section>
+    <nav class="tabs">${join(OUTREACH_TABS, ([k, l]) => html`<a class="${k === tab ? 'active' : ''}" href="#/outreach?show=${k}">${l}</a>`)}</nav>
+    ${groups.size ? join([...groups], ([g, items]) => html`<div class="card" style="margin-bottom:16px"><div class="card-head"><h2>${g}</h2><span class="num muted">${items.length}</span></div>
+      <div class="table-wrap"><table><thead><tr><th>To</th><th>Subject</th><th>Type</th><th>Channel</th><th>Status</th><th>Fields to fill</th></tr></thead>
+      <tbody>${join(items, (r) => html`<tr class="link" data-href="#/outreach/${r.id}">
+        <td><div class="cell-title">${r.recipient}</div><div class="cell-sub">${r.stakeholder_name ?? r.organisation ?? ''}${r.tier ? `, tier ${r.tier}` : ''}</div></td>
+        <td style="max-width:360px">${r.subject}</td><td>${r.kind_label}</td><td>${cap(r.channel)}</td><td>${msgChip(r)}</td>
+        <td class="num ${r.placeholders.length ? '' : 'muted'}">${r.status === 'sent' ? fmtDate(r.sent_at) : r.placeholders.length || 'None'}</td></tr>`)}</tbody></table></div></div>`)
+      : raw(`<div class="card"><p class="empty">${tab === 'due' ? 'Nothing due today. See Upcoming for what is next.' : 'Nothing here.'}</p></div>`)}`;
+  $('#new-msg').onclick = () => outreachForm();
+}
+
+function outreachForm() {
+  openModal(html`<h2>New message</h2>
+    <div class="form-grid">
+      <label class="field">Recipient<input name="recipient" required></label>
+      <label class="field">Organisation<input name="organisation"></label>
+      <label class="field">Stakeholder id <small>from the stakeholder record's address</small><input name="stakeholder_id" type="number" min="1"></label>
+      <label class="field">Channel<select name="channel">${listOptions(META.message_channels, 'email', cap)}</select></label>
+      <label class="field">Type<select name="kind">${optionsFrom(META.message_kinds, 'note')}</select></label>
+      <label class="field">Send from<input name="send_from" type="date"></label>
+      <label class="field full">Subject<input name="subject" required></label>
+      <label class="field full">Body<textarea name="body" required rows="10"></textarea></label>
+    </div>${raw(modalFoot('Save draft'))}`,
+  async (data) => {
+    const m = await api('/api/outreach', { method: 'POST', body: data });
+    toast('Draft saved');
+    location.hash = `#/outreach/${m.id}`;
+  });
+}
+
+async function outreachDetail(_, id) {
+  const o = await api(`/api/outreach/${id}`);
+  const open = ['draft', 'ready'].includes(o.status);
+  const text = `Subject: ${o.subject}\n\n${o.body}`;
+  view.innerHTML = html`
+    ${raw(pageHead(`${o.kind_label}${o.tier ? `, tier ${o.tier}` : ''}${o.wave && o.wave !== `Tier ${o.tier}` ? `, ${o.wave}` : ''}`, o.recipient,
+      `${o.organisation ?? ''}${o.send_from ? `. Send from ${fmtDate(o.send_from)}` : ''}. ${cap(o.channel)}.`,
+      `<a class="btn ghost" href="#/outreach">All messages</a><button class="btn ghost" id="copy">Copy text</button>`))}
+    <section class="grid g-main">
+      <div class="card">
+        <div class="card-head"><div><h2>${o.subject}</h2><p>${msgChip(o)} ${o.edited ? raw('<span class="chip">Edited here</span>') : ''}</p></div></div>
+        ${o.placeholders.length && open ? html`<p class="notice harm">Fill before sending: ${o.placeholders.join(', ')}</p>` : ''}
+        <form id="msg-form" class="form-grid">
+          <label class="field full">Subject<input name="subject" value="${o.subject}" ${open ? '' : 'readonly'}></label>
+          <label class="field full">Body<textarea name="body" rows="24" ${open ? '' : 'readonly'} style="font-family:inherit;line-height:1.5">${o.body}</textarea></label>
+          <label class="field">Recipient<input name="recipient" value="${o.recipient}" ${open ? '' : 'readonly'}></label>
+          <label class="field">Send from<input name="send_from" type="date" value="${o.send_from ?? ''}" ${open ? '' : 'readonly'}></label>
+          <label class="field full">Notes<textarea name="notes" rows="3">${o.notes ?? ''}</textarea></label>
+          <div class="field full actions" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" value="save">Save</button>
+            ${open && o.status === 'draft' ? raw('<button class="btn ghost" value="ready">Save and mark ready</button>') : ''}
+            ${open && o.status === 'ready' ? raw('<button class="btn ghost" value="draft">Back to draft</button>') : ''}
+            ${open ? raw('<button class="btn ghost" value="cancelled">Cancel message</button>') : ''}
+            ${o.status === 'cancelled' ? raw('<button class="btn ghost" value="draft">Reopen as draft</button>') : ''}
+          </div>
+        </form>
+      </div>
+      <div class="grid" style="align-content:start">
+        ${open ? html`<div class="card"><div class="card-head"><h2>Mark sent</h2></div>
+          <p class="muted">Send it from your own mailbox first. This logs the engagement against ${o.stakeholder_name ?? 'the stakeholder'}, moves them to contacted${['note', 'advice', 'follow_up'].includes(o.kind) ? ', and drafts the next follow-up, due 14 days later' : ''}. It is refused while bracketed fields remain.</p>
+          <form id="send-form" class="form-grid"><label class="field">Sent on<input name="sent_on" type="date" value="${today()}" max="${today()}"></label>
+          <div class="field" style="align-self:end"><button class="btn">Mark sent</button></div></form></div>` : ''}
+        <div class="card"><div class="card-head"><h2>Record</h2></div><ul class="list-plain">
+          <li><span>Stakeholder</span>${o.stakeholder_id ? html`<a href="#/stakeholders/${o.stakeholder_id}">${o.stakeholder_name}</a>` : raw('<span class="muted">Not linked</span>')}</li>
+          ${o.source ? html`<li><span>Source draft</span><span class="cell-sub">${o.source}</span></li>` : ''}
+          ${o.sent_at ? html`<li><span>Sent</span><span>${fmtDate(o.sent_at)}${o.sent_by_name ? `, ${o.sent_by_name}` : ''}</span></li>` : ''}
+          ${o.follow_up?.length ? html`<li style="display:block"><div class="cell-title">Lines kept for the follow-ups</div>${join(o.follow_up, (l, i) => html`<p class="cell-sub">${i + 1}. ${l}</p>`)}</li>` : ''}
+        </ul></div>
+        ${o.thread.length > 1 ? html`<div class="card"><div class="card-head"><h2>Thread</h2></div><ul class="list-plain">${join(o.thread.filter((t) => t.id !== o.id), (t) => html`<li><a href="#/outreach/${t.id}">${t.subject}</a>${msgChip(t)}</li>`)}</ul></div>` : ''}
+      </div>
+    </section>`;
+  $('#copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste into your mailbox.'); } catch { toast('Copy failed: select the text by hand', true); }
+  };
+  $('#msg-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const data = formData(e.target);
+    if (!open) { for (const k of ['subject', 'body', 'recipient', 'send_from']) delete data[k]; }
+    const v = e.submitter?.value;
+    if (v && v !== 'save') data.status = v;
+    try { await api(`/api/outreach/${o.id}`, { method: 'PATCH', body: data }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  };
+  const sf = $('#send-form');
+  if (sf) sf.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api(`/api/outreach/${o.id}/send`, { method: 'POST', body: { ...formData(sf), team_member_id: actingAs() } });
+      toast(r.follow_up ? `Logged. Follow-up drafted for ${fmtDate(r.follow_up.send_from)}.` : 'Logged as sent.');
+      location.hash = r.follow_up ? `#/outreach/${r.follow_up.id}` : '#/outreach?show=sent';
+    } catch (err) { toast(err.message, true); }
+  };
 }
 
 // ----- pipeline -----

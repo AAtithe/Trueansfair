@@ -9,8 +9,9 @@ import { mkdirSync } from 'node:fs';
 
 // Version 4 is the first Postgres schema. Versions 1 to 3 were SQLite and only ever held demo
 // or reference data, which the seed recreates. Version 5 adds sign-in: team_members.is_admin and
-// team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in).
-export const SCHEMA_VERSION = 5;
+// team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
+// outreach_messages: drafted outbound messages waiting to be sent (Pending messages).
+export const SCHEMA_VERSION = 6;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -193,6 +194,38 @@ ALTER TABLE team_members ADD COLUMN IF NOT EXISTS is_admin INTEGER NOT NULL DEFA
 ALTER TABLE team_members ADD COLUMN IF NOT EXISTS auth_sub TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_auth_sub ON team_members(auth_sub);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_team_email_ci ON team_members(lower(email));
+
+-- Version 6: pending messages. Drafted outreach, loaded from docs/drafts through src/outreach-data.js
+-- (slug set) or written in the app (no slug). Additive, so versions 4 and 5 upgrade in place.
+CREATE TABLE IF NOT EXISTS outreach_messages (
+  id ${ID},
+  slug TEXT UNIQUE,
+  stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  parent_id INTEGER REFERENCES outreach_messages(id) ON DELETE SET NULL,
+  recipient TEXT NOT NULL,
+  organisation TEXT,
+  channel TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'note',
+  tier INTEGER,
+  wave TEXT,
+  send_from TEXT,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  notes TEXT,
+  source TEXT,
+  follow_up TEXT,
+  follow_up_days INTEGER NOT NULL DEFAULT 14,
+  max_follow_ups INTEGER NOT NULL DEFAULT 3,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','ready','sent','cancelled')),
+  edited INTEGER NOT NULL DEFAULT 0,
+  sent_at TEXT,
+  sent_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT ${NOW},
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_outreach_status ON outreach_messages(status, send_from);
+CREATE INDEX IF NOT EXISTS idx_outreach_stakeholder ON outreach_messages(stakeholder_id);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.

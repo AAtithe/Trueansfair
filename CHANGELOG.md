@@ -4,6 +4,16 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 
 
 
+## 0.10.0 (4 December 2026): Pending messages
+
+- New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.
+- Each message shows the bracketed fields still to fill. A message cannot be marked ready or sent while any remain.
+- Mark sent (after sending it from your own mailbox) logs the engagement, moves the stakeholder from identified to contacted, sets a follow-up task and drafts the next follow-up on the same thread, using the fund's prepared lines where there are any. Three follow-ups, then a task to park. Formal institutions (GPIF, Pension Fund Association, NPS) run on 21 days; GIC and NBIM get one follow-up only.
+- Logging any reply against a stakeholder cancels its pending follow-ups the same day.
+- Sent messages are read-only apart from notes, and cannot be deleted. Drafts loaded from `docs/drafts` are cancelled, not deleted.
+- Source of truth stays in `docs/drafts`. `npm run build:outreach` rebuilds `src/outreach-data.js`; the test suite fails if the two drift. Each deploy adds new drafts and refreshes drafts nobody has touched; anything edited, marked ready, sent or cancelled in the CRM is left alone.
+- Schema version 6: `outreach_messages`. Version 4 and 5 databases upgrade in place.
+
 ## 0.9.2 (4 December 2026): follow-up notes
 
 - Draft in `docs/drafts/follow-ups.md`: follow-up sequence for non-responders across all three tiers. Three contacts 10 working days apart, each adding one new thing; the third goes to the working-level contact and closes the loop. Exceptions for formal institutions, GIC and NBIM, UN DESA introductions, and Allianz after Thallinger leaves.

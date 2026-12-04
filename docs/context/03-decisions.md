@@ -4,6 +4,14 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 
 
+## 4 December 2026 (Pending messages)
+
+- Drafts stay in `docs/drafts` as the source of truth and are loaded into the CRM, not written there. Why: the repository keeps the reasoning, sources and history; the CRM is where the team works the queue. Edits made in the CRM are kept and never overwritten by a deploy.
+- The CRM does not send email. The team sends from their own mailbox and marks it sent. Why: a note to a chief executive must come from a named person's address, and the campaign has no sending domain set up. It also keeps a human check on every message before it goes.
+- A message with unfilled brackets cannot be marked ready or sent. Why: a "[Name]" reaching a chief executive costs the relationship; the control is cheap.
+- Marking sent drives the follow-up sequence in `docs/drafts/follow-ups.md` automatically, and a logged reply stops it. Why: the sequence only works if nobody has to remember it, and nothing is worse than a chaser after a reply.
+- Rules out: deleting a sent message, editing what was sent, and letters chased on the email cadence.
+
 ## 4 December 2026 (follow-ups)
 
 - Every follow-up adds one new thing: a signatory first, then a second line in the fund's own words, then a relevant development. No "just checking in".

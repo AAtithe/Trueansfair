@@ -3,6 +3,7 @@ import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
+  MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft,
   workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority,
 } from './domain.js';
 
@@ -196,6 +197,7 @@ export function createApi(db) {
     stage_labels: STAGE_LABELS, support_stages: SUPPORT_STAGES, stances: STANCES, channels: CHANNELS,
     outcomes: OUTCOMES, action_types: ACTION_TYPES, ifrs_status: IFRS_STATUS, milestone_status: MILESTONE_STATUS, metrics: METRICS,
     legal_body_types: LEGAL_BODY_TYPES, legal_status: LEGAL_STATUS, legal_conclusions: LEGAL_CONCLUSIONS,
+    message_status: MESSAGE_STATUS, message_kinds: MESSAGE_KINDS, message_channels: MESSAGE_CHANNELS,
   }));
 
   // ----- team -----
@@ -486,6 +488,157 @@ export function createApi(db) {
     if (!(await one('SELECT id FROM legal_reviews WHERE id = ?', params.id))) fail('Legal review not found', 404);
     await run('DELETE FROM legal_reviews WHERE id = ?', params.id);
     return { status: 204 };
+  });
+
+  // ----- pending messages -----
+  // Drafted outreach waiting to be sent. Marking one sent logs the engagement, moves the stakeholder
+  // to contacted, sets a follow-up task and drafts the next contact in the follow-up sequence.
+  const MSG_SELECT = `SELECT o.*, s.name AS stakeholder_name, s.stage AS stakeholder_stage, m.name AS sent_by_name
+                        FROM outreach_messages o LEFT JOIN stakeholders s ON s.id = o.stakeholder_id
+                        LEFT JOIN team_members m ON m.id = o.sent_by`;
+  const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const decorateMsg = (o, today) => ({
+    ...o,
+    follow_up: o.follow_up ? JSON.parse(o.follow_up) : null,
+    status_label: MESSAGE_STATUS[o.status],
+    kind_label: MESSAGE_KINDS[o.kind] ?? o.kind,
+    due: ['draft', 'ready'].includes(o.status) && Boolean(o.send_from) && o.send_from <= today,
+    placeholders: [...new Set((`${o.subject}\n${o.body}`).match(new RegExp(PLACEHOLDER.source, 'g')) ?? [])],
+  });
+  const getMsg = async (id) => {
+    const o = await one(`${MSG_SELECT} WHERE o.id = ?`, id);
+    if (!o) fail('Message not found', 404);
+    return o;
+  };
+  // Position in a follow-up chain: 0 for the original note, 1 for the first follow-up, and so on.
+  const chainDepth = async (o) => {
+    let depth = 0, cur = o;
+    while (cur?.parent_id && depth < 10) { depth += 1; cur = await one('SELECT id, parent_id FROM outreach_messages WHERE id = ?', cur.parent_id); }
+    return depth;
+  };
+  const msgFields = async (b, e = {}) => {
+    const pick = (k) => (b[k] === undefined ? e[k] : b[k]);
+    const sid = pick('stakeholder_id');
+    return {
+      stakeholder_id: sid ? (await getStakeholder(toInt(sid, 'stakeholder_id'))).id : null,
+      recipient: toText(pick('recipient'), 'recipient', { required: true, max: 300 }),
+      organisation: toText(pick('organisation'), 'organisation', { max: 300 }),
+      channel: oneOf(pick('channel'), MESSAGE_CHANNELS, 'channel', 'email'),
+      kind: oneOf(pick('kind'), Object.keys(MESSAGE_KINDS), 'kind', 'other'),
+      wave: toText(pick('wave'), 'wave', { max: 100 }),
+      send_from: toDate(pick('send_from'), 'send_from'),
+      subject: toText(pick('subject'), 'subject', { required: true, max: 500 }),
+      body: toText(pick('body'), 'body', { required: true, max: 50000 }),
+      notes: toText(pick('notes'), 'notes', { max: 20000 }),
+    };
+  };
+
+  route('GET', '/api/outreach', async ({ query }) => {
+    const today = (await one(`SELECT ${TODAY} AS d`)).d;
+    const rows = (await all(`${MSG_SELECT} ORDER BY o.send_from IS NULL, o.send_from, o.tier NULLS LAST, o.id`)).map((o) => decorateMsg(o, today));
+    const show = query.get('status');
+    const pending = rows.filter((r) => ['draft', 'ready'].includes(r.status));
+    return {
+      today,
+      rows: show === 'pending' ? pending : show ? rows.filter((r) => r.status === show) : rows,
+      summary: {
+        pending: pending.length,
+        due: pending.filter((r) => r.due).length,
+        ready: rows.filter((r) => r.status === 'ready').length,
+        next_14_days: pending.filter((r) => !r.due && r.send_from && r.send_from <= addDays(today, 14)).length,
+        sent: rows.filter((r) => r.status === 'sent').length,
+        follow_ups_pending: pending.filter((r) => r.kind === 'follow_up').length,
+        with_placeholders: pending.filter((r) => r.placeholders.length).length,
+      },
+    };
+  });
+
+  route('GET', '/api/outreach/:id', async ({ params }) => {
+    const today = (await one(`SELECT ${TODAY} AS d`)).d;
+    const o = decorateMsg(await getMsg(params.id), today);
+    const thread = (await all(`${MSG_SELECT} WHERE o.parent_id = ? OR o.id = ? ORDER BY o.id`, o.id, o.parent_id ?? -1)).map((r) => decorateMsg(r, today));
+    return { ...o, thread };
+  });
+
+  route('POST', '/api/outreach', async ({ body }) => {
+    const f = await msgFields(body);
+    const id = await insert(`INSERT INTO outreach_messages (stakeholder_id, recipient, organisation, channel, kind, wave, send_from, subject, body, notes, edited)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,1)`, f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes);
+    return { status: 201, body: await getMsg(id) };
+  });
+
+  route('PATCH', '/api/outreach/:id', async ({ params, body }) => {
+    const o = await getMsg(params.id);
+    if (o.status === 'sent') {
+      // A sent message is the record of what went out: only its notes can change.
+      if (Object.keys(body).some((k) => k !== 'notes')) fail('This message has been sent. Only its notes can change.');
+      await run(`UPDATE outreach_messages SET notes = ?, updated_at = ${NOW} WHERE id = ?`, toText(body.notes, 'notes', { max: 20000 }), o.id);
+      return getMsg(o.id);
+    }
+    const f = await msgFields(body, o);
+    const status = oneOf(body.status ?? o.status, ['draft', 'ready', 'cancelled'], 'status');
+    if (status === 'ready' && PLACEHOLDER.test(`${f.subject}\n${f.body}`)) fail('Fill every [bracketed] field before marking the message ready');
+    const edited = o.edited || f.subject !== o.subject || f.body !== o.body ? 1 : 0;
+    await run(`UPDATE outreach_messages SET stakeholder_id=?, recipient=?, organisation=?, channel=?, kind=?, wave=?, send_from=?, subject=?, body=?, notes=?,
+                status=?, edited=?, updated_at=${NOW} WHERE id=?`,
+      f.stakeholder_id, f.recipient, f.organisation, f.channel, f.kind, f.wave, f.send_from, f.subject, f.body, f.notes, status, edited, o.id);
+    return getMsg(o.id);
+  });
+
+  route('DELETE', '/api/outreach/:id', async ({ params }) => {
+    const o = await getMsg(params.id);
+    if (o.status === 'sent') fail('A sent message is part of the record and cannot be deleted');
+    if (o.slug) fail('Drafts loaded from docs/drafts cannot be deleted; cancel them instead');
+    await run('DELETE FROM outreach_messages WHERE id = ?', o.id);
+    return { status: 204 };
+  });
+
+  route('POST', '/api/outreach/:id/send', async ({ params, body }) => {
+    const o = await getMsg(params.id);
+    if (o.status === 'sent') fail('This message is already marked sent');
+    if (o.status === 'cancelled') fail('This message is cancelled. Reopen it as a draft first.');
+    if (!o.stakeholder_id) fail('Link the message to a stakeholder before marking it sent, so the engagement is logged');
+    if (PLACEHOLDER.test(`${o.subject}\n${o.body}`)) fail('The message still has [bracketed] fields. Fill them in what you sent, then mark it sent.');
+    const s = await getStakeholder(o.stakeholder_id);
+    const who = await actor(body.team_member_id, 'team_member_id');
+    const sentDate = toDate(body.sent_on, 'sent_on') ?? (await one(`SELECT ${TODAY} AS d`)).d;
+    if (Date.parse(`${sentDate}T00:00:00Z`) - Date.now() > 86_400_000) fail('sent_on cannot be in the future');
+    const channel = o.channel === 'letter' ? 'letter' : o.channel === 'linkedin' ? 'linkedin' : 'email';
+    const depth = await chainDepth(o);
+    const followDate = addDays(sentDate, o.follow_up_days ?? FOLLOW_UP_DAYS);
+
+    return tx(async () => {
+      const activity = await insert(`INSERT INTO activities (stakeholder_id, team_member_id, channel, direction, outcome, summary, occurred_at)
+                     VALUES (?,?,?,'outbound','no_response',?,?)`,
+        s.id, who?.id ?? null, channel, `Sent to ${o.recipient}: ${o.subject}`, `${sentDate} 09:00:00`);
+      if (stageIndex(s.stage) < stageIndex('contacted') && s.stage !== 'declined') {
+        await run(`UPDATE stakeholders SET stage = 'contacted', updated_at = ${NOW} WHERE id = ?`, s.id);
+        await recordStage(s.id, s.stage, 'contacted', who?.id, `Automatic: ${MESSAGE_KINDS[o.kind]?.toLowerCase() ?? 'message'} sent`);
+      }
+      await run(`UPDATE outreach_messages SET status = 'sent', sent_at = ?, sent_by = ?, activity_id = ?, updated_at = ${NOW} WHERE id = ?`,
+        sentDate, who?.id ?? null, activity, o.id);
+
+      // The follow-up sequence: three contacts, then park (docs/drafts/follow-ups.md).
+      let next = null, task = null;
+      const sequence = ['note', 'follow_up', 'advice'].includes(o.kind) && depth < Math.min(3, o.max_follow_ups ?? 3);
+      if (sequence) {
+        const lines = o.follow_up ? JSON.parse(o.follow_up) : [];
+        const d = followUpDraft(depth + 1, { subject: o.subject, recipient: o.recipient, organisation: o.organisation, lines });
+        const nid = await insert(`INSERT INTO outreach_messages (stakeholder_id, parent_id, recipient, organisation, channel, kind, tier, wave, send_from, subject, body, notes, follow_up, follow_up_days, max_follow_ups)
+                       VALUES (?,?,?,?,?,'follow_up',?,?,?,?,?,?,?,?,?)`,
+          s.id, o.id, d.recipient ?? o.recipient, o.organisation, o.channel, o.tier, o.wave, followDate, d.subject, d.body,
+          `Follow-up ${depth + 1} of ${Math.min(3, o.max_follow_ups ?? 3)}. Cancelled automatically if a reply is logged. See docs/drafts/follow-ups.md.`, o.follow_up, o.follow_up_days, o.max_follow_ups);
+        next = await getMsg(nid);
+        const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+          s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Follow-up ${depth + 1}: ${o.recipient} (${s.name})`, followDate);
+        task = await one('SELECT * FROM tasks WHERE id = ?', t);
+      } else if (o.kind === 'follow_up') {
+        const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
+          s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, `Park ${s.name}: set a revisit date if there is no reply`, followDate);
+        task = await one('SELECT * FROM tasks WHERE id = ?', t);
+      }
+      return { message: await getMsg(o.id), follow_up: next, task };
+    });
   });
 
   // ----- milestones -----
@@ -790,13 +943,20 @@ export function createApi(db) {
         await recordStage(s.id, s.stage, target, who?.id, `Automatic: ${OUTCOMES[outcome].label.toLowerCase()} via ${CHANNELS[channel].toLowerCase()}`);
       }
 
+      // Someone answered: stop the follow-up sequence for this stakeholder the same day.
+      let followUpsCancelled = 0;
+      if (outcome !== 'no_response' || direction === 'inbound') {
+        followUpsCancelled = (await all(`UPDATE outreach_messages SET status = 'cancelled', notes = COALESCE(notes || ' ', '') || 'Cancelled: a reply was logged.', updated_at = ${NOW}
+                                          WHERE stakeholder_id = ? AND kind = 'follow_up' AND status IN ('draft','ready') RETURNING id`, s.id)).length;
+      }
+
       let task = null;
       if (nextAction) {
         const t = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
           s.id, who?.id ?? s.owner_id ?? null, who?.id ?? null, nextAction, nextDue);
         task = await one('SELECT * FROM tasks WHERE id = ?', t);
       }
-      return { status: 201, body: { activity: await one('SELECT * FROM activities WHERE id = ?', id), stage_moved_to: target, task } };
+      return { status: 201, body: { activity: await one('SELECT * FROM activities WHERE id = ?', id), stage_moved_to: target, task, follow_ups_cancelled: followUpsCancelled } };
     });
   });
 

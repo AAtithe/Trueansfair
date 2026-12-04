@@ -49,16 +49,17 @@ before(async () => {
   handler = makeHandler(db, { auth });
 });
 
-test('schema version 5 adds sign-in columns and upgrades a version 4 database in place', async () => {
-  assert.equal(SCHEMA_VERSION, 5);
+test('schema version 6 upgrades a version 4 database in place: sign-in columns and pending messages', async () => {
+  assert.equal(SCHEMA_VERSION, 6);
   const old = await openDb({ memory: true });
   await old.query('INSERT INTO team_members (name, email) VALUES (?, ?)', ['Kept', 'k@example.com']);
-  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub');
+  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; DROP TABLE outreach_messages');
   await old.query('UPDATE schema_meta SET version = 4');
   await migrate(old);
   const [m] = await old.query('SELECT name, is_admin, auth_sub FROM team_members');
   assert.deepEqual(m, { name: 'Kept', is_admin: 0, auth_sub: null });
-  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 5);
+  assert.equal((await old.query('SELECT version FROM schema_meta'))[0].version, 6);
+  assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM outreach_messages'))[0].n, 0);
   await old.close();
 });
 
