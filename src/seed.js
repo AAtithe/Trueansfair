@@ -6,6 +6,7 @@
 // Run against an empty database only: npm run seed
 import { openDb } from './db.js';
 import { createApi } from './api.js';
+import { ANCHORS } from '../public/anchors.js';
 
 const db = openDb();
 if (db.prepare('SELECT COUNT(*) AS n FROM stakeholders').get().n > 0) {
@@ -110,6 +111,16 @@ for (const name of [
   'International Corporate Governance Network (ICGN)', 'CFA Institute', 'Corporate Reporting Users\' Forum', 'UNEP Finance Initiative',
 ]) {
   ids[name] = await call('POST', '/api/stakeholders', { name, segment: 'investor_network', owner_id: team.investor.id, influence: 4, stance: 'neutral', notes: name.startsWith('UN DESA') ? 'Hosted by UN DESA, which sits on the campaign steering group. Our warm route in: ask UN DESA for introductions to member chief executives.' : 'Reference entry. Nothing logged yet. Route to institutional investors for the survey request.' });
+}
+
+// ---------- anchor long list (real asset owners, reference entries, not yet approached) ----------
+for (const a of ANCHORS.list) {
+  ids[a.name] = await call('POST', '/api/stakeholders', {
+    name: a.name, segment: a.type === 'insurer' ? 'insurer' : 'investor_institutional', owner_id: team.investor.id,
+    influence: a.aum_bn >= 500 ? 5 : a.aum_bn >= 100 ? 4 : 3, stance: 'neutral', country: a.country,
+    jurisdiction_id: a.jur ? J[a.jur].id : null, aum_bn: a.aum_bn, website: a.source,
+    notes: `Anchor long list, ${ANCHORS.tiers[a.tier].toLowerCase()} tier. Reference entry: not yet approached. ${a.why}${a.caution ? ` Caution: ${a.caution}` : ''}`,
+  });
 }
 
 const log = (name, member, channel, outcome, days, summary, extra = {}) =>

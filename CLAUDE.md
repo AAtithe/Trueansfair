@@ -19,6 +19,7 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/context/03-decisions.md` | Decisions with the reasoning behind them, newest first | Any choice of direction, design or wording |
 | `docs/context/04-open-questions.md` | Unverified items and inputs needed from the founder | Something is unknown, or gets resolved |
 | `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
+| `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
 | `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
 | `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
 | `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |

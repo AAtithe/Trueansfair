@@ -2,11 +2,12 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.7.0 (4 December 2026, in progress): anchor long list
+## 0.7.0 (4 December 2026): anchor long list
 
 - Ranked long list of asset owners on the Survey and evidence screen (`public/anchors.js`), linked to live CRM stages.
 - Tiering: current GISD Alliance asset owners first (CalPERS, AP4, Allianz, Aviva, ABP via APG), then former GISD asset owners (GPIF, CDPQ, Aware Super, AP7), then the rest by score.
-- Scores (2 x fit + access + jurisdiction weight) are provisional until research on assets and public positions is complete.
+- Full list of 30 researched from public sources: assets, best public statement on externalities or universal ownership, network memberships, cautions. Score = 2 x fit + access + jurisdiction weight.
+- All 30 loaded into the CRM as reference stakeholders, not yet approached. Reserves and findings in `docs/context/06-anchor-list.md`.
 
 ## 0.6.1 (4 December 2026): fallback route and GISD access
 
