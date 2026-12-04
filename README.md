@@ -19,7 +19,11 @@ With `DATABASE_URL` set, the app uses that Postgres database (Neon in production
 
 ## Deploy
 
-Vercel, with the Neon integration supplying `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. Each build runs the migrations and loads reference data if the database is empty. Functions run in London (`vercel.json`), next to the database. `GET /api/health` confirms the database connection.
+Vercel, with the Neon integration supplying `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL`. Each build runs the migrations and loads reference data if the database is empty. Functions run in London (`vercel.json`), next to the database. `GET /api/health` confirms the database connection and whether sign-in is on.
+
+## Sign-in
+
+Neon Auth, email and password with an emailed verification code. The browser talks to `/api/auth/*` on this app, which forwards to Neon Auth. Every other API call carries a 15-minute token checked against Neon Auth's public keys. Access needs a verified email that matches an active team member; the first verified sign-in on a database with no admin becomes admin. Locally, sign-in is off unless `NEON_AUTH_BASE_URL` is set, and the "Working as" picker stands in for it. On Vercel, sign-in is mandatory.
 
 ## What it tracks
 
@@ -35,4 +39,4 @@ Vercel, with the Neon integration supplying `DATABASE_URL` and `DATABASE_URL_UNP
 
 Jurisdictions, regulator names, statutory remits and milestones are reference data; check them before use. Team members and stakeholders marked (demo) are fictional. Playbook content lives in `public/playbook.js`. A weekly watch agent records IFRS and IOSCO developments in `docs/watch-log.md`.
 
-Schema version 4, the first Postgres schema. A database at another version is refused rather than overwritten.
+Schema version 5 (version 4 was the first Postgres schema; 5 adds sign-in). A database at another version is refused rather than overwritten.

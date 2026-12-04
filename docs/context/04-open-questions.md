@@ -16,7 +16,11 @@
 - Preview and production deployments share one Neon database. Turn on Neon preview branches, or a preview deployment can change live data.
 - Production deploys from branch `claude/jolly-fermat-ql8lsc`; every push to it goes live, including the weekly watch task. Pick the production branch deliberately.
 - Neon free plan: confirm the restore window, and test one restore.
-- Sign-in through Neon Auth is provisioned but not wired in. Until it is, Vercel's own deployment protection is the only gate. A custom domain would bypass that protection.
+- Neon Auth settings (founder, in the Neon console, Auth settings for project neon-charcoal-ocean): add `https://trueandfair.vercel.app` as a trusted domain, turn on email and password sign-up, turn on verify at sign-up with verification codes. Until the domain is trusted, sign-in calls may be refused by Neon Auth. Not yet confirmed.
+- First admin: the first verified sign-in after the 0.9.0 deploy becomes admin. The founder signs in first, then adds the team by email on the Team screen.
+- Password reset is not built. A member who forgets their password needs it reset in the Neon console until it is.
+- Neon sends verification codes from its shared email sender. A custom sender (own domain) is needed before inviting people outside the core team, or the codes may land in spam.
+- Sign-in has been tested end to end against a local stand-in for Neon Auth and the documented endpoints; the live Neon Auth service has not yet been exercised by a real sign-in.
 - UK GDPR: legitimate interests assessment, privacy notice, retention rule, data processing agreements with Vercel and Neon.
 
 ## Resolved

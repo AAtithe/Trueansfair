@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.9.0 (4 December 2026): sign-in with Neon Auth
+
+- Named sign-in through Neon Auth (Managed Better Auth): email and password, with an emailed code to verify the address. The browser only talks to this app; `/api/auth/*` is forwarded to Neon Auth, so the session cookie is first-party.
+- Every API call carries a short-lived token (15 minutes) that the server checks against Neon Auth's public keys. `/api/health` stays open and reports whether sign-in is on.
+- Access is for the team only. A Neon account gets in only when its verified email matches an active team member. On first sign-in the member is bound to that account; a second account using the same email is refused. Deactivating a member cuts access on their next request.
+- First admin: while no active admin exists, the first verified sign-in becomes admin. Sign in straight after this deploy.
+- Who did it comes from the sign-in, not the form: engagement logs, stage moves, follow-ups and check-ins are recorded against the signed-in member. "Checked by" on an acted claim is the signed-in member, and the relationship owner still cannot check their own claim. The "Working as" picker is replaced by the signed-in name and a sign-out button.
+- Admin only: adding and editing team members, import, export, deleting stakeholders and legal reviews, creating milestones, closing a milestone as done, and moving a regulator to raised or beyond.
+- On Vercel, a deployment without Neon Auth configured serves no data (503). Locally and in tests, sign-in is off unless `NEON_AUTH_BASE_URL` is set.
+- Schema version 5: `team_members.is_admin` and `team_members.auth_sub`, and case-insensitive unique emails. Version 4 databases upgrade in place.
+- No new dependency: token checks use Node's own crypto.
+
 ## 0.8.0 (4 December 2026): Postgres on Neon, deployable to Vercel
 
 - Data layer moved from SQLite (`node:sqlite`) to Postgres. Production uses Neon through `DATABASE_URL`; local runs and tests use PGlite, the Postgres engine running in-process, so tests exercise the production SQL dialect.

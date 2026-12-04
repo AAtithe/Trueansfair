@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --paper: #f5f1e8;
   --paper-2: #ece6d8;
@@ -90,6 +91,17 @@ h3 { font-size: 16px; }
 .acting { margin-top: auto; display: grid; gap: 6px; }
 .acting label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #8790a5; }
 .acting select { background: #1f2a45; color: #fff; border: 1px solid #2f3b5a; }
+.acting-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #8790a5; }
+.acting strong { color: #fff; font-weight: 600; }
+.acting-sub { font-size: 12px; color: #8790a5; }
+.acting .btn.ghost { color: var(--sidebar-ink); border-color: #2f3b5a; justify-self: start; }
+.acting .btn.ghost:hover { background: #1f2a45; }
+.signed-who { display: block; padding: 9px 0; color: var(--ink-2); font-weight: 400; }
+.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--paper); }
+.signin-card { width: 100%; max-width: 400px; display: grid; gap: 14px; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); padding: 32px 28px; box-shadow: var(--shadow); }
+.signin-card h1 { margin: 0; }
+.signin-msg { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--brass-soft); color: var(--ink); }
+.signin-switch, .signin-note { margin: 0; font-size: 13px; }
 .sidebar-note { font-family: var(--serif); font-style: italic; color: #8790a5; margin: 0; font-size: 13px; }
 
 .main { padding: 36px 44px 80px; max-width: 1400px; width: 100%; outline: none; }

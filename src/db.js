@@ -8,8 +8,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync } from 'node:fs';
 
 // Version 4 is the first Postgres schema. Versions 1 to 3 were SQLite and only ever held demo
-// or reference data, which the seed recreates.
-export const SCHEMA_VERSION = 4;
+// or reference data, which the seed recreates. Version 5 adds sign-in: team_members.is_admin and
+// team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in).
+export const SCHEMA_VERSION = 5;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -186,6 +187,12 @@ CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to, done, due_da
 CREATE INDEX IF NOT EXISTS idx_contacts_stakeholder ON contacts(stakeholder_id);
 CREATE INDEX IF NOT EXISTS idx_checkins_member ON checkins(team_member_id, checkin_date);
 CREATE INDEX IF NOT EXISTS idx_stakeholders_jurisdiction ON stakeholders(jurisdiction_id);
+
+-- Version 5: sign-in. Written as additive, idempotent changes so a version 4 database upgrades in place.
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS is_admin INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS auth_sub TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_team_auth_sub ON team_members(auth_sub);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_team_email_ci ON team_members(lower(email));
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.

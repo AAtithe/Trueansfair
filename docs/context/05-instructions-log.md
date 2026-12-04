@@ -21,3 +21,4 @@ What the founder asked for, in order. Key words quoted.
 17. Neon set up inside Vercel, "as a linked project inside the vercel free section neon-charcoal-ocean". Asked to test the live site again.
 18. "do the migration to Neon now".
 19. "merge it into production and test live".
+20. "add sign-in with Neon Auth now".

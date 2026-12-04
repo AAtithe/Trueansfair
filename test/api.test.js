@@ -1,6 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb, migrate, numbered, SCHEMA_VERSION } from '../src/db.js';
+import { openDb, migrate, numbered, SCHEMA_VERSION, MIN_UPGRADABLE } from '../src/db.js';
 import { makeHandler } from '../src/server.js';
 import { createApi, parseCsv } from '../src/api.js';
 import { engagementScore, governanceWeight } from '../src/domain.js';
@@ -198,7 +198,7 @@ test('migration records the schema version and is safe to run twice', async () =
 test('refuses a database at an older or newer schema version, and drops nothing', async () => {
   const other = await openDb({ memory: true });
   await other.query('INSERT INTO team_members (name) VALUES (?)', ['Keep me']);
-  await other.query('UPDATE schema_meta SET version = ?', [SCHEMA_VERSION - 1]);
+  await other.query('UPDATE schema_meta SET version = ?', [MIN_UPGRADABLE - 1]);
   await assert.rejects(migrate(other), /Back it up/);
   await other.query('UPDATE schema_meta SET version = ?', [SCHEMA_VERSION + 1]);
   await assert.rejects(migrate(other), /newer than this build/);
@@ -220,7 +220,7 @@ test('a failed write inside a transaction leaves nothing behind', async () => {
 });
 
 test('HTTP handler serves health, the API and the app shell', async () => {
-  const handler = makeHandler(db);
+  const handler = makeHandler(db, { auth: { enabled: false } });
   const request = (path) => new Promise((resolve) => {
     const res = { status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h; }, end(b) { this.body = b ? String(b) : ''; resolve(this); } };
     handler({ url: path, method: 'GET', headers: {} }, res);

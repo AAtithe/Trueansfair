@@ -2,6 +2,17 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (sign-in)
+
+- Neon Auth, already provisioned with the database, over a separate provider. Why: no new vendor, users sit in the same Neon project, and no client library is needed.
+- Same-origin proxy (`/api/auth/*` to Neon Auth) rather than the browser calling Neon Auth directly. Why: a cross-site session cookie is blocked by Safari and increasingly by Chrome; a first-party cookie is not.
+- The API trusts only a signed token checked against Neon Auth's public keys, never a user id from the browser. Why: the verifier and legal controls are worthless if anyone can claim to be someone else.
+- Neon account does not equal access. Access needs a verified email that an admin has put on the team, bound to one Neon account on first sign-in. Why: Neon sign-up is open; without the binding, anyone who registers a teammate's address first walks in.
+- Email verification is required by the app, whatever the Neon setting. Why: an unverified email proves nothing about who is signing in.
+- First admin by first verified sign-in while no admin exists, not by an email in Vercel settings. Why: keeps the founder's address out of third-party configuration. The cost is a short window after deploy; the founder closes it by signing in first.
+- Admin-only actions are those that change who has access, move data in or out in bulk, delete records, or make a public claim (milestone done, regulator raised). Day-to-day logging stays open to every member.
+- Fail closed on Vercel: no Neon Auth configuration means no data, not open access.
+
 ## 4 December 2026 (hosting and database)
 
 - Host on Vercel with Neon Postgres, London region for both. Founder set up Neon inside Vercel. Chosen over SQLite on a persistent disk because Neon Auth is already provisioned, which gives named sign-in for the verifier and legal controls.

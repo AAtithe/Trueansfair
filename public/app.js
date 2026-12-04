@@ -34,11 +34,55 @@ const ago = (ts) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-const actingAs = () => Number(localStorage.getItem('actingAs')) || null;
+// With sign-in on, the signed-in member is who acts; the server ignores identity fields in the body.
+let SESSION = { auth: false, user: null };
+const actingAs = () => SESSION.user?.id ?? (Number(localStorage.getItem('actingAs')) || null);
+// A "who did this" field: a picker when sign-in is off, a plain statement when it is on.
+const whoField = (name, label, blank) => SESSION.user
+  ? html`<div class="field">${label}<span class="signed-who">${SESSION.user.name}</span></div>`
+  : html`<label class="field">${label}<select name="${name}">${memberOptions(actingAs(), blank)}</select></label>`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
 
+// ---------- sign-in (Neon Auth, through /api/auth on this app) ----------
+let TOKEN = null;
+
+async function authCall(path, body) {
+  const res = await fetch(`/api/auth/${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => null);
+  return { res, data };
+}
+
+// The session cookie lives with Neon Auth's session; the API wants its short-lived JWT.
+async function refreshToken() {
+  TOKEN = null;
+  const { res, data } = await authCall('get-session');
+  if (!res.ok || !data?.session) return null;
+  TOKEN = res.headers.get('set-auth-jwt') || null;
+  if (!TOKEN) {
+    const t = await authCall('token');
+    TOKEN = t.res.ok ? t.data?.token ?? null : null;
+  }
+  return TOKEN;
+}
+
+async function fetchWithAuth(path, opts = {}, retry = true) {
+  const headers = { ...(opts.headers ?? {}) };
+  if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && SESSION.auth && retry) {
+    if (await refreshToken()) return fetchWithAuth(path, opts, false);
+    showSignIn('Your session has ended. Sign in again.');
+  }
+  return res;
+}
+
 async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetchWithAuth(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -607,7 +651,7 @@ function stageForm(s, to) {
         <label class="field full">Evidence link<input name="evidence_url" type="url" required placeholder="Annual report note, letter, statement or minutes"></label>
         ${proof ? raw(html`<label class="field">Harm addressed<input name="harm_area" required placeholder="For example: river pollution"></label>
         <label class="field">Amount (GBP) <small>if stated</small><input name="amount" type="number" min="0" step="1"></label>`) : ''}
-        <label class="field">Checked by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>
+        ${SESSION.user ? raw(html`<div class="field">Checked by<span class="signed-who">You, ${SESSION.user.name}. You cannot check a stakeholder you own.</span></div>`) : raw(html`<label class="field">Checked by<select name="verified_by" required>${memberOptions(null, 'Choose')}</select></label>`)}
       </div>`;
   } else if (to === 'declined') {
     gate = html`<label class="field">Why did they decline or oppose?<textarea name="decline_reason" required></textarea></label>`;
@@ -630,7 +674,7 @@ function logForm(s) {
       <label class="field">With<select name="contact_id"><option value="">Organisation generally</option>${join(s.contacts, (c) => html`<option value="${c.id}">${c.name}${c.opted_out ? ' (opted out)' : ''}</option>`)}</select></label>
       <label class="field">Direction<select name="direction"><option value="outbound">We reached out</option><option value="inbound">They came to us</option></select></label>
       <label class="field">When<input name="occurred_at" type="datetime-local" value="${now}" required></label>
-      <label class="field">Logged by<select name="team_member_id">${memberOptions(actingAs())}</select></label>
+      ${whoField('team_member_id', 'Logged by')}
       <label class="field full">What happened<textarea name="summary" placeholder="What did they say, what moved, what is the objection?"></textarea></label>
       <label class="field">Next action <small>creates a follow-up</small><input name="next_action"></label>
       <label class="field">Due<input name="next_action_due" type="date"></label>
@@ -779,6 +823,7 @@ function memberForm(m) {
       <label class="field">Focus workstream<select name="focus_segment"><option value="">None</option>${optionsFrom(META.workstreams, m?.focus_segment, (v) => v.label)}</select></label>
       <label class="field">Weekly touch target<input name="weekly_target" type="number" min="0" value="${m?.weekly_target ?? 15}"></label>
       ${m ? raw(`<label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Active</label>`) : ''}
+      ${SESSION.auth ? raw(`<label class="check"><input type="checkbox" name="is_admin" ${m?.is_admin ? 'checked' : ''}> Admin <small class="muted">manages the team, imports, exports, closes milestones, raises regulators</small></label>`) : ''}
     </div>${raw(modalFoot('Save'))}`,
   async (data) => {
     if (m) await api(`/api/team/${m.id}`, { method: 'PATCH', body: data });
@@ -827,7 +872,7 @@ function checkinForm(m) {
     <div class="form-grid">
       ${scale('wellbeing', 'struggling', 'thriving')}${scale('workload', 'light', 'overloaded')}
       <label class="field">Date<input name="checkin_date" type="date" value="${today()}"></label>
-      <label class="field">Led by<select name="led_by">${memberOptions(actingAs(), 'Choose')}</select></label>
+      ${whoField('led_by', 'Led by', 'Choose')}
       <label class="field full">Wins<textarea name="wins" placeholder="What went well, and why"></textarea></label>
       <label class="field full">Blockers<textarea name="blockers"></textarea></label>
       <label class="field full">Support needed<textarea name="support_needed"></textarea></label>
@@ -908,10 +953,17 @@ async function importExport() {
       </div>
       <div class="card">
         <div class="card-head"><div><h2>Export</h2><p>Every stakeholder with stage, jurisdiction, assets and evidence of action.</p></div></div>
-        <a class="btn" href="/api/export/stakeholders.csv">Download CSV</a>
+        <button class="btn" id="run-export">Download CSV</button>
         <p class="muted" style="margin-top:16px">Contact details are not included in the export. Personal data stays in the system.</p>
       </div>
     </section>`;
+  $('#run-export').onclick = async () => {
+    const res = await fetchWithAuth('/api/export/stakeholders.csv');
+    if (!res.ok) return toast((await res.json().catch(() => ({}))).error || 'Export failed', true);
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: 'true-and-fair-stakeholders.csv' });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
   $('#file').onchange = async (e) => { const f = e.target.files[0]; if (f) $('#csv').value = await f.text(); };
   $('#run-import').onclick = async () => {
     try {
@@ -925,9 +977,121 @@ async function importExport() {
 // ---------- boot ----------
 async function loadTeam() {
   TEAM = await api('/api/team');
+  if (SESSION.user) return;
   const sel = $('#acting-as');
   if (!actingAs() && TEAM[0]) localStorage.setItem('actingAs', TEAM[0].id);
   sel.innerHTML = memberOptions(actingAs(), 'Choose yourself').__html;
+}
+
+// The sign-in screen: sign in, create an account, or enter the emailed verification code.
+let signinMode = 'in';
+let pending = null; // { email, password } kept in memory only, to sign in after verification
+
+function showSignIn(message = '', mode = signinMode) {
+  signinMode = mode;
+  TOKEN = null;
+  $('.shell').hidden = true;
+  const box = $('#signin');
+  box.hidden = false;
+  const title = { in: 'Sign in', up: 'Create your account', verify: 'Check your email' }[mode];
+  box.innerHTML = html`<form class="signin-card" id="signin-form" novalidate>
+      <div class="eyebrow">True and Fair campaign</div>
+      <h1>${title}</h1>
+      ${message ? raw(html`<p class="signin-msg">${message}</p>`) : ''}
+      ${mode === 'verify' ? raw(html`
+        <p class="muted">We sent a code to ${pending?.email ?? 'your email'}. It expires after 15 minutes.</p>
+        <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
+        <button class="btn" type="submit">Verify and sign in</button>
+        <button class="btn ghost" type="button" id="resend">Send a new code</button>`) : raw(html`
+        ${mode === 'up' ? raw('<label class="field">Name<input name="name" autocomplete="name" required></label>') : ''}
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="8" required></label>
+        <button class="btn" type="submit">${mode === 'up' ? 'Create account' : 'Sign in'}</button>`)}
+      <p class="signin-switch">${mode === 'in' ? raw('New to the team? <a href="#" data-mode="up">Create your account</a>') : raw('Already have an account? <a href="#" data-mode="in">Sign in</a>')}</p>
+      <p class="muted signin-note">Access is for the campaign team. An admin adds your email to the team first.</p>
+    </form>`;
+  box.querySelectorAll('[data-mode]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); showSignIn('', a.dataset.mode); }; });
+  $('#resend')?.addEventListener('click', async () => {
+    const { res, data } = await authCall('email-otp/send-verification-otp', { email: pending?.email, type: 'email-verification' });
+    showSignIn(res.ok ? 'A new code is on its way.' : data?.message || 'Could not send a code', 'verify');
+  });
+  $('#signin-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const button = e.target.querySelector('button[type=submit]');
+    button.disabled = true;
+    try { await signinStep(mode, f); } finally { button.disabled = false; }
+  };
+  box.querySelector('input')?.focus();
+}
+
+const needsVerification = (res, data) => res.status === 403 && /verif/i.test(`${data?.code} ${data?.message}`);
+
+async function signinStep(mode, f) {
+  if (mode === 'verify') {
+    const { res, data } = await authCall('email-otp/verify-email', { email: pending.email, otp: f.otp.trim() });
+    if (!res.ok) return showSignIn(data?.message || 'That code did not work', 'verify');
+    return passwordSignIn(pending.email, pending.password);
+  }
+  pending = { email: f.email.trim(), password: f.password };
+  if (mode === 'up') {
+    const { res, data } = await authCall('sign-up/email', { email: pending.email, password: pending.password, name: f.name.trim() });
+    if (!res.ok) return showSignIn(data?.message || 'Could not create the account', 'up');
+    if (!data?.user?.emailVerified) {
+      // With "Verify at sign-up" on, Neon Auth has already sent the code and returned no session.
+      // With it off, the account is live but unverified, and this app still requires verification.
+      if (data?.token) await authCall('email-otp/send-verification-otp', { email: pending.email, type: 'email-verification' });
+      return showSignIn('', 'verify');
+    }
+  }
+  return passwordSignIn(pending.email, pending.password);
+}
+
+async function passwordSignIn(email, password) {
+  const { res, data } = await authCall('sign-in/email', { email, password });
+  if (needsVerification(res, data)) {
+    await authCall('email-otp/send-verification-otp', { email, type: 'email-verification' });
+    return showSignIn('Verify your email to finish signing in.', 'verify');
+  }
+  if (!res.ok) return showSignIn(data?.message || 'Email or password not recognised', 'in');
+  pending = null;
+  await start();
+}
+
+async function signOut() {
+  await authCall('sign-out', {}).catch(() => {});
+  TOKEN = null;
+  SESSION.user = null;
+  showSignIn('Signed out.', 'in');
+}
+
+async function start() {
+  if (SESSION.auth) {
+    if (!(await refreshToken())) return showSignIn('', 'in');
+    const res = await fetchWithAuth('/api/session', {}, false);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && /verif/i.test(data.error ?? '')) {
+      const { data: s } = await authCall('get-session');
+      pending = { email: s?.user?.email, password: pending?.password };
+      await authCall('email-otp/send-verification-otp', { email: pending.email, type: 'email-verification' });
+      return showSignIn(data.error, 'verify');
+    }
+    if (!res.ok) {
+      await authCall('sign-out', {}).catch(() => {});
+      return showSignIn(data.error || 'Sign-in failed', 'in');
+    }
+    SESSION.user = data.user;
+    const box = $('.acting');
+    box.innerHTML = html`<span class="acting-label">Signed in as</span><strong>${data.user.name}</strong>
+      <span class="acting-sub">${data.user.is_admin ? 'Admin' : 'Team member'}</span>
+      <button class="btn ghost small" id="sign-out" type="button">Sign out</button>`;
+    $('#sign-out').onclick = signOut;
+  }
+  $('#signin').hidden = true;
+  $('.shell').hidden = false;
+  META = await api('/api/meta');
+  [JURIS] = await Promise.all([api('/api/jurisdictions'), loadTeam()]);
+  router();
 }
 
 view.addEventListener('click', (e) => {
@@ -935,12 +1099,11 @@ view.addEventListener('click', (e) => {
   const target = e.target.closest('[data-href]');
   if (target) location.hash = target.dataset.href;
 });
-$('#acting-as').addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
+$('#acting-as')?.addEventListener('change', (e) => { localStorage.setItem('actingAs', e.target.value); toast('Working as ' + (TEAM.find((m) => m.id === Number(e.target.value))?.name ?? 'nobody')); });
 window.addEventListener('hashchange', router);
 
-META = await api('/api/meta');
-[JURIS] = await Promise.all([api('/api/jurisdictions'), loadTeam()]);
-router();
+SESSION.auth = Boolean((await (await fetch('/api/health')).json().catch(() => ({}))).sign_in);
+await start();
 
 // ----- user evidence (paragraph 1.8) -----
 async function evidenceView() {

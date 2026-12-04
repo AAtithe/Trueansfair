@@ -7,6 +7,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { createApi, HttpError } from './api.js';
+import { createAuth, AuthError } from './auth.js';
 
 const PUBLIC = resolve(fileURLToPath(new URL('../public', import.meta.url)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
@@ -17,6 +18,17 @@ const SECURITY = {
   'X-Frame-Options': 'DENY',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
 };
+
+async function readRaw(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 64 * 1024) throw new HttpError(413, 'Request too large');
+    chunks.push(chunk);
+  }
+  return size ? Buffer.concat(chunks) : undefined;
+}
 
 async function readBody(req) {
   const chunks = [];
@@ -34,7 +46,12 @@ async function readBody(req) {
   }
 }
 
-export function makeHandler(db) {
+// Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
+const OPEN = new Set(['/api/health']);
+
+export function makeHandler(db, { auth = createAuth() } = {}) {
+  // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
+  const mustSignIn = Boolean(process.env.VERCEL) && !auth.enabled;
   // One database connection pool per running instance, opened on first use. A failed open is
   // retried on the next request rather than cached.
   let ready = null;
@@ -48,15 +65,23 @@ export function makeHandler(db) {
   return async function handler(req, res) {
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname.startsWith('/api/auth/')) {
+        if (!auth.enabled) throw new HttpError(404, 'Sign-in is not configured');
+        const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await readRaw(req);
+        return await auth.proxy(req, res, url.pathname.slice('/api/auth/'.length), url.search, body);
+      }
       if (url.pathname.startsWith('/api/')) {
         const { conn, api } = await connect();
         if (url.pathname === '/api/health') {
           await conn.query('SELECT 1');
           res.writeHead(200, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-          return res.end(JSON.stringify({ ok: true, database: conn.kind }));
+          return res.end(JSON.stringify({ ok: true, database: conn.kind, sign_in: auth.enabled }));
         }
+        if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
+        let user = null;
+        if (auth.enabled && !OPEN.has(url.pathname)) user = await api.identify(await auth.verify(req.headers.authorization));
         const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : undefined;
-        const out = await api(req.method, url.pathname, url.searchParams, body);
+        const out = await api(req.method, url.pathname, url.searchParams, body, user);
         if (out.status === 204) { res.writeHead(204, SECURITY); return res.end(); }
         if (out.raw !== undefined) {
           res.writeHead(out.status, { ...SECURITY, 'Content-Type': out.type, 'Cache-Control': 'no-store', ...out.headers });
@@ -74,7 +99,7 @@ export function makeHandler(db) {
       res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
       return res.end(req.method === 'HEAD' ? undefined : data);
     } catch (err) {
-      const status = err instanceof HttpError ? err.status : 500;
+      const status = err instanceof HttpError || err instanceof AuthError ? err.status : 500;
       if (status === 500) console.error(err);
       res.writeHead(status, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: status === 500 ? 'Something went wrong' : err.message }));

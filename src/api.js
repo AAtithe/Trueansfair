@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { NOW, TODAY, daysAgo, weekOf, isUniqueViolation } from './db.js';
 import {
   GOAL, WORKSTREAMS, SEGMENTS, STAGES, ALL_STAGES, STAGE_LABELS, SUPPORT_STAGES, STANCES, CHANNELS, OUTCOMES,
@@ -134,6 +135,14 @@ export function createApi(db) {
     return m;
   };
 
+  // With sign-in on, the signed-in member is who did it: identity fields in the body are ignored,
+  // so nobody can log work, move a stage or verify evidence in someone else's name.
+  // Per request, so concurrent requests on one instance never see each other's user.
+  const signedIn = new AsyncLocalStorage();
+  const me = () => signedIn.getStore() ?? null;
+  const actor = (id, field) => me() ?? member(id, field);
+  const adminOnly = () => { if (me() && !me().is_admin) fail('Only an admin can do that', 403); };
+
   const jurisdiction = async (id) => {
     if (id === null || id === undefined || id === '') return null;
     const j = await one('SELECT * FROM jurisdictions WHERE id = ?', toInt(id, 'jurisdiction'));
@@ -200,14 +209,16 @@ export function createApi(db) {
     active: b.active === undefined ? existing.active ?? 1 : bool(b.active),
   });
 
-  route('GET', '/api/team', () => all('SELECT * FROM team_members ORDER BY active DESC, name'));
+  route('GET', '/api/team', async () => (await all('SELECT * FROM team_members ORDER BY active DESC, name')).map(withoutSub));
 
   route('POST', '/api/team', async ({ body }) => {
+    adminOnly();
     const f = memberFields(body);
+    f.is_admin = bool(body.is_admin);
     try {
-      const id = await insert('INSERT INTO team_members (name,email,role,focus_segment,weekly_target,active) VALUES (?,?,?,?,?,?)',
-        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active);
-      return { status: 201, body: await one('SELECT * FROM team_members WHERE id = ?', id) };
+      const id = await insert('INSERT INTO team_members (name,email,role,focus_segment,weekly_target,active,is_admin) VALUES (?,?,?,?,?,?,?)',
+        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin);
+      return { status: 201, body: withoutSub(await one('SELECT * FROM team_members WHERE id = ?', id)) };
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
@@ -218,7 +229,7 @@ export function createApi(db) {
     const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
     return {
-      ...m,
+      ...withoutSub(m),
       checkins: await all(`SELECT c.*, l.name AS led_by_name FROM checkins c LEFT JOIN team_members l ON l.id = c.led_by
                       WHERE c.team_member_id = ? ORDER BY c.checkin_date DESC, c.id DESC`, m.id),
       weekly: await all(`SELECT ${weekOf('occurred_at')} AS week, COUNT(*) AS n
@@ -234,21 +245,26 @@ export function createApi(db) {
   route('PATCH', '/api/team/:id', async ({ params, body }) => {
     const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
+    adminOnly();
     const f = memberFields(body, m);
+    f.is_admin = body.is_admin === undefined ? m.is_admin : bool(body.is_admin);
+    if (me()?.id === m.id && (!f.is_admin || !f.active)) fail('You cannot remove your own admin rights or deactivate yourself; ask another admin');
+    // A changed email is a different person: the sign-in binding is cleared and rebinds on their first sign-in.
+    const sub = (f.email ?? '').toLowerCase() === (m.email ?? '').toLowerCase() ? m.auth_sub : null;
     try {
-      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=? WHERE id=?',
-        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, m.id);
+      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=? WHERE id=?',
+        f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, m.id);
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
     }
-    return one('SELECT * FROM team_members WHERE id = ?', m.id);
+    return withoutSub(await one('SELECT * FROM team_members WHERE id = ?', m.id));
   });
 
   route('POST', '/api/team/:id/checkins', async ({ params, body }) => {
     const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
     if (!m) fail('Team member not found', 404);
-    const led = await member(body.led_by, 'led_by');
+    const led = await actor(body.led_by, 'led_by');
     const id = await insert(`INSERT INTO checkins (team_member_id, led_by, checkin_date, wellbeing, workload, wins, blockers, support_needed, actions)
                    VALUES (?,?,?,?,?,?,?,?,?)`,
       m.id, led?.id ?? null, toDate(body.checkin_date, 'checkin_date') ?? new Date().toISOString().slice(0, 10),
@@ -400,6 +416,7 @@ export function createApi(db) {
     if (at >= legalIndex('counsel_instructed') && !f.counsel) fail('Name the counsel instructed');
     if (at >= legalIndex('opinion_final') && (!f.opinion_url || !f.conclusion)) fail('A final opinion needs a link to the opinion and its conclusion');
     if (at >= legalIndex('raised') && !['breach_arguable', 'breach_strong'].includes(f.conclusion)) fail('Only put a regulator on notice where counsel concludes a breach is arguable');
+    if (at >= legalIndex('raised') && f.status !== e.status) adminOnly();
     return f;
   };
 
@@ -465,6 +482,7 @@ export function createApi(db) {
   });
 
   route('DELETE', '/api/legal/:id', async ({ params }) => {
+    adminOnly();
     if (!(await one('SELECT id FROM legal_reviews WHERE id = ?', params.id))) fail('Legal review not found', 404);
     await run('DELETE FROM legal_reviews WHERE id = ?', params.id);
     return { status: 204 };
@@ -524,6 +542,7 @@ export function createApi(db) {
   route('GET', '/api/milestones', () => allMilestones());
 
   route('POST', '/api/milestones', async ({ body }) => {
+    adminOnly();
     const f = await milestoneFields(body);
     if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
     const id = await insert(`INSERT INTO milestones (sequence,title,workstream,description,status,target_date,owner_id,metric,target_value,evidence_url,completed_at)
@@ -538,6 +557,7 @@ export function createApi(db) {
     if (!m) fail('Milestone not found', 404);
     const f = await milestoneFields(body, m);
     if (f.status === 'done' && !f.evidence_url) fail('A milestone can only be marked done with an evidence link');
+    if (f.status === 'done' && m.status !== 'done') adminOnly();
     await run(`UPDATE milestones SET sequence=?, title=?, workstream=?, description=?, status=?, target_date=?, owner_id=?, metric=?, target_value=?,
                 evidence_url=?, completed_at=? WHERE id=?`,
       f.sequence, f.title, f.workstream, f.description, f.status, f.target_date, f.owner_id, f.metric, f.target_value, f.evidence_url,
@@ -600,7 +620,7 @@ export function createApi(db) {
 
   route('POST', '/api/stakeholders', async ({ body }) => {
     const f = await stakeholderFields(body);
-    const by = await member(body.changed_by, 'changed_by');
+    const by = await actor(body.changed_by, 'changed_by');
     return tx(async () => {
       const id = await insertStakeholder(f, by?.id, 'Added to campaign');
       return { status: 201, body: decorate(await getStakeholder(id), []) };
@@ -635,6 +655,7 @@ export function createApi(db) {
   });
 
   route('DELETE', '/api/stakeholders/:id', async ({ params }) => {
+    adminOnly();
     await getStakeholder(params.id);
     await run('DELETE FROM stakeholders WHERE id = ?', params.id);
     return { status: 204 };
@@ -644,7 +665,7 @@ export function createApi(db) {
     const s = await getStakeholder(params.id);
     const to = oneOf(body.to_stage, ALL_STAGES, 'to_stage');
     if (to === s.stage) fail('Stakeholder is already at that stage');
-    const by = await member(body.changed_by, 'changed_by');
+    const by = await actor(body.changed_by, 'changed_by');
     const u = { stage: to, decline_reason: null };
 
     if (to === 'declined') u.decline_reason = toText(body.decline_reason, 'decline_reason', { required: true });
@@ -659,7 +680,8 @@ export function createApi(db) {
       u.harm_area = toText(body.harm_area, 'harm_area', { max: 300 });
       u.amount = toNum(body.amount, 'amount');
       if (workstreamFor(s.segment) === 'proof' && !u.harm_area) fail('harm_area is required for a proof point');
-      const verifier = await member(body.verified_by, 'verified_by');
+      // The person recording "acted" is its verifier, so the owner cannot sign off their own claim.
+      const verifier = await actor(body.verified_by, 'verified_by');
       if (!verifier) fail('verified_by is required');
       if (verifier.id === s.owner_id) fail('Evidence needs a second pair of eyes: the verifier cannot be the relationship owner');
       u.verified_by = verifier.id;
@@ -736,7 +758,7 @@ export function createApi(db) {
     const channel = oneOf(body.channel, Object.keys(CHANNELS), 'channel');
     const outcome = oneOf(body.outcome, Object.keys(OUTCOMES), 'outcome');
     const direction = oneOf(body.direction, ['outbound', 'inbound'], 'direction', 'outbound');
-    const who = await member(body.team_member_id, 'team_member_id');
+    const who = await actor(body.team_member_id, 'team_member_id');
     let contact = null;
     if (body.contact_id) {
       contact = await one('SELECT * FROM contacts WHERE id = ? AND stakeholder_id = ?', toInt(body.contact_id, 'contact_id'), s.id);
@@ -795,7 +817,7 @@ export function createApi(db) {
   route('POST', '/api/tasks', async ({ body }) => {
     const sid = body.stakeholder_id ? (await getStakeholder(toInt(body.stakeholder_id, 'stakeholder_id'))).id : null;
     const assigned = (await member(body.assigned_to, 'assigned_to'))?.id ?? null;
-    const created = (await member(body.created_by, 'created_by'))?.id ?? null;
+    const created = (await actor(body.created_by, 'created_by'))?.id ?? null;
     const id = await insert('INSERT INTO tasks (stakeholder_id, assigned_to, created_by, title, due_date) VALUES (?,?,?,?,?)',
       sid, assigned, created, toText(body.title, 'title', { required: true, max: 300 }), toDate(body.due_date, 'due_date'));
     return { status: 201, body: await one('SELECT * FROM tasks WHERE id = ?', id) };
@@ -921,6 +943,7 @@ export function createApi(db) {
 
   // ----- import / export -----
   route('POST', '/api/import/stakeholders', async ({ body }) => {
+    adminOnly();
     const rows = parseCsv(toText(body.csv, 'csv', { required: true, max: 5_000_000 }));
     if (rows.length < 2) fail('CSV needs a header row and at least one data row');
     const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
@@ -957,6 +980,7 @@ export function createApi(db) {
   });
 
   route('GET', '/api/export/stakeholders.csv', async () => {
+    adminOnly();
     const rows = await all(`SELECT s.id, s.name, s.kind, s.segment, j.name AS jurisdiction, s.influence, s.stance, s.stage, m.name AS owner, s.aum_bn,
                              s.action_type, s.action_date, s.action_summary, s.harm_area, s.amount, s.evidence_url,
                              v.name AS verified_by, s.verified_at, s.decline_reason
@@ -970,7 +994,11 @@ export function createApi(db) {
   });
 
   // ----- dispatcher -----
-  return async function handle(method, pathname, query, body) {
+  // Who is signed in. Called by the server once a token is verified; null claims means sign-in is off.
+  route('GET', '/api/session', () => ({ auth: Boolean(me()), user: me() && publicMember(me()) }));
+
+  const handle = (method, pathname, query, body, user = null) => signedIn.run(user, () => dispatch(method, pathname, query, body));
+  async function dispatch(method, pathname, query, body) {
     for (const r of routes) {
       if (r.method !== method) continue;
       const m = pathname.match(r.re);
@@ -981,5 +1009,53 @@ export function createApi(db) {
       return { status: 200, body: out };
     }
     throw new HttpError(404, 'Not found');
+  }
+
+  // Map verified token claims to a team member. Access needs a verified email that an admin has put
+  // on the team. The first sign-in binds the member to that Neon Auth user (auth_sub); after that a
+  // different account with the same email is refused. While no active admin exists (a new database,
+  // or one upgraded from version 4), the first verified sign-in becomes admin: sign in straight after
+  // deploying so that is you.
+  // The token says whether the email is verified. If a token ever arrives without that claim, fall
+  // back to Neon Auth's own user table, which lives in this database (schema neon_auth).
+  const emailVerified = async (claims) => {
+    const claim = claims.emailVerified ?? claims.email_verified;
+    if (claim !== undefined) return claim === true;
+    try {
+      return (await one('SELECT "emailVerified" AS v FROM neon_auth."user" WHERE id::text = ?', String(claims.sub)))?.v === true;
+    } catch {
+      return false;
+    }
   };
+
+  handle.identify = async (claims) => {
+    const sub = String(claims.sub);
+    const fast = await one('SELECT * FROM team_members WHERE auth_sub = ?', sub);
+    if (fast) {
+      if (!fast.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      return fast;
+    }
+    const email = String(claims.email ?? '').trim().toLowerCase();
+    if (!email) fail('Your account has no email address', 403);
+    if (!(await emailVerified(claims))) fail('Verify your email address before signing in', 403);
+    return tx(async () => {
+      await run('SELECT pg_advisory_xact_lock(7340222)');
+      const hasAdmin = (await one('SELECT COUNT(*) AS n FROM team_members WHERE is_admin = 1 AND active = 1')).n > 0;
+      let m = await one('SELECT * FROM team_members WHERE lower(email) = ?', email);
+      if (m?.auth_sub && m.auth_sub !== sub) fail('This email is already linked to another sign-in. Ask an admin.', 403);
+      if (!m) {
+        if (hasAdmin) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
+        const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
+        const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub) VALUES (?,?,?,1,?)', name, email, 'Admin', sub);
+        return one('SELECT * FROM team_members WHERE id = ?', id);
+      }
+      if (!m.active) fail('Your team membership is inactive. Ask an admin.', 403);
+      await run('UPDATE team_members SET auth_sub = ?, is_admin = ? WHERE id = ?', sub, hasAdmin ? m.is_admin : 1, m.id);
+      return one('SELECT * FROM team_members WHERE id = ?', m.id);
+    });
+  };
+  return handle;
 }
+
+const withoutSub = ({ auth_sub, ...m }) => ({ ...m, signed_in: auth_sub ? 1 : 0 });
+const publicMember = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, is_admin: m.is_admin });
