@@ -4,9 +4,14 @@
 
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work.
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
-- The first five anchor asset owners, and existing relationships into the GISD Alliance and other networks.
-- Funding or research partner for a survey across IOSCO members.
+- The first five anchor asset owners: none yet. Build a long list of 30 (open task).
+- Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
+
+## Resolved
+
+- Route into GISD: UN DESA hosts the Alliance and sits on the steering group (4 December 2026).
+- First survey: funded by two campaign funders, run by Ipsos. Ipsos continues as research partner (4 December 2026).
 
 ## To verify
 

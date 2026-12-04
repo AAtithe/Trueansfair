@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (later)
+
+- Ipsos remains the research partner for any rerun or expansion, whoever commissions it. Why: continuity of method makes every new wave comparable with the first.
+- Fallback route: if regulators do not pick up the survey, expand it country by country with Ipsos, self-funded by countries or partners. Run a second wave in parallel now rather than waiting, because new country data strengthens the ask and the fallback is already moving if the answer is no. Decision point 31 December 2027.
+- GISD Alliance is approached through UN DESA, which sits on the steering group, before any cold approach to members.
+- With no anchor asset owners, the first job is a ranked long list of 30, not outreach.
+
 ## 4 December 2026
 
 - The headline ask is the survey request, not the paragraph 1.3 amendment. Why: asking for evidence is a low-cost yes for investors anxious about transition; it builds the signatory base; it targets the Board's own paragraph 1.8 test. Rules out leading investor conversations with the full amendment.

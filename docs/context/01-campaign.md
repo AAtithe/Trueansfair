@@ -35,12 +35,16 @@ Why it works:
 
 Who commissions: the IFRS Foundation (it owns paragraph 1.8). IOSCO supplies reach to every member. The Financial Stability Board is a supporter, not the commissioner; its remit is stability, and a third commissioner blurs the ask.
 
+Position on 4 December 2026: no anchor asset owners yet. UN DESA, which hosts the GISD Alliance, sits on the campaign steering group. The first survey was funded by two of the campaign's funders and run by Ipsos; Ipsos stays the research partner.
+
 Plan:
-1. Anchor five asset owners privately: three regions or more, at least one in a Monitoring Board jurisdiction.
+1. Find the anchor five from zero: long list of 30 asset owners, ranked by fit and access, work the top ten. Five across three regions or more, at least one in a Monitoring Board jurisdiction. Sign privately first.
+1a. Open GISD through UN DESA: introductions to member chief executives and a slot at an Alliance meeting. The warmest route the campaign has.
 2. Networks as multipliers: UN DESA GISD Alliance (chief executives), PRI and ICGN (stewardship), IIGCC, AIGCC, Ceres (regional), CFA Institute and the Corporate Reporting Users' Forum (the IASB already treats them as the user voice), UNEP FI. One sponsor and one signing moment per network.
 3. Country by country: own figures in the eight survey countries; "your users were not asked" in Monitoring Board countries without data.
 4. Publish named signatories and assets weekly.
 5. Remove excuses: open method, questionnaire and data; line up funding or a research partner.
+5a. Fallback, run in parallel: if the IFRS Foundation and IOSCO will not commission it, add countries ourselves with Ipsos, funded by countries or partners. Start a second wave of three countries now (target September 2027). Decision point 31 December 2027: regulators commit, or self-funded expansion becomes the main route.
 6. Land twice: before the Request for Information is drafted (so a user-needs question goes in), then in every consultation response.
 
 Targets: 25 signatories and $2,000bn by 31 March 2027. IFRS Foundation commits to the survey by June 2028.

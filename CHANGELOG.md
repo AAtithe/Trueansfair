@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.6.1 (4 December 2026): fallback route and GISD access
+
+- Two milestones: a second Ipsos wave of three self-funded countries by September 2027, and a decision point on 31 December 2027 (regulators commit, or self-funded expansion becomes the main route). Milestones now 19.
+- GISD Alliance entry notes the warm route through UN DESA on the steering group.
+- Survey campaign plan: anchor five from zero, GISD through UN DESA, Ipsos as the proven instrument, expand anyway.
+- Context files updated with the funding, Ipsos and fallback decisions.
+
 ## 0.6.0 (4 December 2026): survey request becomes the headline ask
 
 - Added the survey request: institutional investors sign a request for the IFRS Foundation, with IOSCO, to survey primary users across every IOSCO member jurisdiction. New action type, two metrics (signatories, assets), `/api/survey-request`, and a panel on the Survey and evidence screen.
