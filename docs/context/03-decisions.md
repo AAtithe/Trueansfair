@@ -2,6 +2,13 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 4 December 2026 (anchor list)
+
+- Anchor long list is tiered before it is scored: current GISD asset owners first, former GISD asset owners second, because access through UN DESA outweighs fit on paper. Founder's instruction.
+- ABP is the target, not APG: APG holds the GISD seat but manages ABP's money; only the asset owner can sign as one.
+- Allianz and Aviva count as asset owners (insurance balance sheets) and also feed the insurer workstream.
+- Score = 2 x fit + access + jurisdiction weight. Fit counts double because a signature from an owner with no public stance on externalities will not persuade the IASB.
+
 ## 4 December 2026 (later)
 
 - Ipsos remains the research partner for any rerun or expansion, whoever commissions it. Why: continuity of method makes every new wave comparable with the first.

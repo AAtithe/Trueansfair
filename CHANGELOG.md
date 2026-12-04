@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.7.0 (4 December 2026, in progress): anchor long list
+
+- Ranked long list of asset owners on the Survey and evidence screen (`public/anchors.js`), linked to live CRM stages.
+- Tiering: current GISD Alliance asset owners first (CalPERS, AP4, Allianz, Aviva, ABP via APG), then former GISD asset owners (GPIF, CDPQ, Aware Super, AP7), then the rest by score.
+- Scores (2 x fit + access + jurisdiction weight) are provisional until research on assets and public positions is complete.
+
 ## 0.6.1 (4 December 2026): fallback route and GISD access
 
 - Two milestones: a second Ipsos wave of three self-funded countries by September 2027, and a decision point on 31 December 2027 (regulators commit, or self-funded expansion becomes the main route). Milestones now 19.

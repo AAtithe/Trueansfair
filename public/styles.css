@@ -451,3 +451,10 @@ dialog::backdrop { background: rgba(15, 21, 36, .55); backdrop-filter: blur(2px)
 .ask-card { border-left: 4px solid var(--accent); }
 .ask-text { margin: 0; font-family: var(--serif); font-size: 21px; line-height: 1.35; color: var(--ink); }
 .ask-card h3 { font-family: var(--serif); font-size: 16px; margin: 0 0 10px; }
+
+/* ----- anchor long list ----- */
+.anchors td.why { font-size: 12.5px; color: var(--ink-2); max-width: 420px; line-height: 1.45; }
+.anchors td.why a { color: var(--accent); }
+.anchors .caution { color: var(--harm); margin-top: 4px; }
+.anchors tr.tier-1 td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.anchors tr.tier-2 td:first-child { box-shadow: inset 3px 0 0 var(--brass); }

@@ -1,5 +1,6 @@
 // True and Fair CRM front end. No build step, no framework.
 import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from './playbook.js';
+import { ANCHORS } from './anchors.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
@@ -977,6 +978,7 @@ async function evidenceView() {
           <p class="reference">${C.bodies}</p></div>
       </div>
     </section>
+    ${anchorTable(R)}
     <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${join(S.headlines, (h, i) => html`<div class="kpi ${i === 1 ? 'harm' : 'accent'}"><div class="label">${h.t}</div><div class="value">${h.n}</div><div class="sub">${h.s}</div></div>`)}</section>
     <section class="grid g-2" style="margin-bottom:24px">
       <div class="card"><div class="card-head"><div><h2>What investors expect from their investment</h2><p>${S.investors.toLocaleString('en-GB')} investors, one answer each. Paragraph 1.3 allows only the first.</p></div></div>
@@ -1057,4 +1059,30 @@ function legalForm(l) {
     toast('Saved');
     router();
   });
+}
+
+// ----- anchor long list (ranked asset owners for the survey request) -----
+function anchorTable(R) {
+  const A = ANCHORS;
+  const crm = new Map([...R.signatories, ...R.pipeline].map((x) => [x.name, x]));
+  const ranked = A.list.map((a) => ({ ...a, score: 2 * a.fit + a.access + a.weight }))
+    .sort((a, b) => a.tier - b.tier || b.score - a.score || (b.aum_bn ?? 0) - (a.aum_bn ?? 0));
+  const tierLabel = (t) => A.tiers[t];
+  return html`<section class="card" style="margin-bottom:24px">
+    <div class="card-head"><div><div class="eyebrow">Finding the anchor five</div><h2>Long list: ${ranked.length} asset owners, ranked</h2><p>${A.method}</p></div></div>
+    <div class="table-wrap"><table class="anchors">
+      <thead><tr><th class="num">#</th><th>Asset owner</th><th>Tier</th><th class="num">Assets</th><th class="num" title="Fit, scored 1 to 5, counts double">Fit</th><th class="num" title="Access, 1 to 5">Access</th><th class="num" title="Jurisdiction weight, 1 to 5">Weight</th><th class="num">Score</th><th>Why them</th><th>Stage</th></tr></thead>
+      <tbody>${join(ranked, (a, i) => {
+        const c = crm.get(a.name);
+        return html`<tr class="tier-${a.tier}">
+          <td class="num">${i + 1}</td>
+          <td><div class="cell-title">${c ? raw(html`<a href="#/stakeholders/${c.id}">${a.name}</a>`) : a.name}</div><div class="cell-sub">${a.country}, ${a.type}</div></td>
+          <td><span class="chip ${a.tier === 1 ? 'stage acted' : a.tier === 2 ? 'brass' : ''}">${tierLabel(a.tier)}</span></td>
+          <td class="num">${a.aum_bn ? bn(a.aum_bn) : ''}</td>
+          <td class="num">${a.fit}</td><td class="num">${a.access}</td><td class="num">${a.weight}</td><td class="num"><span class="priority-pill">${a.score}</span></td>
+          <td class="why">${a.why}${a.source ? raw(html` <a href="${a.source}" target="_blank" rel="noopener noreferrer">Source</a>`) : ''}${a.caution ? raw(html`<div class="caution">${a.caution}</div>`) : ''}</td>
+          <td>${c ? stageChip(c.stage) : raw('<span class="muted">Not in CRM</span>')}</td></tr>`;
+      })}</tbody></table></div>
+    <p class="reference">${A.caveat}</p>
+  </section>`;
 }

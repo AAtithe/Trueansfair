@@ -44,6 +44,14 @@ Report: https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-
 - Government as a primary user (Table 4.29): 63% yes; India 83%; UK and USA 53%.
 - Limits: online, eight countries, not designed to represent all investors. The report itself asks the IFRS Foundation to launch a broader survey.
 
+## GISD Alliance
+
+- Current members (https://www.gisdalliance.org/GISDmembers, read 4 December 2026, undated; 29 entries). Asset owners: CalPERS, AP4 (Swedish Investors for Sustainable Development seat), Allianz, Aviva; APG Asset Management (manager for ABP); PAL Pensions (Nigerian administrator). Co-chairs: Sintesa and Standard Chartered.
+- 2020 members no longer listed include GPIF, CDPQ, First State Super (now Aware Super), AP7 (then holding the Swedish seat), UBS, ICBC.
+- 2020 report "Renewed, Recharged and Reinforced" recommends the G20 "call on the International Accounting Standards Board (IASB) and the Financial Accounting Standards Board (FASB) to integrate material sustainability disclosures into their respective accounting standards", and commits to "advancing internalization of key externalities". https://www.gisdalliance.org/sites/default/files/2020-09/Renewed,%20Recharged%20and%20Reinforced%20(GISD%202020)_vF.pdf
+- 2021 "GISD Recommendations on SDG-related Disclosure" calls on the ISSB and proposes disclosure of negative impacts on the SDGs. https://www.gisdalliance.org/sites/default/files/2021-10/GISD%20Recommendations%20on%20SDG-related%20Disclosure%20Final.pdf
+- No GISD publication on IFRS, ISSB or the cost of harm found after 2021 (search partial; UN pages returned 403).
+
 ## IASB process and dates
 
 - Agenda consultation every five years, minimum 120 days. Fourth consultation: joint IASB and ISSB Request for Information in 2027, concluding 2028; month not announced. Planning date Q2 2027 (inference from the five-year rule; last concluded July 2022). Sources in `public/playbook.js` and `docs/watch-log.md`.
