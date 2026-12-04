@@ -53,7 +53,7 @@ test('schema version 9 upgrades a version 4 database in place: sign-in, pending 
   assert.equal(SCHEMA_VERSION, 9);
   const old = await openDb({ memory: true });
   await old.query('INSERT INTO team_members (name, email) VALUES (?, ?)', ['Kept', 'k@example.com']);
-  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes; DROP TABLE monday_tombstones; DROP TABLE monday_links; DROP TABLE board_updates; DROP TABLE board_items; DROP TABLE board_groups; DROP TABLE boards');
+  await old.exec('ALTER TABLE team_members DROP COLUMN is_admin; ALTER TABLE team_members DROP COLUMN auth_sub; DROP TABLE notion_pages; DROP TABLE notion_links; DROP TABLE inbound_messages; DROP TABLE outreach_messages; DROP TABLE documents; DROP TABLE mail_mailboxes; DROP TABLE board_updates; DROP TABLE board_items; DROP TABLE board_groups; DROP TABLE boards');
   await old.query('UPDATE schema_meta SET version = 4');
   await migrate(old);
   const [m] = await old.query('SELECT name, is_admin, auth_sub FROM team_members');
@@ -63,7 +63,6 @@ test('schema version 9 upgrades a version 4 database in place: sign-in, pending 
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM inbound_messages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM notion_pages'))[0].n, 0);
   assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM board_items'))[0].n, 0);
-  assert.equal((await old.query('SELECT COUNT(*)::int AS n FROM monday_links'))[0].n, 0);
   await old.close();
 });
 

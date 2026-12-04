@@ -2,17 +2,18 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.14.0 (4 December 2026): Projects, Monday-style boards, mirrored to monday.com
+## 0.14.0 (4 December 2026): Projects, Monday-style boards in the CRM
 
 - New Projects screen. Boards made of coloured groups and items, each item with owner, status (Not started, Working on it, Stuck, Done), priority (Low to Critical), start and due dates, a linked stakeholder, notes and an update thread. Edit in place in the main table; type in "+ Add item" to add.
 - Four views of every board: Main table, Kanban (drag cards between statuses), Timeline (bars by group, today marked) and Dashboard (status counts, progress by group, workload by owner, overdue and stuck).
-- My work: every open item assigned to you across all boards, on the Projects screen.
+- Projects home: My work (every open item assigned to you across boards) and totals across all boards.
+- Works with the CRM: an item linked to a stakeholder shows on that stakeholder's page under Project items, and "Add to a board" on the stakeholder page creates a linked item.
 - Templates: a blank board (This week, Next, Done) or the survey request campaign plan, built from the eight plan steps in the playbook with no owners, dates or statuses invented.
-- Status changes write an entry to the item's updates, including changes that arrive from monday.com.
-- monday.com mirror. Each member links their own monday.com with a personal API token, checked with monday.com and never returned. Any board can be mirrored: the CRM creates a monday.com board (or attaches an existing one by link), adds Status, Owner, Priority, Start, Due and Notes columns, and keeps items and groups in step both ways. Owners match on email address. Opening a mirrored board pulls changes in; edits are sent a few seconds later; Sync now forces it. Deleting here archives there; deleting there removes it here unless it changed here since. When both sides changed an item, the later change wins.
-- Archiving a board is admin only. Stopping the mirror leaves both boards as they are.
-- The assistant can read boards and add or update items and post updates. It cannot delete, archive, mirror or sync.
-- Schema version 9: `boards`, `board_groups`, `board_items`, `board_updates`, `monday_links`, `monday_tombstones`. Version 4 to 8 databases upgrade in place.
+- Status changes write an entry to the item's updates.
+- Everything lives in the CRM database. No outside service: a monday.com mirror was built and then removed on the founder's instruction before release.
+- Archiving a board is admin only.
+- The assistant can read boards and add or update items and post updates. It cannot delete items or archive boards.
+- Schema version 9: `boards`, `board_groups`, `board_items`, `board_updates`. Version 4 to 8 databases upgrade in place.
 
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
 

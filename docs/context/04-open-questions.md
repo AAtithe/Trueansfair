@@ -17,8 +17,7 @@
 - Tier 3: whether an LGPS pool can sign for its partner funds; FRR executive board on the official page; whether NZ Super's chief executive is stepping down; CalSTRS letters to the IFRS Foundation (2020, 2021, 2023); Adam Matthews still at the Church of England Pensions Board; Railpen's CIO.
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
-- Projects: confirm "a Monday-style app thing that copies alongside" means a two-way mirror to the team's monday.com account (built), and not a separate mobile app. Who "they" are, and whether the team already has a monday.com account and which boards to attach.
-- monday.com: the mirror is tested against a stand-in, not a live account. First live use should be on a test board; check status labels, the people column and the deleted starter group behave as expected. No API-Version header is sent, so monday.com's current default version applies.
+- Projects: "copies alongside and works with it together" read as linking board items to CRM records (stakeholders done). Confirm whether items should also link to follow-ups, outreach messages or milestones.
 - The rest of an earlier cut-off message: "Does undermine the principle of".
 
 ## Go live (from 4 December 2026)

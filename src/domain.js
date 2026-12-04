@@ -268,8 +268,8 @@ export function followUpDraft(step, { subject, recipient, organisation, lines = 
   };
 }
 
-// Projects: Monday-style work boards. Status and priority labels match monday.com's defaults, so a
-// board mirrored to monday.com carries the same words both ways.
+// Projects: Monday-style work boards held in the CRM. Status and priority labels follow Monday's
+// familiar defaults so the team reads them without training.
 export const BOARD_STATUS = { not_started: 'Not started', working_on_it: 'Working on it', stuck: 'Stuck', done: 'Done' };
 export const BOARD_PRIORITY = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
 export const GROUP_COLOURS = ['blue', 'green', 'purple', 'orange', 'red', 'teal', 'brass', 'grey'];

@@ -89,7 +89,7 @@ export async function snapshot(db, user) {
 // ----- CRM access rules -----
 // Reads: any GET except exports, the session, individual team records (they carry check-ins) and the
 // mail service endpoints (a GET on the cron route runs a mailbox sweep).
-const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/, /^\/api\/mail\//, /^\/api\/monday/];
+const READ_BLOCK = [/^\/api\/export\//, /^\/api\/session$/, /^\/api\/team\/\d+/, /^\/api\/mail\//];
 // Writes: recording and drafting. Deletes, sending (send, send-now, inbox replies), documents, team,
 // import, legal and milestones stay with people.
 const WRITES = [
@@ -128,7 +128,7 @@ export function checkWrite(method, path, body) {
 const TOOLS = [
   {
     name: 'crm_read',
-    description: 'Read CRM data with a GET request to the app API. Useful paths: /api/dashboard, /api/stakeholders (query: q, segment, stage, workstream), /api/stakeholders/{id} (with contacts, activities, history), /api/activities, /api/tasks (query: open=1), /api/outreach (query: status), /api/outreach/{id}, /api/jurisdictions, /api/jurisdictions/{id}, /api/survey-request, /api/legal, /api/milestones, /api/meta (allowed values for stages, segments, activity types, board statuses), /api/team, /api/boards (Projects boards), /api/boards/{id} (groups and items), /api/board-items/{id} (with its updates), /api/my-work.',
+    description: 'Read CRM data with a GET request to the app API. Useful paths: /api/dashboard, /api/stakeholders (query: q, segment, stage, workstream), /api/stakeholders/{id} (with contacts, activities, history), /api/activities, /api/tasks (query: open=1), /api/outreach (query: status), /api/outreach/{id}, /api/jurisdictions, /api/jurisdictions/{id}, /api/survey-request, /api/legal, /api/milestones, /api/meta (allowed values for stages, segments, activity types, board statuses), /api/team, /api/boards (Projects boards), /api/boards/{id} (groups and items), /api/board-items/{id} (with its updates), /api/board-items?stakeholder_id={id}, /api/my-work.',
     input_schema: { type: 'object', properties: { path: { type: 'string', description: 'API path with optional query string, e.g. /api/stakeholders?q=pension' } }, required: ['path'] },
   },
   {

@@ -2,18 +2,14 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
-## 4 December 2026 (Projects and monday.com)
+## 4 December 2026 (Projects, in the CRM only)
 
-- Founder: "Monday-style project management and a Monday-style app thing that copies alongside of it and works with it together". Read as two things: Monday-style boards inside the CRM, and a two-way mirror to the team's monday.com so either can be used. Inference, not confirmed; see open questions.
-- Boards live in the CRM, with monday.com as a mirror, not the other way round. Why: the CRM's controls, stakeholder links and assistant only work on data held here; the campaign keeps working if monday.com is not used.
-- Same pattern as Notion: each member links their own monday.com with a personal API token, entered in the app, never in Vercel. Writes on monday.com are made in the syncing member's name. Cost: the token sits in Neon, never returned by the API.
-- Personal API token, not a monday.com marketplace app with OAuth. Why: no app registration or review needed; it works today. OAuth can follow if the team grows.
-- Sync on open, after edits and on demand, not monday.com webhooks. Why: webhooks need a public open route with its own secret and challenge handling; polling at use is enough for a small team. What it rules out: a change made on monday.com shows here only when someone opens or syncs the board.
-- Conflict rule: changed on one side, that side wins; changed on both, the later change wins. Local changes are tracked by a revision counter, so two edits in the same second are not missed.
-- Deleted on monday.com removes the item here only if it is unchanged here since the last sync; otherwise it is sent back. Why: a deletion should not silently discard work done in the CRM.
-- Owners match on email address. Someone on monday.com who is not on the team leaves the CRM owner as it is; a CRM owner with no monday.com account leaves the monday.com person as it is.
+- Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and schema version 9 never shipped with it.
+- "Copies alongside and works with it together" is read as working with the CRM's own records: items link to stakeholders, and linked items show on the stakeholder's page, where they can also be created. Inference; see open questions.
+- Status and priority labels follow Monday's familiar defaults (Working on it, Stuck, Done; Low to Critical). Why: the team already reads them without training.
 - Templates build only from text already in the record (the playbook plan). Why: rule 4, never invent owners, dates or figures.
-- The assistant may add and update items, not delete, archive, mirror or sync. Why: the mirror writes to an external system in a member's name; that stays a human act.
+- Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
+- The assistant may add and update items and post updates, not delete items or archive boards.
 
 ## 4 December 2026 (release of assistant and Notion)
 
