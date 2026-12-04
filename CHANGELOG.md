@@ -4,6 +4,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 
 ## 0.11.0 (4 December 2026): messaging in and out of the app
 
+- Merged into `main` through PR #1, after a clean-install test run (42 pass) and a production smoke test.
+
 - Send now: a message marked ready goes from the signed-in member's own Microsoft 365 mailbox (Microsoft Graph). Follow-ups 1 and 2 go as replies on the original thread. On success the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted, carrying the address and attachments forward.
 - Each message has To, Cc and attachments. A message that says something is attached cannot be sent without one. Opted-out contacts are refused. A send is claimed first so it cannot go twice; a failure returns the message to ready with the reason.
 - Replies screen: replies are picked up from team inboxes daily, on demand, or within a minute with change notifications. Only campaign threads and known campaign addresses are kept. A real reply is logged as an inbound conversation and stops the follow-ups; out-of-office replies are marked automatic and change nothing. Each reply can be classified (interested moves to engaged, agreed to committed) and answered on the same thread.

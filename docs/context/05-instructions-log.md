@@ -37,3 +37,4 @@ What the founder asked for, in order. Key words quoted.
 33. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
 34. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.
 35. "allowing messaging in and direct from the app". Built through Microsoft 365; off until connected (`docs/mail-setup.md`).
+36. "raise PR, test, then merge when all passes". PR #1 (already open) updated to 0.11.0, tested from a clean install (42 pass) and against production, merged into `main` on 4 December 2026.
