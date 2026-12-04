@@ -73,3 +73,20 @@ Report: https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-
 
 - Jeremy Nicholls, The Accounting Paradox (Practical Inspiration Publishing); publication year unconfirmed (2025 or 2026).
 - IAS 37 Illustrative Example 2B: constructive obligation from published policy.
+
+## CalPERS (read 4 December 2026)
+
+- Letter to the SEC opposing full rescission of the 2024 climate disclosure rules, 28 July 2026, signed by Marcie Frost, Chief Executive Officer (https://www.sec.gov/comments/S7-2026-19/s7202619-979199-3062367.pdf). Read in full. About $600bn, nearly 2.4 million members. Quotes: rescission would shift "the financial burden directly onto investors"; inconsistent reporting "can weaken our ability to assess risk accurately, price it appropriately, and act as an informed steward consistent with our fiduciary duty"; "we strongly encourage voluntary adoption of ISSB standards by U.S. issuers". Contact named: Travis Antoniono, Investment Director, Sustainable Investments.
+
+## ABP and APG (checked 4 December 2026)
+
+- ABP, "Sustainable and responsible investment policy ABP", March 2024 (https://www.abp.nl/content/dam/abp/documenten/beleggen/abp-sustainable-responsible-investment-policy.pdf), page 5: "As a matter of principle, it is not right that companies are able to shift the negative consequences of their operations, such as greenhouse gas emissions, to the environment and society. In addition, companies that offload the negative impacts of their operations onto the environment and society stand a greater risk: legislation designed to protect the environment has the potential to hit these companies hard." Page 3: "universal owners"; "double materiality".
+- Ronald Wuijster left APG Asset Management on 1 March 2026 (https://assetmanagement.apg.nl/publications/ronald-wuijster-will-leave-apg-as-of-march-1-2026/); chief executive of Anthos Fund & Asset Management from 10 August 2026 (https://www.finews.com/news/english-news/72897-anthos-fund-asset-management-new-ceo-ronald-wuijster-cofra-group-zug-wealth-management-c-a).
+- Alineke van den Berge-Blindenbach, chief executive of APG Asset Management from 1 July 2026 (https://assetmanagement.apg.nl/publications/alineke-van-den-berge-blindenbach-appointed-chief-executive-officer-of-apg-asset-management/).
+- Harmen van Wijnen, chair of ABP's executive board, reappointed from early 2026 (https://www.europeanpensions.net/ep/ABP-reappoints-Harmen-van-Wijnen-and-Yolanda-Verdonk-as-executive-directors.php). Herman Bril, ABP executive director for investments from 1 January 2026; CIO of the UN Joint Staff Pension Fund 2016 to 2021 (https://www.europeanpensions.net/ep/ABP-appoints-Herman-Bril-and-Carla-van-der-Weerdt-Norder-as-directors.php). Secondary sources; confirm on abp.nl.
+
+## AP4 (read 4 December 2026)
+
+- Niklas Ekvall in post as chief executive: half-year report signed 28 August 2026; fund capital SEK 885.5bn at 30 June 2026 (https://www.ap4.se/globalassets/rapporter-och-innehav/2026/ap4-halvarsrapport_2026_se.pdf).
+- Sustainability Policy, adopted 11 December 2025 (https://www.ap4.se/globalassets/dokument/policyer/policyer-engelska/ap4-sustainability-policy-dec-2025.pdf). Page 5: "AP4 advocates for the development and production of qualitative sustainability data, and for transparent and suitable reporting on such from all pertinent parties." Page 5: "AP4 takes responsibility as an owner and investor by influencing companies, other investors and political decision-makers in a dialogue on sustainability issues." Page 6: companies to "identify and manage risks, opportunities and consequences ..." and "report on such to the public." Page 3: AP Funds Act, manage capital "in an exemplary way through responsible investments and responsible ownership".
+- Reported procurement breach and possible fine, February 2026 (https://www.realtid.se/bors-finans/ap4-riskerar-miljonboter-efter-upphandlingsbrott/). Outcome unknown.

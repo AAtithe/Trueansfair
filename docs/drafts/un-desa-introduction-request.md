@@ -1,6 +1,6 @@
 # Draft: introduction request to UN DESA (tier 1 GISD asset owners)
 
-Status: draft, 4 December 2026. Not sent. Replace the bracketed fields. Allianz and Aviva notes sharpened from research the same day.
+Status: draft, 4 December 2026. Not sent. Replace the bracketed fields. Allianz and Aviva notes sharpened from research the same day. ABP corrected the same day: Ronald Wuijster left APG on 1 March 2026, so the ABP note now goes to Harmen van Wijnen (see `docs/drafts/abp-notes.md`).
 
 Structure: a short covering email to our UN DESA steering group colleague, then a forwardable note per chief executive. The forwardable note lets UN DESA make a double opt-in introduction without writing anything itself.
 
@@ -21,7 +21,7 @@ The request asks for evidence, not for a change to any standard. It sits squarel
 Five Alliance members are asset owners, and their signatures would carry the most weight:
 
 - Marcie Frost, CalPERS
-- Ronald Wuijster, APG (on behalf of ABP)
+- Harmen van Wijnen, ABP (APG, its manager, holds the Alliance seat)
 - Niklas Ekvall, AP4
 - Oliver Bäte, Allianz
 - Amanda Blanc, Aviva
@@ -50,9 +50,9 @@ Each note is under 150 words, so it can be forwarded as it stands.
 
 CalPERS has shaped the IASB's thinking before: in 2015 it wrote to the Board on the Conceptual Framework itself. The campaign is asking the IFRS Foundation, with IOSCO, to survey what users of company accounts need across all IOSCO members. Its own survey of 5,633 investors in eight countries found that 70% want information on the cost of harm in company accounts. The objective in the Framework still rests on a 1973 American study group that said, in its own report, that users' needs "are not known with any degree of certainty". The ask is a signature on a request for evidence, not for a change to any standard. A 20-minute call with you or your chosen colleague would be welcome.
 
-### ABP, through APG: Ronald Wuijster
+### ABP: Harmen van Wijnen (through APG's Alliance seat)
 
-ABP has said that "it is not right that companies are able to shift the negative consequences of their operations ... to the environment and society". The campaign is asking the IFRS Foundation, with IOSCO, to find out whether users of company accounts agree, across every IOSCO member. Its survey of 5,633 investors in eight countries found 70% want the cost of harm in the accounts. The ask is for ABP to sign a short request for evidence, not for a change to any standard. A 20-minute call with you or a colleague at ABP would be welcome.
+ABP's policy says that "it is not right that companies are able to shift the negative consequences of their operations ... to the environment and society", and that companies which do so "stand a greater risk". The campaign is asking the IFRS Foundation, with IOSCO, to find out whether users of company accounts need that risk shown, across every IOSCO member. Its survey of 5,633 investors in eight countries found 70% want the cost of harm in the accounts. The ask is for ABP to sign a short request for evidence, not for a change to any standard. A 20-minute call with you or Herman Bril would be welcome.
 
 ### AP4: Niklas Ekvall
 

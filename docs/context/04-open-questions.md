@@ -6,6 +6,10 @@
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.
 - Allianz: check Thallinger's March 2025 LinkedIn post against the original before quoting.
+- Aviva: check Blanc's "for sure" fragment against the BBC Big Boss Interview (29 September 2026) and the "one in nine" figure against Aviva's release of 18 February 2026, before sending the Blanc note.
+- CalPERS: read the 2015 Conceptual Framework letter (the site refused automated download) and confirm whether the 31 December 2020 letter to the IFRS Foundation says the Framework "retains too much of a U.S.-focus".
+- ABP: confirm van Wijnen and Bril in post on abp.nl; who now represents APG on the GISD Alliance; whether the UN DESA contact knows Bril.
+- AP4: who runs the Swedish Investors for Sustainable Development seat on the GISD Alliance, and whether it reaches the other Swedish funds.
 - Quotes taken from search extracts (NYC, AustralianSuper, UniSuper): check against the page before use.
 - Second-wave funding: which countries or partners might self-fund an Ipsos wave, and Ipsos's per-country cost.
 - The rest of an earlier cut-off message: "Does undermine the principle of".

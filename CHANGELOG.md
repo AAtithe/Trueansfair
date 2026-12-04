@@ -14,6 +14,24 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Schema version 5: `team_members.is_admin` and `team_members.auth_sub`, and case-insensitive unique emails. Version 4 databases upgrade in place.
 - No new dependency: token checks use Node's own crypto.
 
+## 0.8.4 (4 December 2026): direct note to Ekvall
+
+- Draft in `docs/drafts/ap4-ekvall-note.md`: email and LinkedIn versions to Niklas Ekvall, AP4, built on AP4's Sustainability Policy of 11 December 2025 (read in full). Ekvall confirmed in post from the August 2026 half-year report. All five tier 1 notes now drafted.
+
+## 0.8.3 (4 December 2026): ABP notes and Wuijster correction
+
+- Ronald Wuijster left APG on 1 March 2026 and has led Anthos Fund & Asset Management since 10 August 2026. The UN DESA request named him for ABP; corrected to Harmen van Wijnen, chair of ABP's executive board.
+- Draft in `docs/drafts/abp-notes.md`: main note to van Wijnen (handover to Herman Bril, ABP investments) and a short advice note to Wuijster at Anthos.
+- ABP quote verified on page 5 of its March 2024 policy; anchor entry updated with the people now in post.
+
+## 0.8.2 (4 December 2026): direct note to Frost
+
+- Draft in `docs/drafts/calpers-frost-note.md`: email and LinkedIn versions to Marcie Frost, CalPERS, built on her own 28 July 2026 letter to the SEC (read in full). Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
+
+## 0.8.1 (4 December 2026): direct note to Blanc
+
+- Draft in `docs/drafts/aviva-blanc-note.md`: email and LinkedIn versions to Dame Amanda Blanc, Aviva plc, built on her September 2026 warning that new homes may become uninsurable. Sequenced behind the UN DESA introduction, with a direct send if none by 15 January 2027.
+
 ## 0.8.0 (4 December 2026): Postgres on Neon, deployable to Vercel
 
 - Data layer moved from SQLite (`node:sqlite`) to Postgres. Production uses Neon through `DATABASE_URL`; local runs and tests use PGlite, the Postgres engine running in-process, so tests exercise the production SQL dialect.
