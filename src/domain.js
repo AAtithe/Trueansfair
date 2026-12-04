@@ -225,9 +225,9 @@ export function jurisdictionPriority(j) {
 }
 
 // ---------- pending messages ----------
-export const MESSAGE_STATUS = { draft: 'Draft', ready: 'Ready to send', sent: 'Sent', cancelled: 'Cancelled' };
+export const MESSAGE_STATUS = { draft: 'Draft', ready: 'Ready to send', sending: 'Sending', sent: 'Sent', cancelled: 'Cancelled' };
 export const MESSAGE_KINDS = {
-  note: 'Note', introduction: 'Introduction request', advice: 'Advice request', follow_up: 'Follow-up', legal: 'Legal route', other: 'Other',
+  note: 'Note', introduction: 'Introduction request', advice: 'Advice request', follow_up: 'Follow-up', reply: 'Reply', legal: 'Legal route', other: 'Other',
 };
 export const MESSAGE_CHANNELS = ['email', 'letter', 'linkedin'];
 // Ten working days between contacts (docs/drafts/follow-ups.md).

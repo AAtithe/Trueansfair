@@ -3,6 +3,8 @@
 ## Needed from the founder
 
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
+- Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
 - Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
 - Confirm the investor targets (25 signatories, $2,000bn by 31 March 2027).
 - The first five anchor asset owners: none yet. Long list of 30 built (`06-anchor-list.md`); founder to raise access scores where relationships exist.

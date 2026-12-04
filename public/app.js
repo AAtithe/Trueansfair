@@ -215,6 +215,8 @@ const routes = [
   [/^\/activity$/, 'activity', activityLog],
   [/^\/outreach$/, 'outreach', outreachView],
   [/^\/outreach\/(\d+)$/, 'outreach', outreachDetail],
+  [/^\/inbox$/, 'inbox', inboxView],
+  [/^\/inbox\/(\d+)$/, 'inbox', inboxDetail],
   [/^\/tasks$/, 'tasks', tasks],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
@@ -760,7 +762,7 @@ async function tasks(params) {
 // Every drafted outbound message in one queue. The text lives in docs/drafts and is loaded at deploy;
 // edits made here are kept. Marking a message sent logs the engagement and drafts the next follow-up.
 const msgChip = (o) => {
-  const cls = { draft: '', ready: 'brass', sent: 'stage acted', cancelled: 'declined' }[o.status];
+  const cls = { draft: '', ready: 'brass', sending: 'harm', sent: 'stage acted', cancelled: 'declined' }[o.status];
   return html`<span class="chip ${cls}">${o.status_label}</span>${o.due ? raw(' <span class="chip harm">Due</span>') : ''}`;
 };
 const OUTREACH_TABS = [['due', 'Due now'], ['upcoming', 'Upcoming'], ['sent', 'Sent'], ['cancelled', 'Cancelled'], ['all', 'All']];
@@ -770,7 +772,7 @@ async function outreachView(params) {
   const { rows, summary, today: day } = await api('/api/outreach');
   const pick = {
     due: (r) => r.due, upcoming: (r) => ['draft', 'ready'].includes(r.status) && !r.due,
-    sent: (r) => r.status === 'sent', cancelled: (r) => r.status === 'cancelled', all: () => true,
+    sent: (r) => ['sent', 'sending'].includes(r.status), cancelled: (r) => r.status === 'cancelled', all: () => true,
   }[tab];
   const list = rows.filter(pick);
   if (tab === 'sent') list.sort((a, b) => (b.sent_at ?? '').localeCompare(a.sent_at ?? ''));
@@ -781,13 +783,13 @@ async function outreachView(params) {
     groups.get(key).push(r);
   }
   view.innerHTML = html`
-    ${raw(pageHead('Pending messages', 'Everything drafted and waiting to go', 'Each message is the draft in docs/drafts, loaded into the CRM. Fill the bracketed fields, mark it ready, send it from your own mailbox, then mark it sent here. Marking it sent logs the engagement, moves the stakeholder to contacted and drafts the next follow-up.', '<button class="btn" id="new-msg">New message</button>'))}
+    ${raw(pageHead('Pending messages', 'Everything drafted and waiting to go', 'Each message is the draft in docs/drafts, loaded into the CRM. Fill the bracketed fields and the address, mark it ready, then send it from here through your own mailbox (or send it elsewhere and mark it sent). Either way the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted.', '<button class="btn" id="new-msg">New message</button>'))}
     <section class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
       <div class="kpi ${summary.due ? 'harm' : ''}"><div class="label">Due now</div><div class="value">${summary.due}</div><div class="sub">Send date on or before ${fmtShort(day)}</div></div>
       <div class="kpi"><div class="label">Next 14 days</div><div class="value">${summary.next_14_days}</div><div class="sub">Not yet due</div></div>
       <div class="kpi accent"><div class="label">Ready to send</div><div class="value">${summary.ready}</div><div class="sub">Fields filled and checked</div></div>
       <div class="kpi"><div class="label">Pending</div><div class="value">${summary.pending}</div><div class="sub">${summary.with_placeholders} still have bracketed fields</div></div>
-      <div class="kpi"><div class="label">Sent</div><div class="value">${summary.sent}</div><div class="sub">${summary.follow_ups_pending} follow-ups drafted</div></div>
+      <div class="kpi ${summary.replies_new ? 'accent' : ''}"><div class="label">Sent</div><div class="value">${summary.sent}</div><div class="sub"><a href="#/inbox">${summary.replies_new} ${summary.replies_new === 1 ? 'reply' : 'replies'} to read</a></div></div>
     </section>
     <nav class="tabs">${join(OUTREACH_TABS, ([k, l]) => html`<a class="${k === tab ? 'active' : ''}" href="#/outreach?show=${k}">${l}</a>`)}</nav>
     ${groups.size ? join([...groups], ([g, items]) => html`<div class="card" style="margin-bottom:16px"><div class="card-head"><h2>${g}</h2><span class="num muted">${items.length}</span></div>
@@ -798,6 +800,8 @@ async function outreachView(params) {
         <td class="num ${r.placeholders.length ? '' : 'muted'}">${r.status === 'sent' ? fmtDate(r.sent_at) : r.placeholders.length || 'None'}</td></tr>`)}</tbody></table></div></div>`)
       : raw(`<div class="card"><p class="empty">${tab === 'due' ? 'Nothing due today. See Upcoming for what is next.' : 'Nothing here.'}</p></div>`)}`;
   $('#new-msg').onclick = () => outreachForm();
+  view.insertAdjacentHTML('beforeend', documentsCard(await api('/api/documents')).__html);
+  bindDocuments();
 }
 
 function outreachForm() {
@@ -820,22 +824,33 @@ function outreachForm() {
 }
 
 async function outreachDetail(_, id) {
-  const o = await api(`/api/outreach/${id}`);
+  const [o, docs] = await Promise.all([api(`/api/outreach/${id}`), api('/api/documents')]);
   const open = ['draft', 'ready'].includes(o.status);
   const text = `Subject: ${o.subject}\n\n${o.body}`;
+  const canApp = o.mail.enabled && o.channel === 'email';
+  const ro = open ? '' : 'readonly';
   view.innerHTML = html`
     ${raw(pageHead(`${o.kind_label}${o.tier ? `, tier ${o.tier}` : ''}${o.wave && o.wave !== `Tier ${o.tier}` ? `, ${o.wave}` : ''}`, o.recipient,
       `${o.organisation ?? ''}${o.send_from ? `. Send from ${fmtDate(o.send_from)}` : ''}. ${cap(o.channel)}.`,
       `<a class="btn ghost" href="#/outreach">All messages</a><button class="btn ghost" id="copy">Copy text</button>`))}
     <section class="grid g-main">
       <div class="card">
-        <div class="card-head"><div><h2>${o.subject}</h2><p>${msgChip(o)} ${o.edited ? raw('<span class="chip">Edited here</span>') : ''}</p></div></div>
+        <div class="card-head"><div><h2>${o.subject}</h2><p>${msgChip(o)} ${o.edited ? raw('<span class="chip">Edited here</span>') : ''} ${o.sent_via === 'app' ? raw(`<span class="chip">Sent from the app, ${esc(o.mailbox)}</span>`) : ''}</p></div></div>
         ${o.placeholders.length && open ? html`<p class="notice harm">Fill before sending: ${o.placeholders.join(', ')}</p>` : ''}
+        ${o.send_error && open ? html`<p class="notice harm">Last attempt failed: ${o.send_error}</p>` : ''}
+        ${o.status === 'sending' ? html`<p class="notice harm">This message was handed to Microsoft 365 but the CRM did not finish recording it. Check your Sent Items. If it went, use Mark sent below; nothing was logged yet.</p>` : ''}
+        ${o.in_reply_to ? html`<div class="quote"><div class="cell-sub">Replying to ${o.in_reply_to.from_name ?? o.in_reply_to.from_email}, ${fmtDate(o.in_reply_to.received_at)}</div><pre>${o.in_reply_to.body}</pre></div>` : ''}
         <form id="msg-form" class="form-grid">
-          <label class="field full">Subject<input name="subject" value="${o.subject}" ${open ? '' : 'readonly'}></label>
-          <label class="field full">Body<textarea name="body" rows="24" ${open ? '' : 'readonly'} style="font-family:inherit;line-height:1.5">${o.body}</textarea></label>
-          <label class="field">Recipient<input name="recipient" value="${o.recipient}" ${open ? '' : 'readonly'}></label>
-          <label class="field">Send from<input name="send_from" type="date" value="${o.send_from ?? ''}" ${open ? '' : 'readonly'}></label>
+          <label class="field">To <small>email address</small><input name="to_email" value="${o.to_email ?? ''}" ${ro} placeholder="name@fund.com"></label>
+          <label class="field">Cc<input name="cc_email" value="${o.cc_email ?? ''}" ${ro}></label>
+          <label class="field full">Subject<input name="subject" value="${o.subject}" ${ro}></label>
+          <label class="field full">Body<textarea name="body" rows="22" ${ro} style="font-family:inherit;line-height:1.5">${o.body}</textarea></label>
+          <fieldset class="field full attach"><legend>Attachments</legend>
+            ${docs.length ? join(docs, (d) => html`<label class="check"><input type="checkbox" name="att" value="${d.id}" ${o.attachment_ids.includes(d.id) ? 'checked' : ''} ${open ? '' : 'disabled'}> ${d.name} <span class="muted">${Math.max(1, Math.round(d.size / 1024))} KB</span></label>`)
+              : raw('<span class="muted">No files in the library yet. An admin adds them on the Pending messages screen.</span>')}
+          </fieldset>
+          <label class="field">Recipient name<input name="recipient" value="${o.recipient}" ${ro}></label>
+          <label class="field">Send from<input name="send_from" type="date" value="${o.send_from ?? ''}" ${ro}></label>
           <label class="field full">Notes<textarea name="notes" rows="3">${o.notes ?? ''}</textarea></label>
           <div class="field full actions" style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" value="save">Save</button>
@@ -847,29 +862,53 @@ async function outreachDetail(_, id) {
         </form>
       </div>
       <div class="grid" style="align-content:start">
-        ${open ? html`<div class="card"><div class="card-head"><h2>Mark sent</h2></div>
-          <p class="muted">Send it from your own mailbox first. This logs the engagement against ${o.stakeholder_name ?? 'the stakeholder'}, moves them to contacted${['note', 'advice', 'follow_up'].includes(o.kind) ? ', and drafts the next follow-up, due 14 days later' : ''}. It is refused while bracketed fields remain.</p>
+        ${open && canApp ? html`<div class="card"><div class="card-head"><h2>Send from the app</h2></div>
+          <p class="muted">Goes from your own Microsoft 365 mailbox${SESSION.user ? `, ${SESSION.user.email}` : ''}, and appears in your Sent Items. ${o.parent_id && o.subject.startsWith('Re: ') ? 'Sent as a reply on the original thread. ' : ''}Then it is logged, the stakeholder moves to contacted and the next follow-up is drafted.</p>
+          ${o.status !== 'ready' ? raw('<p class="cell-sub">Mark it ready first: sending needs that second read.</p>') : ''}
+          <button class="btn" id="send-now" ${o.status === 'ready' ? '' : 'disabled'}>Send now</button></div>` : ''}
+        ${open && !o.mail.enabled && o.channel === 'email' ? raw('<div class="card"><p class="cell-sub">Sending from the app is not switched on yet. Send from your mailbox and use Mark sent.</p></div>') : ''}
+        ${open || o.status === 'sending' ? html`<div class="card"><div class="card-head"><h2>${canApp ? 'Sent elsewhere?' : 'Mark sent'}</h2></div>
+          <p class="muted">For a letter, LinkedIn, or an email you sent from your mailbox. This logs the engagement against ${o.stakeholder_name ?? 'the stakeholder'} and moves them to contacted${['note', 'advice', 'follow_up'].includes(o.kind) ? ', and drafts the next follow-up' : ''}. It is refused while bracketed fields remain.</p>
           <form id="send-form" class="form-grid"><label class="field">Sent on<input name="sent_on" type="date" value="${today()}" max="${today()}"></label>
-          <div class="field" style="align-self:end"><button class="btn">Mark sent</button></div></form></div>` : ''}
+          <div class="field" style="align-self:end"><button class="btn ghost">Mark sent</button></div></form></div>` : ''}
         <div class="card"><div class="card-head"><h2>Record</h2></div><ul class="list-plain">
           <li><span>Stakeholder</span>${o.stakeholder_id ? html`<a href="#/stakeholders/${o.stakeholder_id}">${o.stakeholder_name}</a>` : raw('<span class="muted">Not linked</span>')}</li>
           ${o.source ? html`<li><span>Source draft</span><span class="cell-sub">${o.source}</span></li>` : ''}
           ${o.sent_at ? html`<li><span>Sent</span><span>${fmtDate(o.sent_at)}${o.sent_by_name ? `, ${o.sent_by_name}` : ''}</span></li>` : ''}
           ${o.follow_up?.length ? html`<li style="display:block"><div class="cell-title">Lines kept for the follow-ups</div>${join(o.follow_up, (l, i) => html`<p class="cell-sub">${i + 1}. ${l}</p>`)}</li>` : ''}
         </ul></div>
+        ${o.replies.length ? html`<div class="card"><div class="card-head"><h2>Replies</h2></div><ul class="list-plain">${join(o.replies, (r) => html`<li><a href="#/inbox/${r.id}">${r.from_name ?? r.from_email}</a><span class="cell-sub">${r.auto_reply ? 'Automatic, ' : ''}${fmtDate(r.received_at)}</span></li>`)}</ul></div>` : ''}
         ${o.thread.length > 1 ? html`<div class="card"><div class="card-head"><h2>Thread</h2></div><ul class="list-plain">${join(o.thread.filter((t) => t.id !== o.id), (t) => html`<li><a href="#/outreach/${t.id}">${t.subject}</a>${msgChip(t)}</li>`)}</ul></div>` : ''}
       </div>
     </section>`;
   $('#copy').onclick = async () => {
     try { await navigator.clipboard.writeText(text); toast('Copied. Paste into your mailbox.'); } catch { toast('Copy failed: select the text by hand', true); }
   };
+  const fields = () => {
+    const f = $('#msg-form');
+    const data = formData(f);
+    delete data.att;
+    data.attachment_ids = [...f.querySelectorAll('input[name=att]:checked')].map((c) => Number(c.value));
+    if (!open) { for (const k of ['subject', 'body', 'recipient', 'send_from', 'to_email', 'cc_email', 'attachment_ids']) delete data[k]; }
+    return data;
+  };
   $('#msg-form').onsubmit = async (e) => {
     e.preventDefault();
-    const data = formData(e.target);
-    if (!open) { for (const k of ['subject', 'body', 'recipient', 'send_from']) delete data[k]; }
+    const data = fields();
     const v = e.submitter?.value;
     if (v && v !== 'save') data.status = v;
     try { await api(`/api/outreach/${o.id}`, { method: 'PATCH', body: data }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  };
+  const sn = $('#send-now');
+  if (sn) sn.onclick = async () => {
+    const att = docs.filter((d) => o.attachment_ids.includes(d.id)).map((d) => d.name);
+    if (!confirm(`Send now?\n\nTo: ${o.to_email ?? '(no address)'}${o.cc_email ? `\nCc: ${o.cc_email}` : ''}\nSubject: ${o.subject}\nAttachments: ${att.join(', ') || 'none'}\n\nIt goes from your own mailbox and cannot be recalled.`)) return;
+    sn.disabled = true; sn.textContent = 'Sending...';
+    try {
+      const r = await api(`/api/outreach/${o.id}/send-now`, { method: 'POST', body: { team_member_id: actingAs() } });
+      toast(r.follow_up ? `Sent. Follow-up drafted for ${fmtDate(r.follow_up.send_from)}.` : 'Sent and logged.');
+      location.hash = r.follow_up ? `#/outreach/${r.follow_up.id}` : '#/outreach?show=sent';
+    } catch (err) { toast(err.message, true); router(); }
   };
   const sf = $('#send-form');
   if (sf) sf.onsubmit = async (e) => {
@@ -880,6 +919,107 @@ async function outreachDetail(_, id) {
       location.hash = r.follow_up ? `#/outreach/${r.follow_up.id}` : '#/outreach?show=sent';
     } catch (err) { toast(err.message, true); }
   };
+}
+
+// ----- replies -----
+// Campaign mail that came back into team mailboxes. Read it, say what it means, answer from here.
+const INBOX_TABS = [['new', 'To read'], ['reviewed', 'Read'], ['auto', 'Automatic replies'], ['all', 'All']];
+const REVIEW_OUTCOMES = ['interested', 'agreed', 'spoke', 'objection', 'declined'];
+
+async function inboxView(params) {
+  const show = INBOX_TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'new';
+  const d = await api(`/api/inbox?show=${show}`);
+  const boxes = d.mail.mailboxes;
+  view.innerHTML = html`
+    ${raw(pageHead('Replies', 'What came back', 'Replies to campaign mail, picked up from team mailboxes. Only campaign threads and known campaign addresses are kept; nothing else in a mailbox is stored. A reply stops that fund\'s follow-ups the same day. Read each one and record what it means.',
+      d.mail.enabled ? '<button class="btn" id="check">Check for replies</button>' : ''))}
+    ${d.mail.enabled ? '' : raw('<div class="card"><p class="notice harm">Reading replies is not switched on yet. It needs the Microsoft 365 connection (see docs/mail-setup.md). Until then, log replies from the stakeholder record.</p></div>')}
+    <section class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi ${d.counts.new ? 'accent' : ''}"><div class="label">To read</div><div class="value">${d.counts.new}</div><div class="sub">Real replies not yet read</div></div>
+      <div class="kpi"><div class="label">Read</div><div class="value">${d.counts.reviewed}</div><div class="sub">Outcome recorded</div></div>
+      <div class="kpi"><div class="label">Automatic replies</div><div class="value">${d.counts.auto}</div><div class="sub">Out of office: follow-ups carry on</div></div>
+    </section>
+    <nav class="tabs">${join(INBOX_TABS, ([k, l]) => html`<a class="${k === show ? 'active' : ''}" href="#/inbox?show=${k}">${l}</a>`)}</nav>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Received</th><th>From</th><th>Subject</th><th>Stakeholder</th><th>Outcome</th></tr></thead>
+      <tbody>${d.rows.length ? join(d.rows, (r) => html`<tr class="link" data-href="#/inbox/${r.id}">
+        <td class="num muted" style="white-space:nowrap">${fmtDate(r.received_at)}</td>
+        <td><div class="cell-title">${r.from_name ?? r.from_email}</div><div class="cell-sub">${r.from_email}</div></td>
+        <td style="max-width:360px">${r.subject}${r.auto_reply ? raw(' <span class="chip">Automatic</span>') : ''}</td>
+        <td>${r.stakeholder_name ?? ''}</td><td>${r.status === 'reviewed' && r.outcome ? META.outcomes[r.outcome]?.label : r.status === 'new' ? raw('<span class="chip brass">To read</span>') : ''}</td></tr>`)
+        : raw('<tr><td colspan="5" class="empty">Nothing here.</td></tr>')}</tbody></table></div>
+      ${boxes.length ? html`<p class="reference">${join(boxes, (b) => html`${b.mailbox}: ${b.last_error ? `problem, ${b.last_error}` : b.last_checked_at ? `checked ${ago(b.last_checked_at)}` : 'not yet checked'}. `)}${d.mail.instant ? 'New replies arrive within a minute.' : 'Checked daily and whenever you press Check for replies.'}</p>` : ''}</div>`;
+  const c = $('#check');
+  if (c) c.onclick = async () => {
+    c.disabled = true; c.textContent = 'Checking...';
+    try {
+      const r = await api('/api/inbox/check', { method: 'POST' });
+      const n = r.results.reduce((t, x) => t + (x.replies ?? 0), 0);
+      const errs = r.results.filter((x) => x.error);
+      toast(errs.length ? `${n} new. ${errs.length} mailbox could not be read: ${errs[0].error}` : `${n} new ${n === 1 ? 'reply' : 'replies'}`, Boolean(errs.length));
+      router();
+    } catch (err) { toast(err.message, true); c.disabled = false; c.textContent = 'Check for replies'; }
+  };
+}
+
+async function inboxDetail(_, id) {
+  const r = await api(`/api/inbox/${id}`);
+  view.innerHTML = html`
+    ${raw(pageHead(r.auto_reply ? 'Automatic reply' : 'Reply', r.subject || '(no subject)', `From ${r.from_name ?? ''} <${r.from_email}>, ${fmtDate(r.received_at)}. To ${r.mailbox}.`, '<a class="btn ghost" href="#/inbox">All replies</a>'))}
+    <section class="grid g-main">
+      <div class="card"><pre class="mail-body">${r.body}</pre></div>
+      <div class="grid" style="align-content:start">
+        ${!r.auto_reply ? html`<div class="card"><div class="card-head"><h2>What does it mean?</h2></div>
+          <p class="muted">Recorded against ${r.stakeholder_name ?? 'the stakeholder'}. Interested moves them to engaged, agreed to committed. A decline is recorded here; move the stage from the stakeholder record with the reason.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${join(REVIEW_OUTCOMES, (k) => html`<button class="btn ${r.outcome === k && r.status === 'reviewed' ? '' : 'ghost'}" data-outcome="${k}">${META.outcomes[k].label}</button>`)}</div></div>`
+          : html`<div class="card"><p class="muted">An automatic reply does not stop the follow-ups. If it names a return date or a colleague, note it on the message and adjust the next send date.</p><button class="btn ghost" data-outcome="">Mark read</button></div>`}
+        <div class="card"><div class="card-head"><h2>Answer</h2></div><p class="muted">Drafts a reply on the same thread, from the mailbox it came to.</p><button class="btn" id="reply">Draft a reply</button></div>
+        <div class="card"><ul class="list-plain">
+          ${r.stakeholder_id ? html`<li><span>Stakeholder</span><a href="#/stakeholders/${r.stakeholder_id}">${r.stakeholder_name}</a></li>` : ''}
+          ${r.outreach_id ? html`<li><span>In reply to</span><a href="#/outreach/${r.outreach_id}">${r.thread_subject}</a></li>` : ''}
+        </ul></div>
+      </div>
+    </section>`;
+  view.querySelectorAll('[data-outcome]').forEach((b) => { b.onclick = async () => {
+    try {
+      const out = await api(`/api/inbox/${r.id}/review`, { method: 'POST', body: { outcome: b.dataset.outcome || null, team_member_id: actingAs() } });
+      toast(out.stage_moved_to ? `Recorded. Moved to ${META.stage_labels[out.stage_moved_to]}.` : 'Recorded');
+      router();
+    } catch (err) { toast(err.message, true); }
+  }; });
+  $('#reply').onclick = async () => {
+    try { const m = await api(`/api/inbox/${r.id}/reply`, { method: 'POST' }); location.hash = `#/outreach/${m.id}`; } catch (err) { toast(err.message, true); }
+  };
+}
+
+// The attachments library: the signed request, the survey summary. Admins add and remove files.
+function documentsCard(docs) {
+  return html`<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Attachments library</h2><p>Files that can go with any message. PDF, Word, Excel, PowerPoint or image, 3 MB each.</p></div>
+      ${SESSION.user?.is_admin || !SESSION.user ? raw('<label class="btn ghost" style="cursor:pointer">Add a file<input type="file" id="doc-file" hidden accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg"></label>') : ''}</div>
+    ${docs.length ? html`<ul class="list-plain">${join(docs, (d) => html`<li><span>${d.name} <span class="cell-sub">${Math.max(1, Math.round(d.size / 1024))} KB, ${fmtDate(d.created_at)}</span></span>
+      ${SESSION.user?.is_admin || !SESSION.user ? html`<button class="btn ghost small" data-doc-del="${d.id}">Remove</button>` : ''}</li>`)}</ul>` : raw('<p class="empty">No files yet. Add the request for signature and the survey summary before the first send: the notes say they are attached.</p>')}</div>`;
+}
+function bindDocuments() {
+  const input = $('#doc-file');
+  if (input) input.onchange = () => {
+    const f = input.files[0];
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) { toast('Files are limited to 3 MB each', true); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const types = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+      const ext = f.name.split('.').pop().toLowerCase();
+      try {
+        await api('/api/documents', { method: 'POST', body: { name: f.name, content_type: types[ext] ?? f.type, data_b64: String(reader.result).split(',')[1] } });
+        toast('File added'); router();
+      } catch (err) { toast(err.message, true); }
+    };
+    reader.readAsDataURL(f);
+  };
+  view.querySelectorAll('[data-doc-del]').forEach((b) => { b.onclick = async () => {
+    if (!confirm('Remove this file from the library?')) return;
+    try { await api(`/api/documents/${b.dataset.docDel}`, { method: 'DELETE' }); toast('Removed'); router(); } catch (err) { toast(err.message, true); }
+  }; });
 }
 
 // ----- pipeline -----

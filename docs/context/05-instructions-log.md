@@ -36,3 +36,4 @@ What the founder asked for, in order. Key words quoted.
 32. Signed in as admin. "push the preview guard to production".
 33. "Draft the 20 legal countries outreach". Blocked on the list of 20; see open questions.
 34. "where are all these outreaches saved? can we have a section with pending messages?" Built as the Pending messages screen, loaded from `docs/drafts`.
+35. "allowing messaging in and direct from the app". Built through Microsoft 365; off until connected (`docs/mail-setup.md`).

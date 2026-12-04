@@ -47,7 +47,8 @@ async function readBody(req) {
 }
 
 // Routes that answer without a signed-in user. Everything else under /api/ needs one when sign-in is on.
-const OPEN = new Set(['/api/health']);
+// The mail service endpoints check their own secrets (src/api.js).
+const OPEN = new Set(['/api/health', '/api/mail/notify', '/api/mail/cron']);
 
 export function makeHandler(db, { auth = createAuth() } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
@@ -80,8 +81,9 @@ export function makeHandler(db, { auth = createAuth() } = {}) {
         if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
         let user = null;
         if (auth.enabled && !OPEN.has(url.pathname)) user = await api.identify(await auth.verify(req.headers.authorization));
-        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : undefined;
-        const out = await api(req.method, url.pathname, url.searchParams, body, user);
+        const validation = url.pathname === '/api/mail/notify' && url.searchParams.has('validationToken');
+        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) && !validation ? await readBody(req) : undefined;
+        const out = await api(req.method, url.pathname, url.searchParams, body, user, req.headers);
         if (out.status === 204) { res.writeHead(204, SECURITY); return res.end(); }
         if (out.raw !== undefined) {
           res.writeHead(out.status, { ...SECURITY, 'Content-Type': out.type, 'Cache-Control': 'no-store', ...out.headers });

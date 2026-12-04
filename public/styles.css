@@ -474,3 +474,10 @@ dialog::backdrop { background: rgba(15, 21, 36, .55); backdrop-filter: blur(2px)
 /* pending messages */
 .notice { padding: 10px 12px; border-radius: 8px; margin: 0 0 12px; font-size: 14px; }
 .notice.harm { background: color-mix(in srgb, var(--harm) 10%, transparent); color: var(--harm); }
+.quote { border-left: 3px solid var(--line, #d8d2c4); padding: 4px 12px; margin: 0 0 12px; }
+.quote pre, .mail-body { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 14px; line-height: 1.55; margin: 6px 0 0; max-height: 70vh; overflow: auto; }
+fieldset.attach { border: 1px solid var(--line, #d8d2c4); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+fieldset.attach legend { padding: 0 4px; }
+label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }

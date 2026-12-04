@@ -2,7 +2,16 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.10.0 (4 December 2026): Pending messages
+## 0.11.0 (4 December 2026): messaging in and out of the app
+
+- Send now: a message marked ready goes from the signed-in member's own Microsoft 365 mailbox (Microsoft Graph). Follow-ups 1 and 2 go as replies on the original thread. On success the engagement is logged, the stakeholder moves to contacted and the next follow-up is drafted, carrying the address and attachments forward.
+- Each message has To, Cc and attachments. A message that says something is attached cannot be sent without one. Opted-out contacts are refused. A send is claimed first so it cannot go twice; a failure returns the message to ready with the reason.
+- Replies screen: replies are picked up from team inboxes daily, on demand, or within a minute with change notifications. Only campaign threads and known campaign addresses are kept. A real reply is logged as an inbound conversation and stops the follow-ups; out-of-office replies are marked automatic and change nothing. Each reply can be classified (interested moves to engaged, agreed to committed) and answered on the same thread.
+- Attachments library on the Pending messages screen: admins add the request and survey summary once (PDF, Office or image, 3 MB each).
+- Mark sent stays for letters, LinkedIn and anything sent outside the app.
+- Off until Microsoft 365 is connected: see `docs/mail-setup.md`. No new dependency.
+- Schema version 7: address, thread and attachment columns on messages; `documents`, `inbound_messages`, `mail_mailboxes`. Versions 4 to 6 upgrade in place.
+
 
 - New screen, Pending messages (`#/outreach`): every drafted outbound message in one queue, grouped by send date and wave, with tabs for due now, upcoming, sent, cancelled and all. 32 messages loaded: the UN DESA introduction request, the tier 1 and tier 2 notes, the Kunzmann note for January, and the 20 tier 3 notes.
 - Each message shows the bracketed fields still to fill. A message cannot be marked ready or sent while any remain.

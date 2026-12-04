@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["lhr1"],
-  "buildCommand": "npm run seed:reference"
+  "regions": [
+    "lhr1"
+  ],
+  "buildCommand": "npm run seed:reference",
+  "crons": [
+    {
+      "path": "/api/mail/cron",
+      "schedule": "17 6 * * *"
+    }
+  ]
 }

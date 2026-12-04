@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 // or reference data, which the seed recreates. Version 5 adds sign-in: team_members.is_admin and
 // team_members.auth_sub (the Neon Auth user id a member is bound to on first sign-in). Version 6 adds
 // outreach_messages: drafted outbound messages waiting to be sent (Pending messages).
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -226,6 +226,66 @@ CREATE TABLE IF NOT EXISTS outreach_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_outreach_status ON outreach_messages(status, send_from);
 CREATE INDEX IF NOT EXISTS idx_outreach_stakeholder ON outreach_messages(stakeholder_id);
+
+-- Version 7: messaging in and out of the app through Microsoft 365. Additive, so versions 4 to 6
+-- upgrade in place.
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS to_email TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS cc_email TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS attachment_ids TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS mailbox TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS sent_via TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS graph_id TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS conversation_id TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS internet_message_id TEXT;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS reply_to_inbound INTEGER;
+ALTER TABLE outreach_messages ADD COLUMN IF NOT EXISTS send_error TEXT;
+ALTER TABLE outreach_messages DROP CONSTRAINT IF EXISTS outreach_messages_status_check;
+ALTER TABLE outreach_messages ADD CONSTRAINT outreach_messages_status_check CHECK (status IN ('draft','ready','sending','sent','cancelled'));
+CREATE INDEX IF NOT EXISTS idx_outreach_conversation ON outreach_messages(conversation_id);
+
+-- Files sent with messages: the signed request, the survey summary. Stored in the database (base64)
+-- so a send needs nothing outside the app. 3 MB each, the limit for one Graph attachment call.
+CREATE TABLE IF NOT EXISTS documents (
+  id ${ID},
+  name TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data_b64 TEXT NOT NULL,
+  uploaded_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+-- Replies picked up from team mailboxes. Only messages on a campaign thread or from a known campaign
+-- contact are stored; the rest of the mailbox is never kept.
+CREATE TABLE IF NOT EXISTS inbound_messages (
+  id ${ID},
+  graph_id TEXT UNIQUE NOT NULL,
+  mailbox TEXT NOT NULL,
+  conversation_id TEXT,
+  internet_message_id TEXT,
+  from_name TEXT,
+  from_email TEXT,
+  subject TEXT,
+  body TEXT,
+  received_at TEXT NOT NULL,
+  stakeholder_id INTEGER REFERENCES stakeholders(id) ON DELETE SET NULL,
+  outreach_id INTEGER REFERENCES outreach_messages(id) ON DELETE SET NULL,
+  activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+  auto_reply INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','reviewed')),
+  reviewed_by INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_inbound_status ON inbound_messages(status, received_at);
+
+-- One row per mailbox the app watches: when it last looked and its Graph subscription.
+CREATE TABLE IF NOT EXISTS mail_mailboxes (
+  mailbox TEXT PRIMARY KEY,
+  last_checked_at TEXT,
+  subscription_id TEXT,
+  subscription_expires TEXT,
+  last_error TEXT
+);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.
