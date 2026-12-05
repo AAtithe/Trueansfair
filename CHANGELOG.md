@@ -13,6 +13,17 @@ No schema change; works on schema version 11.
 - Board filters: search (name, notes, stakeholder, owner), person (Me, Unassigned or a member), status (including Overdue) and Hide done. They apply to all four views and hold while you work on the board; "Showing N of M items" says when a filter is on.
 - Phones: board tables scroll sideways instead of squeezing the item column to nothing (the general phone table rule had overridden the board table's width).
 - My work is grouped by when items are due: Overdue, Today, This week, Next week, Later, No date, with weeks ending Sunday. Previously a flat list cut at 12.
+## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
+
+- Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
+- Fixed: the phone menu now closes the moment you tap a link.
+- New standard test suite in a real browser, on a phone and a desktop, run with every `npm test`:
+  - every one of the 19 screens fits the width and has no script errors;
+  - every long screen scrolls down and back up, by finger swipe on the phone and mouse wheel on desktop;
+  - the assistant reply appears inside the conversation, never over the text box, is formatted, and the conversation scrolls to the first message and back to the last;
+  - the page scrolls again once the assistant is closed;
+  - the phone menu reaches its last link, navigates and closes;
+  - pop-up forms keep Save on screen; desktop keeps the sidebar and the bar beside it.
 ## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
 
 - New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.

@@ -1753,6 +1753,7 @@ function setMenu(open) {
   if ($('#menu-toggle')) $('#menu-toggle').textContent = open ? 'Close' : 'Menu';
 }
 $('#menu-toggle')?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+$('#nav')?.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
 const HEALTH = await (await fetch('/api/health')).json().catch(() => ({}));
