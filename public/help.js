@@ -171,10 +171,11 @@ export const SCREEN_HELP = {
     steps: [
       'New board: start blank or from the survey request campaign plan.',
       'New item, or type in "+ Add item". Set owner, status, priority and dates in the table.',
-      'Switch views: Main table, Kanban, Timeline, Dashboard.',
+      'Switch views: Main table, Kanban, Timeline, Dashboard. The filters (search, person, status, Hide done) apply to all four.',
       'Link an item to a stakeholder, follow-up, outreach message or milestone so it shows on that record too.',
     ],
-    rules: ['Item done and follow-up done move together.', 'A board never closes a milestone.', 'Archiving a board is admin only.'],
+    rules: ['Stuck needs a named blocker: what is blocking it, and who or what can clear it.', 'Item done and follow-up done move together.', 'A board never closes a milestone.',
+      'Deleting an item with any history, and archiving a board, are admin only. Everyone else marks the item done.'],
   },
   team: {
     purpose: 'Output against target alongside wellbeing and workload, with flags where to step in.',
@@ -263,7 +264,7 @@ export const HOW_TOS = [
     'Go to Projects and press New board. Use the survey request plan template or start blank.',
     'Add items, each with an owner, status, priority and dates.',
     'Link items to the stakeholder, follow-up, message or milestone they serve.',
-    'Use Kanban for the week, Timeline for dates, Dashboard for what is stuck.',
+    'Use Kanban for the week, Timeline for dates, Dashboard for what is stuck. Setting an item to Stuck asks what is blocking it: name the blocker and who can clear it.',
   ] },
   { id: 'milestone', q: 'Close a milestone', screen: 'route', steps: [
     'Go to Milestones (The route). Press Edit on the milestone.',

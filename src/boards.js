@@ -1,5 +1,6 @@
 // Projects: Monday-style work boards held in the CRM (boards, coloured groups, items with status, owner,
-// priority, dates and a linked stakeholder, and an update thread on each item). No outside service.
+// priority, dates, links to stakeholders, follow-ups, outreach messages and milestones, and an update thread
+// on each item that doubles as the activity log). No outside service.
 import { HttpError, toText, toDate, toInt, oneOf, toTs } from './api.js';
 import { NOW } from './db.js';
 import { BOARD_STATUS, BOARD_PRIORITY, GROUP_COLOURS, WORKSTREAMS } from './domain.js';
@@ -79,6 +80,23 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
   const closeTask = async (taskId) => {
     if (taskId) await run('UPDATE tasks SET done = 1, done_at = ? WHERE id = ? AND done = 0', toTs(), taskId);
   };
+  // Stuck without a named blocker tells nobody what to fix. The reason is required and goes in the log.
+  const stuckReason = (body) => toText(body.reason, 'reason', { max: 2000 })
+    ?? fail('Say what is blocking it: a stuck item needs a reason (reason)');
+
+  const labelOf = async (table, col, id) => (id ? (await one(`SELECT ${col} AS n FROM ${table} WHERE id = ?`, id))?.n ?? `#${id}` : null);
+  async function describeChanges(before, after, blocker) {
+    const out = [];
+    if (after.status !== before.status) out.push(`Status: ${BOARD_STATUS[before.status]} to ${BOARD_STATUS[after.status]}${blocker ? `. Blocker: ${blocker}` : ''}`);
+    if (after.owner_id !== before.owner_id) out.push(`Owner: ${(await labelOf('team_members', 'name', before.owner_id)) ?? 'unassigned'} to ${(await labelOf('team_members', 'name', after.owner_id)) ?? 'unassigned'}`);
+    const ukDate = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'none');
+    if (after.due_date !== before.due_date) out.push(`Due: ${ukDate(before.due_date)} to ${ukDate(after.due_date)}`);
+    if (after.priority !== before.priority) out.push(`Priority: ${BOARD_PRIORITY[before.priority] ?? 'none'} to ${BOARD_PRIORITY[after.priority] ?? 'none'}`);
+    if (after.group_id !== before.group_id) out.push(`Moved: ${await labelOf('board_groups', 'name', before.group_id)} to ${await labelOf('board_groups', 'name', after.group_id)}`);
+    if (after.name !== before.name) out.push(`Renamed from "${before.name}"`);
+    return out;
+  }
+
   const logUpdate = (itemId, memberId, body) => run('INSERT INTO board_updates (item_id, team_member_id, body) VALUES (?,?,?)', itemId, memberId ?? null, body);
 
   // ---------- boards ----------
@@ -184,12 +202,14 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
     const g = body.group_id ? await groupOf(b.id, body.group_id)
       : await one('SELECT * FROM board_groups WHERE board_id = ? ORDER BY position, id LIMIT 1', b.id);
     const v = await itemFields(body);
+    const blocker = v.status === 'stuck' ? stuckReason(body) : null;
     const by = (await actor(body.created_by, 'created_by'))?.id ?? null;
     const pos = (await one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM board_items WHERE group_id = ?', g.id)).p;
     const id = await insert(`INSERT INTO board_items (board_id, group_id, name, status, priority, owner_id, start_date, due_date, stakeholder_id, task_id, outreach_id, milestone_id, notes, position, created_by, done_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, b.id, g.id, v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.task_id, v.outreach_id, v.milestone_id, v.notes, pos, by,
     v.status === 'done' ? toTs() : null);
     if (v.status === 'done') await closeTask(v.task_id);
+    if (blocker) await logUpdate(id, by, `Stuck. Blocker: ${blocker}`);
     await touchBoard(b.id);
     return { status: 201, body: await one(`${itemSql} WHERE i.id = ?`, id) };
   });
@@ -206,6 +226,7 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
   route('PATCH', '/api/board-items/:id', async ({ params, body }) => {
     const i = await getItem(params.id);
     const v = await itemFields(body, i);
+    const blocker = v.status === 'stuck' && i.status !== 'stuck' ? stuckReason(body) : null;
     const g = body.group_id === undefined ? { id: i.group_id } : await groupOf(i.board_id, body.group_id);
     const pos = body.position === undefined ? i.position : toInt(body.position, 'position', { min: 0, nullable: false });
     const by = me() ?? (body.updated_by ? await member(body.updated_by, 'updated_by') : null);
@@ -214,8 +235,9 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
           milestone_id = ?, notes = ?, group_id = ?, position = ?, done_at = ?, updated_at = ? WHERE id = ?`,
       v.name, v.status, v.priority, v.owner_id, v.start_date, v.due_date, v.stakeholder_id, v.task_id, v.outreach_id, v.milestone_id, v.notes, g.id, pos,
       v.status === 'done' ? i.done_at ?? toTs() : null, toTs(), i.id);
-      // Monday's activity log, for the change that matters most.
-      if (v.status !== i.status) await logUpdate(i.id, by?.id, `Status: ${BOARD_STATUS[i.status]} to ${BOARD_STATUS[v.status]}`);
+      // The activity log: every change to who, what state, when and where, so the board is its own audit trail.
+      const changes = await describeChanges(i, { ...v, group_id: g.id }, blocker);
+      if (changes.length) await logUpdate(i.id, by?.id, changes.join('\n'));
       // The linked follow-up moves with the item: done closes it, reopening reopens it.
       if (v.status !== i.status && v.status === 'done') await closeTask(v.task_id);
       if (v.status !== i.status && i.status === 'done' && v.task_id) await run('UPDATE tasks SET done = 0, done_at = NULL WHERE id = ?', v.task_id);
@@ -226,6 +248,10 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
 
   route('DELETE', '/api/board-items/:id', async ({ params }) => {
     const i = await getItem(params.id);
+    // Once an item has a history it is part of the record: only an admin deletes it. Everyone else marks it done.
+    if ((await one('SELECT COUNT(*) AS n FROM board_updates WHERE item_id = ?', i.id)).n && me() && !me().is_admin) {
+      fail('This item has a history of updates, so only an admin can delete it. Mark it done instead.', 403);
+    }
     await tx(async () => {
       await run('DELETE FROM board_items WHERE id = ?', i.id);
       await touchBoard(i.board_id);

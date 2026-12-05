@@ -19,6 +19,22 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Guides name buttons exactly as the app shows them and state the enforced controls (evidence for Acted, bracketed fields, final opinion before notice). Nothing in the guides is new policy; each rule restates a control already enforced in the API.
 - Rejected: collapsible menu groups. With 19 screens all groups fit open, and collapsed groups hide screens from people who do not yet know they exist.
 
+## 5 December 2026 (Projects visuals)
+
+- Founder: "Let's also improve visuals", read as the Projects screens.
+- Keep Monday's colour meanings, change the tones. Why: the team reads grey, amber, red, green without training, but the neon originals clashed with the house palette and made the boards look like a different product. White text stays readable on every status colour.
+- Priority is a tinted chip, status a solid block. Why: status is what a reviewer acts on; two solid colour columns side by side competed for attention.
+- The timeline colours bars by status, not group. Why: the group is already the row heading; colour should carry the one thing a timeline is read for, whether work is on track.
+- Logged changes are one per line with British dates. Why: an audit trail is read line by line; house style is British.
+
+## 4 December 2026 (Projects improvements)
+
+- Founder: "Improve", after Projects went live. Read as improving Projects, the work just shipped. Chosen to close gaps in control and daily use rather than add surface.
+- A stuck item needs a named blocker, enforced in the API. Why: "Stuck" with no reason tells nobody what to fix; the blocker is the useful fact. It follows the CRM's existing pattern that state changes carry evidence (acted, milestones, legal steps). Only the move into Stuck needs it; edits to an item already stuck do not.
+- The update thread is the audit trail: owner, due date, priority, group and name changes are logged with the member who made them. Why: when a deadline slips, the record should show who moved it and when, without asking. Notes are not logged; they change too often to be signal.
+- An item with any update is deleted only by an admin. Why: once work has a history it is part of the campaign record, the same reasoning as archiving boards. Fresh items stay deletable by anyone so typos do not need an admin.
+- Filters are kept in the browser for the session, not in the URL or the database. Why: they are a personal view, not shared state.
+- My work buckets use weeks ending Sunday. Why: the team plans by the working week; Monday's own My work uses the same buckets.
 ## 4 December 2026 (browser tests)
 
 - Browser tests run inside `npm test`, not as a separate optional step. Why: the founder asked for them as standard, and the last three faults (page width, reply placement, conversation scrolling) were all visible only in a browser.

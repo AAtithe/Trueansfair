@@ -2,26 +2,44 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.18.0 (5 December 2026): click-through demos for three tasks
+## 0.19.0 (5 December 2026): click-through demos for three tasks
 
 - Click-through demos for the three tasks where people get stuck: Prepare and send a letter, Move a stakeholder to Acted, and Log a meeting. Each step outlines the real control on the real screen, says what it does and why, and moves on when you press it or press Next. On a phone the explanation docks at the bottom of the screen.
 - The demo never presses anything for you. Nothing is sent, moved or logged unless you do it yourself, so a demo can be run on a live record safely.
 - Start a demo from the Click-through demos card at the top of How to, Show me on the three task guides, or the screen guide on Pending messages, Stakeholders and Meetings. End it with End demo or Escape. It carries on across screens and pop-up forms.
 - Where a step does not apply it is skipped (no bracketed fields left, no action items). Where the screen has nothing to work on it says so: nothing due today points you to Upcoming; no meetings yet points you to Add notes; a stakeholder already at Acted shows its evidence card.
 - Pop-up forms on desktop now stay within the screen with Save or Close always visible at the bottom, as on phones.
-- Fixed: the bar at the top of each screen (0.17.0) could fail to draw on the very first screen after loading, showing "Something went wrong". The browser tests now fail any screen that shows that message.
+- Fixed: the bar at the top of each screen (0.18.0) could fail to draw on the very first screen after loading, showing "Something went wrong". The browser tests now fail any screen that shows that message.
 - Browser tests run all three demos from start to finish on phone and desktop, and check that each step finds its control and keeps its explanation on screen.
 
-## 0.17.0 (5 December 2026): grouped menu and a How to helper
+## 0.18.0 (5 December 2026): grouped menu and a How to helper
 
 - The sidebar is in seven groups by job: Start here (Overview, How to), The case (Playbook, Survey and evidence, Legal route), The route (Milestones, Jurisdictions, Pipeline), Relationships (Stakeholders, Engagement log, Meetings), Outreach (Pending messages, Replies), Delivery (Follow-ups, Projects, Team), Library and data (Notion, Import and export). Hover a screen or a group heading for what it is for.
 - The route screen is listed as Milestones in the menu, under the group The route.
 - Every screen opens with a slim bar showing where it sits (for example "Relationships / Stakeholders") and How this screen works. The guide says what the screen is for, when to use it, how to work it, and the rules the CRM enforces there, with links to the task guides for that screen. On a keyboard, press ? for the same guide.
 - New How to screen (`#/help`): 16 task guides (add a stakeholder, log a call, move to Acted, send a letter, deal with a reply, get meeting notes in, close a milestone, track a regulator, use the assistant and more), searchable in plain words; a first-week plan; a daily routine; and a map of every screen by group. Links of the form `#/help?guide=send` open one guide.
 - On phones the screen guide opens at its top, not scrolled to its last link.
+- The Projects guide includes the 0.17.0 rules: Stuck needs a named blocker, filters apply to every view, deleting an item with history is admin only.
 - Menu and guides come from one file, `public/help.js`.
 - Browser tests cover the How to screen on phone and desktop, the seven groups, the bar and guide on a screen, the ? key, and search.
 
+## 0.17.0 (5 December 2026): Projects, sharper controls, filters and a visual pass
+
+No schema change; works on schema version 11.
+
+- Visuals. Status and group colours keep Monday's meanings (grey, amber, red, green) in deeper tones that sit with the navy, brass and paper of the rest of the CRM. Priority is a tinted chip rather than a solid block, so status leads the eye.
+- Board cards show % done, the status bar, counts and the owner. Totals across boards are coloured tiles that stay two by two on a phone. My work is a list that reads on a phone, not a cramped table.
+- Main table: stakeholder as a one-line chip, updates as a count badge.
+- Timeline: bars coloured by status, overdue bars ringed in red, months labelled in full (Dec 2026), today marked and labelled, and a key.
+- Dashboard: a progress headline (% done and the status bar), status cards with a coloured top edge; empty groups left out.
+- Item panel: details on the left, updates and activity on the right on wide screens. Each update shows its author's initials; logged changes read one per line with dates as "3 Dec 2026".
+
+- Stuck needs a blocker. Setting an item to Stuck asks what is blocking it, and the reason goes into the item's updates. The API refuses Stuck without one, from the screens and the assistant alike.
+- Full activity log. Every change to owner, due date, priority, group or name now writes a line to the item's updates, with who made it, not only status changes. Notes edits log nothing.
+- Deleting an item with a history (any update) is admin only. Everyone else marks it done. A fresh item with no history can still be deleted by anyone, to clear typos.
+- Board filters: search (name, notes, stakeholder, owner), person (Me, Unassigned or a member), status (including Overdue) and Hide done. They apply to all four views and hold while you work on the board; "Showing N of M items" says when a filter is on.
+- Phones: board tables scroll sideways instead of squeezing the item column to nothing (the general phone table rule had overridden the board table's width).
+- My work is grouped by when items are due: Overdue, Today, This week, Next week, Later, No date, with weeks ending Sunday. Previously a flat list cut at 12.
 ## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
 
 - Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
