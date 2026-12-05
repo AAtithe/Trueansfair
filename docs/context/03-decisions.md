@@ -2,6 +2,14 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 5 December 2026 (Projects visuals)
+
+- Founder: "Let's also improve visuals", read as the Projects screens.
+- Keep Monday's colour meanings, change the tones. Why: the team reads grey, amber, red, green without training, but the neon originals clashed with the house palette and made the boards look like a different product. White text stays readable on every status colour.
+- Priority is a tinted chip, status a solid block. Why: status is what a reviewer acts on; two solid colour columns side by side competed for attention.
+- The timeline colours bars by status, not group. Why: the group is already the row heading; colour should carry the one thing a timeline is read for, whether work is on track.
+- Logged changes are one per line with British dates. Why: an audit trail is read line by line; house style is British.
+
 ## 4 December 2026 (Projects improvements)
 
 - Founder: "Improve", after Projects went live. Read as improving Projects, the work just shipped. Chosen to close gaps in control and daily use rather than add surface.

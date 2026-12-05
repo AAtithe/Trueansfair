@@ -62,4 +62,4 @@ What the founder asked for, in order. Key words quoted.
 58. "Merge to main". `main` is retired by decision 54 and production is `claude/jolly-fermat-ql8lsc`, the repository default, so meetings (PR #5) merges there.
 59. "Still doesn't work properly, can't scroll up and down, check desktop too. Add deep playwright as standard test for mobile and Felton" ("Felton" read as desktop). Fixed as 0.16.1; browser tests on phone and desktop added to `npm test`.
 60. "Improve", after Projects went live. Taken as improving Projects: stuck needs a blocker, a full activity log, admin-only deletion of items with history, board filters, and My work grouped by due date (0.17.0).
-61. "Let's also improve visuals". Taken as the Projects screens (0.17.0).
+61. "Let's also improve visuals". Taken as the Projects screens: colours in the house palette, board cards, timeline by status, dashboard headline, two-column item panel (0.17.0).

@@ -2,10 +2,16 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.17.0 (4 December 2026): Projects, sharper controls and filters
+## 0.17.0 (5 December 2026): Projects, sharper controls, filters and a visual pass
 
 No schema change; works on schema version 11.
 
+- Visuals. Status and group colours keep Monday's meanings (grey, amber, red, green) in deeper tones that sit with the navy, brass and paper of the rest of the CRM. Priority is a tinted chip rather than a solid block, so status leads the eye.
+- Board cards show % done, the status bar, counts and the owner. Totals across boards are coloured tiles that stay two by two on a phone. My work is a list that reads on a phone, not a cramped table.
+- Main table: stakeholder as a one-line chip, updates as a count badge.
+- Timeline: bars coloured by status, overdue bars ringed in red, months labelled in full (Dec 2026), today marked and labelled, and a key.
+- Dashboard: a progress headline (% done and the status bar), status cards with a coloured top edge; empty groups left out.
+- Item panel: details on the left, updates and activity on the right on wide screens. Each update shows its author's initials; logged changes read one per line with dates as "3 Dec 2026".
 
 - Stuck needs a blocker. Setting an item to Stuck asks what is blocking it, and the reason goes into the item's updates. The API refuses Stuck without one, from the screens and the assistant alike.
 - Full activity log. Every change to owner, due date, priority, group or name now writes a line to the item's updates, with who made it, not only status changes. Notes edits log nothing.

@@ -89,7 +89,8 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
     const out = [];
     if (after.status !== before.status) out.push(`Status: ${BOARD_STATUS[before.status]} to ${BOARD_STATUS[after.status]}${blocker ? `. Blocker: ${blocker}` : ''}`);
     if (after.owner_id !== before.owner_id) out.push(`Owner: ${(await labelOf('team_members', 'name', before.owner_id)) ?? 'unassigned'} to ${(await labelOf('team_members', 'name', after.owner_id)) ?? 'unassigned'}`);
-    if (after.due_date !== before.due_date) out.push(`Due: ${before.due_date ?? 'none'} to ${after.due_date ?? 'none'}`);
+    const ukDate = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'none');
+    if (after.due_date !== before.due_date) out.push(`Due: ${ukDate(before.due_date)} to ${ukDate(after.due_date)}`);
     if (after.priority !== before.priority) out.push(`Priority: ${BOARD_PRIORITY[before.priority] ?? 'none'} to ${BOARD_PRIORITY[after.priority] ?? 'none'}`);
     if (after.group_id !== before.group_id) out.push(`Moved: ${await labelOf('board_groups', 'name', before.group_id)} to ${await labelOf('board_groups', 'name', after.group_id)}`);
     if (after.name !== before.name) out.push(`Renamed from "${before.name}"`);
@@ -236,7 +237,7 @@ export function registerBoards({ route, db, one, all, run, insert, tx, me, membe
       v.status === 'done' ? i.done_at ?? toTs() : null, toTs(), i.id);
       // The activity log: every change to who, what state, when and where, so the board is its own audit trail.
       const changes = await describeChanges(i, { ...v, group_id: g.id }, blocker);
-      if (changes.length) await logUpdate(i.id, by?.id, changes.join('. '));
+      if (changes.length) await logUpdate(i.id, by?.id, changes.join('\n'));
       // The linked follow-up moves with the item: done closes it, reopening reopens it.
       if (v.status !== i.status && v.status === 'done') await closeTask(v.task_id);
       if (v.status !== i.status && i.status === 'done' && v.task_id) await run('UPDATE tasks SET done = 0, done_at = NULL WHERE id = ?', v.task_id);

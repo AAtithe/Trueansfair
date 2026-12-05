@@ -144,7 +144,7 @@ test('the log records owner, due date, priority, group and name changes', async 
   const item = await ok('POST', `/api/boards/${b.id}/items`, { name: 'Brief (demo)', owner_id: owner.id, due_date: '2026-12-10' });
   await ok('PATCH', `/api/board-items/${item.id}`, { name: 'Brief the fund (demo)', owner_id: other.id, due_date: '2026-12-17', priority: 'critical', group_id: b.groups[1].id });
   const body = (await ok('GET', `/api/board-items/${item.id}`)).updates_list[0].body;
-  for (const re of [/Owner: Owner \(demo\) to Other \(demo\)/, /Due: 2026-12-10 to 2026-12-17/, /Priority: none to Critical/, /Moved: This week to Next/, /Renamed from "Brief \(demo\)"/]) assert.match(body, re);
+  for (const re of [/Owner: Owner \(demo\) to Other \(demo\)/, /Due: 10 Dec 2026 to 17 Dec 2026/, /Priority: none to Critical/, /Moved: This week to Next/, /Renamed from "Brief \(demo\)"/]) assert.match(body, re);
   await ok('PATCH', `/api/board-items/${item.id}`, { notes: 'Notes only (demo)' });
   assert.equal((await ok('GET', `/api/board-items/${item.id}`)).updates_list.length, 1, 'a notes edit logs nothing');
 });
