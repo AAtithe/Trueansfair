@@ -2,6 +2,14 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 5 December 2026 (click-through demos)
+
+- Demos for three tasks only: send a letter, move to Acted, log a meeting. Why: each is a sequence across a screen or a pop-up, ending in a control the CRM can refuse. Simple tasks stay as written steps: a demo costs upkeep every time its screen changes.
+- The demo outlines real controls on real screens, not a recording or a sandbox. Why: people learn the screen they will use, and nothing drifts from the real layout without the browser tests failing.
+- The demo never presses a control itself. The user presses it, or presses Next to read on. Why: the controls send mail, change stages and write the engagement log; a demo that acted would put false records in a live database shared with production. Steps that open the next screen or form (opening a record, pressing Acted) must be pressed to carry on.
+- Built in the CRM (`public/tour.js`), no outside tour library. Why: no build step and no new dependency, matching the rest of the front end.
+- Desktop pop-up forms got the phones' fixed height and sticky Save row, because the screen guide outgrew a 900-pixel screen once it carried the demo button.
+
 ## 5 December 2026 (navigation and How to)
 
 - The sidebar is grouped by the job a screen does, not by data type: Start here, The case, The route, Relationships, Outreach, Delivery, Library and data. Why: a new member asks "where do I send a letter" or "where do I log a call", not "which table holds activities". Order inside each group follows the order of work (stakeholders, then the log, then meetings).

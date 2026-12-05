@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.18.0 (5 December 2026): click-through demos for three tasks
+
+- Click-through demos for the three tasks where people get stuck: Prepare and send a letter, Move a stakeholder to Acted, and Log a meeting. Each step outlines the real control on the real screen, says what it does and why, and moves on when you press it or press Next. On a phone the explanation docks at the bottom of the screen.
+- The demo never presses anything for you. Nothing is sent, moved or logged unless you do it yourself, so a demo can be run on a live record safely.
+- Start a demo from the Click-through demos card at the top of How to, Show me on the three task guides, or the screen guide on Pending messages, Stakeholders and Meetings. End it with End demo or Escape. It carries on across screens and pop-up forms.
+- Where a step does not apply it is skipped (no bracketed fields left, no action items). Where the screen has nothing to work on it says so: nothing due today points you to Upcoming; no meetings yet points you to Add notes; a stakeholder already at Acted shows its evidence card.
+- Pop-up forms on desktop now stay within the screen with Save or Close always visible at the bottom, as on phones.
+- Fixed: the bar at the top of each screen (0.17.0) could fail to draw on the very first screen after loading, showing "Something went wrong". The browser tests now fail any screen that shows that message.
+- Browser tests run all three demos from start to finish on phone and desktop, and check that each step finds its control and keeps its explanation on screen.
+
 ## 0.17.0 (5 December 2026): grouped menu and a How to helper
 
 - The sidebar is in seven groups by job: Start here (Overview, How to), The case (Playbook, Survey and evidence, Legal route), The route (Milestones, Jurisdictions, Pipeline), Relationships (Stakeholders, Engagement log, Meetings), Outreach (Pending messages, Replies), Delivery (Follow-ups, Projects, Team), Library and data (Notion, Import and export). Hover a screen or a group heading for what it is for.

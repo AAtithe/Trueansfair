@@ -3,6 +3,7 @@ import { PLAYBOOK, SURVEY, LEGAL_ARGUMENT, SURVEY_CAMPAIGN } from './playbook.js
 import { ANCHORS } from './anchors.js';
 import { mountAssistant } from './assistant.js';
 import { NAV_GROUPS, SCREEN_HELP, QUICK_START, DAILY, HOW_TOS, placeOf } from './help.js';
+import { TOURS, startTour, resumeTour } from './tour.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $('#view');
@@ -247,6 +248,7 @@ async function router() {
     try {
       await fn(params, ...m.slice(1));
       contextBar(nav);
+      resumeTour();
     } catch (err) {
       view.innerHTML = html`<div class="card"><h2>Something went wrong</h2><p class="muted">${err.message}</p></div>`;
     }
@@ -2355,7 +2357,7 @@ async function meetingRecord() {
 
 // ---------- navigation and the How to helper ----------
 // Function declarations, not consts: they run before later consts exist (see the Notion note above).
-let CURRENT_NAV = 'overview';
+var CURRENT_NAV = 'overview'; // var, not let: the first screen is drawn before this line runs
 
 // The sidebar, built from the groups in help.js so the menu and the guides never drift apart.
 function buildNav() {
@@ -2392,9 +2394,13 @@ function screenHelp(nav) {
     <p class="muted">Use it ${h.when.charAt(0).toLowerCase() + h.when.slice(1)}</p>
     <h3>How it works</h3>${guideSteps(h.steps)}
     ${h.rules.length ? html`<h3>Rules the CRM enforces</h3><ul class="help-rules">${join(h.rules, (r) => html`<li>${r}</li>`)}</ul>` : ''}
+    ${related.some((t) => t.tour) ? html`<h3>Click-through demo</h3><div class="actions">${join(related.filter((t) => t.tour), (t) => html`<button type="button" class="btn small" data-tour-start="${t.tour}">Show me: ${TOURS[t.tour].title}</button>`)}</div>` : ''}
     ${related.length ? html`<h3>Guides for this screen</h3><ul class="list-plain">${join(related, (t) => html`<li><a href="#/help?guide=${t.id}">${t.q}</a></li>`)}</ul>` : ''}
     <div class="foot"><a class="btn ghost" href="#/help">All guides</a><button class="btn" value="cancel">Close</button></div>`, async () => {},
-  (form) => { form.querySelector('.foot .btn:not(.ghost)')?.focus({ preventScroll: true }); form.scrollTop = 0; $('#modal').scrollTop = 0; });
+  (form) => {
+    form.querySelector('.foot .btn:not(.ghost)')?.focus({ preventScroll: true }); form.scrollTop = 0; $('#modal').scrollTop = 0;
+    form.querySelectorAll('[data-tour-start]').forEach((b) => { b.onclick = () => startTour(b.dataset.tourStart); });
+  });
 }
 
 // ? opens the guide for the screen you are on, unless you are typing or a pop-up is open.
@@ -2414,10 +2420,13 @@ async function helpView(params) {
     <summary><span class="howto-q">${t.q}</span>${t.screen ? html`<span class="chip">${placeOf(t.screen)?.label ?? ''}</span>` : html`<span class="chip">Assistant</span>`}</summary>
     ${guideSteps(t.steps)}
     ${t.why ? html`<p class="howto-why">${t.why}</p>` : ''}
-    ${t.screen ? html`<a class="btn ghost small" href="${placeOf(t.screen)?.href ?? '#/'}">Go to ${placeOf(t.screen)?.label ?? ''}</a>` : ''}
+    <div class="actions">${t.tour ? html`<button type="button" class="btn small" data-tour-start="${t.tour}">Show me</button>` : ''}
+    ${t.screen ? html`<a class="btn ghost small" href="${placeOf(t.screen)?.href ?? '#/'}">Go to ${placeOf(t.screen)?.label ?? ''}</a>` : ''}</div>
   </details>`;
   view.innerHTML = html`
     ${raw(pageHead('How to', 'Find the screen, then follow the steps', 'Every screen has a guide: press How this screen works at the top of it, or press ? on a keyboard. The assistant at the bottom of the screen will also do most of these for you.'))}
+    <section class="card tour-picks"><div class="card-head"><div><h2>Click-through demos</h2><p>The demo outlines each control on the real screen and moves on as you press it. It never presses anything for you: nothing is sent, moved or logged unless you do it.</p></div></div>
+      <div class="actions">${join(Object.entries(TOURS), ([id, t]) => html`<button type="button" class="btn" data-tour-start="${id}">${t.title}</button>`)}</div></section>
     <input type="search" id="help-q" class="help-search" placeholder="What do you want to do? For example: send, meeting, milestone" value="${q}" aria-label="Search the guides">
     <section class="howtos" id="howtos">${join(HOW_TOS, card)}<p class="empty card" id="howto-none" hidden>No guide matches. Try one word, or ask the assistant.</p></section>
     <section class="grid g-2" style="margin-top:24px">
@@ -2444,6 +2453,7 @@ async function helpView(params) {
   };
   $('#help-q').oninput = filter;
   if (q) filter();
+  view.querySelectorAll('[data-tour-start]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); startTour(b.dataset.tourStart); }; });
   view.querySelectorAll('[data-screen-help]').forEach((b) => { b.onclick = () => screenHelp(b.dataset.screenHelp); });
   if (open) $(`#guide-${CSS.escape(open)}`)?.scrollIntoView({ block: 'start' });
 }

@@ -62,3 +62,5 @@ What the founder asked for, in order. Key words quoted.
 58. "Merge to main". `main` is retired by decision 54 and production is `claude/jolly-fermat-ql8lsc`, the repository default, so meetings (PR #5) merges there.
 59. "Still doesn't work properly, can't scroll up and down, check desktop too. Add deep playwright as standard test for mobile and Felton" ("Felton" read as desktop). Fixed as 0.16.1; browser tests on phone and desktop added to `npm test`.
 60. "Can we group side bar, improve navigation to make it easier to use and understand the functions" and "Build in how too helper" ("how too" read as "how to"). Built as 0.17.0: the sidebar in seven groups by job, a bar on every screen saying where it sits with a guide for that screen (also on the ? key), and a How to screen with task guides, a first-week plan and a daily routine.
+61. "Does the guide function like a click through demo?" Answered no: written steps only. Recommended demos for the three tasks with a sequence and a blocking control.
+62. "Build click-through demos for those three". Built as 0.18.0: send a letter, move to Acted, log a meeting.

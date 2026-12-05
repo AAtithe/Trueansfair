@@ -59,7 +59,7 @@ export const SCREEN_HELP = {
   help: {
     purpose: 'Task-by-task guides to every part of the CRM, a first-week plan and a daily routine.',
     when: 'When you are new, or when you know what you want to do but not where it is done.',
-    steps: ['Type what you want to do in the search box, for example "send", "meeting" or "milestone".', 'Open a guide and follow the steps. Each one links to the screen it uses.'],
+    steps: ['Type what you want to do in the search box, for example "send", "meeting" or "milestone".', 'Open a guide and follow the steps. Each one links to the screen it uses.', 'For sending a letter, moving a stakeholder to Acted and logging a meeting, press Show me for a click-through demo on the real screen.'],
     rules: [],
   },
   playbook: {
@@ -229,13 +229,13 @@ export const HOW_TOS = [
     'Fill Next action and Due to create the follow-up in the same step.',
     'Log it. The engagement score updates and the stage may move on.',
   ] },
-  { id: 'stage', q: 'Move a stakeholder to the next stage, or to Acted', screen: 'stakeholders', steps: [
+  { id: 'stage', q: 'Move a stakeholder to the next stage, or to Acted', screen: 'stakeholders', tour: 'acted', steps: [
     'Open the stakeholder and press the stage in the row of steps.',
     'For Acted: what they did, when, a one or two sentence summary, and the public evidence link.',
     'Someone other than the owner checks it. Signed in, that is you, and you cannot check a stakeholder you own.',
     'For Declined: give the reason.',
   ], why: 'Acted is the campaign\'s proof. One weak claim undermines every strong one, so it needs public evidence and a second pair of eyes.' },
-  { id: 'send', q: 'Prepare and send a letter', screen: 'outreach', steps: [
+  { id: 'send', q: 'Prepare and send a letter', screen: 'outreach', tour: 'send', steps: [
     'Go to Pending messages. Start with Due now.',
     'Open the message. Fill every [bracketed] field and the To address.',
     'If the letter mentions an attachment, tick it. Files go in the Documents card on Pending messages with Add a file.',
@@ -247,7 +247,7 @@ export const HOW_TOS = [
     'Open the reply. Press the outcome that fits, or Mark read if it needs nothing.',
     'Draft a reply to answer it from the CRM.',
   ], why: 'A real reply stops that fund\'s automatic follow-ups the same day. Out of office replies do not.' },
-  { id: 'meeting', q: 'Get meeting notes into the CRM', screen: 'meetings', steps: [
+  { id: 'meeting', q: 'Get meeting notes into the CRM', screen: 'meetings', tour: 'meeting', steps: [
     'In the room: Meetings, Record a meeting, Start recording. Tell everyone first. Finish and save when done.',
     'On a call: Send the notetaker bot with the meeting link. Notes are written when the call ends.',
     'From another tool: link it on the Meetings screen once, or Add notes and paste.',

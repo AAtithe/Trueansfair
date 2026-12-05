@@ -26,6 +26,7 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
 | `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |
 | `public/help.js` | Sidebar groups, the guide for each screen, How to task guides | A screen, button label or enforced rule changes; a new screen needs a menu slot and a guide here |
+| `public/tour.js` | Click-through demos (send a letter, move to Acted, log a meeting): steps tied to real controls | Any control a demo points at changes; the browser tests run every demo |
 
 ## Rules for every session
 
