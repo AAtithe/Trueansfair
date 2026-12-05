@@ -64,3 +64,4 @@ What the founder asked for, in order. Key words quoted.
 60. "Improve", after Projects went live. Taken as improving Projects: stuck needs a blocker, a full activity log, admin-only deletion of items with history, board filters, and My work grouped by due date (0.17.0).
 61. "Let's also improve visuals". Taken as the Projects screens: colours in the house palette, board cards, timeline by status, dashboard headline, two-column item panel (0.17.0).
 62. "Great, please merge". 0.17.0 (Projects controls, filters and visual pass) fast-forwarded into production.
+63. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.18.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.

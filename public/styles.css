@@ -811,3 +811,11 @@ dialog:has(.item-layout:not(.single)) { width: min(1060px, calc(100vw - 32px)); 
 }
 .link-row { gap: 8px; }
 .link-row .sh-chip { max-width: 100%; }
+
+/* Team access: sign-in record, access log, own profile */
+.access-pulse { margin: 12px 0; }
+.profile-facts li { gap: 8px; justify-content: flex-start; }
+.events-table td, .access-table td { vertical-align: top; }
+.events-table .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: nowrap; }
+.harm-text { color: var(--harm, #9b2c2c); }
+.acting-buttons { display: flex; gap: 6px; flex-wrap: wrap; }

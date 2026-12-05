@@ -27,6 +27,27 @@ export const GUEST_HIDDEN_KEYS = new Set(['email', 'phone', 'to_email', 'from_em
 // of private conversations; a guest's own linked tool would also feed the shared register).
 export const GUEST_BLOCKED = [/^\/api\/inbox/, /^\/api\/notion\/(pages|page)$/, /^\/api\/meetings/];
 
+// The team access log (member_events). Labels are what the Team screens show.
+export const MEMBER_EVENTS = {
+  signed_in: 'Signed in',
+  first_sign_in: 'First sign-in; account linked',
+  joined_guest: 'Joined as a guest through open sign-up',
+  sign_in_refused: 'Sign-in refused',
+  signed_out: 'Signed out',
+  password_reset_sent: 'Password reset code sent by an admin',
+  password_reset_requested: 'Password reset code requested',
+  password_reset: 'Password reset with an emailed code',
+  password_changed: 'Password changed',
+  profile_updated: 'Profile updated',
+  member_added: 'Added to the team',
+  member_updated: 'Membership changed by an admin',
+};
+// A request after this long without one starts a new visit, logged as a sign-in. Tokens last 15 minutes
+// and the app refreshes them while open, so 30 minutes idle means the person came back.
+export const VISIT_GAP_MINUTES = 30;
+// IP address and device are personal data: kept 12 months, then blanked. The event itself stays.
+export const ACCESS_DETAIL_RETENTION_DAYS = 365;
+
 export const accessEnded = (m) => Boolean(m?.access_until) && Date.parse(m.access_until.replace(' ', 'T') + 'Z') <= Date.now();
 
 export const GOAL = {

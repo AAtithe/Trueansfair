@@ -18,7 +18,10 @@ import { mkdirSync } from 'node:fs';
 // board_updates). Items link to a stakeholder, a follow-up (tasks), an outreach message and a milestone.
 // Version 11 adds meeting notes: meetings, meeting_stakeholders, meeting_links (each member's link to a
 // note-taking tool), meeting_bots (our notetaker bot), and meeting_id on activities and tasks.
-export const SCHEMA_VERSION = 11;
+// Version 12 adds the team access record: team_members.last_seen_at, last_sign_in_at, sign_in_count,
+// the self-service profile fields (phone, location, bio, updated_at) and member_events, the log of
+// sign-ins, refused sign-ins, password resets and changes, and profile and access changes.
+export const SCHEMA_VERSION = 12;
 // Oldest version that can be upgraded in place. Anything older is refused, never dropped.
 export const MIN_UPGRADABLE = 4;
 
@@ -477,6 +480,27 @@ CREATE TABLE IF NOT EXISTS meeting_oauth_states (
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS meeting_id INTEGER REFERENCES meetings(id) ON DELETE SET NULL;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS meeting_id INTEGER REFERENCES meetings(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_activities_meeting ON activities(meeting_id);
+
+-- Version 12: team access record and own profile. Additive, so version 11 upgrades in place.
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS last_seen_at TEXT;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS last_sign_in_at TEXT;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS sign_in_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE team_members ADD COLUMN IF NOT EXISTS updated_at TEXT;
+CREATE TABLE IF NOT EXISTS member_events (
+  id ${ID},
+  team_member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+  actor_id INTEGER REFERENCES team_members(id) ON DELETE SET NULL,
+  event TEXT NOT NULL,
+  detail TEXT,
+  ip TEXT,
+  device TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+CREATE INDEX IF NOT EXISTS idx_member_events_member ON member_events(team_member_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_member_events_created ON member_events(created_at);
 `;
 
 // COUNT returns bigint and SUM over integers returns numeric; both come back as numbers.

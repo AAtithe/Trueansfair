@@ -55,6 +55,23 @@ async function readBody(req) {
 // Google callback carries a one-time state.
 const OPEN = new Set(['/api/health', '/api/mail/notify', '/api/mail/cron', '/api/notion/callback', '/api/meetings/inbound', '/api/meetings/cron', '/api/meetings/callback']);
 
+// Where a request came from, for the team access log: the caller's IP (Vercel puts it first in
+// x-forwarded-for) and a short device description from the user agent.
+export function clientMeta(req) {
+  const fwd = String(req.headers?.['x-forwarded-for'] ?? '').split(',')[0].trim();
+  const ip = fwd || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || null;
+  return { ip, device: describeDevice(req.headers?.['user-agent']) };
+}
+
+export function describeDevice(ua) {
+  if (!ua) return null;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\/|CriOS\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Other browser';
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'other system';
+  return `${browser} on ${os}`;
+}
+
 export function makeHandler(db, { auth = createAuth(), fetch, assistant = createAssistant({ fetch }) } = {}) {
   // On Vercel, sign-in is mandatory: a deployment without Neon Auth configured serves no data.
   const mustSignIn = Boolean(process.env.VERCEL) && !auth.enabled;
@@ -63,7 +80,7 @@ export function makeHandler(db, { auth = createAuth(), fetch, assistant = create
   let ready = null;
   const connect = () => {
     if (!ready) {
-      ready = Promise.resolve(db ?? openDb()).then((conn) => ({ conn, api: createApi(conn, { fetch }) }));
+      ready = Promise.resolve(db ?? openDb()).then((conn) => ({ conn, api: createApi(conn, { fetch, auth }) }));
       ready.catch(() => { ready = null; });
     }
     return ready;
@@ -74,7 +91,18 @@ export function makeHandler(db, { auth = createAuth(), fetch, assistant = create
       if (url.pathname.startsWith('/api/auth/')) {
         if (!auth.enabled) throw new HttpError(404, 'Sign-in is not configured');
         const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await readRaw(req);
-        return await auth.proxy(req, res, url.pathname.slice('/api/auth/'.length), url.search, body);
+        const path = url.pathname.slice('/api/auth/'.length);
+        // Password resets and changes go straight to Neon Auth; log the successful ones against the member.
+        let onDone;
+        if (req.method === 'POST' && /^(email-otp\/|change-password|reset-password|forget-password|request-password-reset)/.test(path)) {
+          const { api } = await connect();
+          if (api.loggedAuthPath(path)) {
+            let sent = null;
+            try { sent = JSON.parse(body?.toString('utf8') ?? 'null'); } catch { /* not JSON */ }
+            onDone = (status, json) => (status < 400 ? api.authEvent(path, sent, json, clientMeta(req)) : undefined);
+          }
+        }
+        return await auth.proxy(req, res, path, url.search, body, onDone);
       }
       if (url.pathname.startsWith('/api/')) {
         const { conn, api } = await connect();
@@ -85,7 +113,7 @@ export function makeHandler(db, { auth = createAuth(), fetch, assistant = create
         }
         if (mustSignIn) throw new HttpError(503, 'Sign-in is not configured on this deployment');
         let user = null;
-        if (auth.enabled && !OPEN.has(url.pathname)) user = await api.identify(await auth.verify(req.headers.authorization));
+        if (auth.enabled && !OPEN.has(url.pathname)) user = await api.identify(await auth.verify(req.headers.authorization), clientMeta(req));
         if (url.pathname === '/api/assistant') {
           if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
           return await assistant.respond({ db: conn, api, user, body: await readBody(req), res, headers: SECURITY });

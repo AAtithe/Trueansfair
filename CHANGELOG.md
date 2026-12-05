@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.18.0 (5 December 2026): team access record, password resets and own profile
+
+Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
+
+- Last signed in and last active for every member. The Team screen has an Access table (status, last signed in, last active, number of sign-ins) and each card says when the person last signed in. A request after 30 minutes of quiet counts as a new visit and is logged as a sign-in; ordinary requests write nothing. Team pulse flags "Never signed in" and "Not seen for 30 days" where sign-in is on.
+- Access log (new table `member_events`): sign-ins with IP address and device, first sign-ins and guest joins, refused sign-ins with the reason (inactive, guest access ended, email linked to another account), sign-outs, password reset codes sent by an admin, resets requested and completed from the sign-in screen, password changes, profile edits, members added, and every admin change to a membership in words ("role Analyst to Lead; admin rights granted") with the admin who made it. Admins see the whole log on the Team screen and each member's on their page; a member sees their own; nobody else sees anyone's. IP and device are blanked after 12 months; the event stays.
+- Password reset. Sign-in screen: "Forgot your password?" sends a code (Neon Auth Email OTP) and "Set a new password" takes the code and a new password, then signs in. Admins: "Send password reset" on a member's page emails them a code. Nobody, admin included, sees or sets another person's password. Two clicks within two minutes are refused.
+- My profile (`#/profile`, in the menu and beside Sign out). Each member edits their own name, phone, location and a short note on what they do on the campaign, changes their password (with "Sign out my other devices") and reads their own sign-in record. Email, role, focus, target, admin rights and access stay admin-only, enforced in the API. Guests never see phone or email.
+- Member pages show the profile, last signed in, last active and sign-in count; Edit and Send password reset show to admins only.
+- Browser tests now cover the member page and My profile on phone and desktop (21 screens).
+
 ## 0.17.0 (5 December 2026): Projects, sharper controls, filters and a visual pass
 
 No schema change; works on schema version 11.

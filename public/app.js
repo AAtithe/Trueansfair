@@ -34,6 +34,19 @@ const ago = (ts) => {
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 };
 const today = () => new Date().toISOString().slice(0, 10);
+const fmtDateTime = (ts) => { const d = asDate(ts); return d ? d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+// Finer than ago(): for sign-in times, where minutes and hours matter.
+const seenAgo = (ts) => {
+  if (!ts) return 'Never';
+  const mins = Math.floor((Date.now() - asDate(ts)) / 60_000);
+  if (mins < 5) return 'Active now';
+  if (mins < 60) return `${mins} minutes ago`;
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)} hour${mins < 120 ? '' : 's'} ago`;
+  if (mins < 48 * 60) return 'Yesterday';
+  if (mins < 14 * 24 * 60) return `${Math.floor(mins / 1440)} days ago`;
+  return fmtDate(ts);
+};
+const lastSeen = (m) => m.last_seen_at ?? m.last_sign_in_at;
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 // With sign-in on, the signed-in member is who acts; the server ignores identity fields in the body.
 let SESSION = { auth: false, user: null };
@@ -226,6 +239,7 @@ const routes = [
   [/^\/projects\/(\d+)$/, 'projects', boardView],
   [/^\/team$/, 'team', team],
   [/^\/team\/(\d+)$/, 'team', memberDetail],
+  [/^\/profile$/, 'profile', profileView],
   [/^\/evidence$/, 'evidence', evidenceView],
   [/^\/legal$/, 'legal', legalView],
   [/^\/notion$/, 'notion', notionView],
@@ -1090,9 +1104,13 @@ async function activityLog(params) {
 
 // ----- team -----
 async function team() {
-  const d = await api('/api/dashboard');
+  const isAdmin = !SESSION.auth || SESSION.user?.is_admin;
+  const [d, members, log] = await Promise.all([api('/api/dashboard'), api('/api/team'), isAdmin ? api('/api/team/events') : null]);
+  const statusOf = (m) => (!m.active ? html`<span class="chip">Inactive</span>`
+    : m.access_until ? html`<span class="chip brass">Guest until ${fmtDate(m.access_until)}</span>`
+      : m.is_admin ? html`<span class="chip ink">Admin</span>` : html`<span class="chip stage">Member</span>`);
   view.innerHTML = html`
-    ${raw(pageHead('Team', 'Looking after the people doing the work', 'Output against target alongside wellbeing and workload. A stretched team loses arguments it should win. Flags show where to step in.', '<button class="btn" id="add-member">Add team member</button>'))}
+    ${raw(pageHead('Team', 'Looking after the people doing the work', 'Output against target alongside wellbeing and workload. A stretched team loses arguments it should win. Flags show where to step in.', `<a class="btn ghost" href="#/profile">My profile</a>${isAdmin ? '<button class="btn" id="add-member">Add team member</button>' : ''}`))}
     <section class="grid g-3">${join(d.team, (m) => html`<article class="card person" data-href="#/team/${m.id}">
       <div class="person-top"><div class="avatar">${initials(m.name)}</div><div><h3>${m.name}</h3><div class="cell-sub">${m.role ?? ''}</div></div></div>
       <div class="pulse">
@@ -1102,8 +1120,37 @@ async function team() {
       </div>
       <div class="bar thin ${m.this_week >= m.weekly_target ? '' : 'brass'}"><span style="width:${Math.min(100, (m.this_week / Math.max(1, m.weekly_target)) * 100)}%"></span></div>
       <div class="cell-sub">${m.owned} owned, ${m.wins} won, ${m.open_tasks} open follow-ups. Last check-in ${m.last_checkin ? fmtDate(m.last_checkin) : 'never'}.</div>
-      <div class="flags">${join(m.flags, (f) => html`<span class="chip harm">${f}</span>`)}</div></article>`)}</section>`;
-  $('#add-member').onclick = () => memberForm();
+      ${SESSION.auth ? raw(html`<div class="cell-sub">Last signed in ${m.last_sign_in_at ? seenAgo(m.last_sign_in_at).toLowerCase() : 'never'}${lastSeen(m) && seenAgo(lastSeen(m)) === 'Active now' ? '; active now' : ''}.</div>`) : ''}
+      <div class="flags">${join(m.flags, (f) => html`<span class="chip harm">${f}</span>`)}</div></article>`)}</section>
+
+    <section class="card" style="margin-top:24px">
+      <div class="card-head"><div><h2>Access</h2><p>Who can get in, and when they last did. Someone who has not signed in for a month is not working the campaign through the CRM: find out why before their relationships go cold.</p></div></div>
+      <div class="table-wrap"><table class="access-table"><thead><tr><th>Member</th><th>Status</th><th>Last signed in</th><th>Last active</th><th class="num">Sign-ins</th></tr></thead>
+      <tbody>${join(members, (m) => html`<tr class="link" data-href="#/team/${m.id}">
+        <td><div class="cell-title">${m.name}</div><div class="cell-sub">${m.role ?? ''}</div></td>
+        <td>${statusOf(m)}</td>
+        <td>${m.last_sign_in_at ? raw(html`<span title="${fmtDateTime(m.last_sign_in_at)}">${seenAgo(m.last_sign_in_at)}</span>`) : raw('<span class="muted">Never</span>')}</td>
+        <td>${lastSeen(m) ? raw(html`<span title="${fmtDateTime(lastSeen(m))}">${seenAgo(lastSeen(m))}</span>`) : raw('<span class="muted">Never</span>')}</td>
+        <td class="num">${m.sign_in_count ?? 0}</td></tr>`)}</tbody></table></div>
+      ${SESSION.auth ? '' : raw('<p class="reference">Sign-in is off on this copy, so nobody signs in and these columns stay empty.</p>')}
+    </section>
+
+    ${log ? raw(html`<section class="card" style="margin-top:24px">
+      <div class="card-head"><div><h2>Access log</h2><p>Sign-ins, refused sign-ins, password resets and changes, and every change to a membership or profile, with who made it. Admins only: it holds IP addresses and devices, which are blanked after 12 months.</p></div></div>
+      ${eventTable(log, { member: true })}</section>`) : ''}`;
+  $('#add-member')?.addEventListener('click', () => memberForm());
+}
+
+// The access log as a table. member: show whose record each line is on (the team-wide log).
+function eventTable(events, { member = false } = {}) {
+  if (!events.length) return html`<p class="empty">Nothing logged yet.</p>`;
+  return html`<div class="table-wrap"><table class="events-table"><thead><tr><th>When</th>${member ? raw('<th>Member</th>') : ''}<th>What</th><th>By</th><th>Device</th><th>IP address</th></tr></thead>
+    <tbody>${join(events, (e) => html`<tr>
+      <td><span title="${fmtDateTime(e.created_at)}">${fmtDateTime(e.created_at)}</span></td>
+      ${member ? raw(html`<td><a href="#/team/${e.team_member_id}">${e.member_name}</a></td>`) : ''}
+      <td><div class="${e.event === 'sign_in_refused' ? 'cell-title harm-text' : 'cell-title'}">${e.label}</div>${e.detail ? raw(html`<div class="cell-sub">${e.detail}</div>`) : ''}</td>
+      <td>${e.actor_name ?? raw(`<span class="muted">${['sign_in_refused', 'password_reset_requested'].includes(e.event) ? 'Not signed in' : 'System'}</span>`)}</td>
+      <td>${e.device ?? ''}</td><td class="mono">${e.ip ?? ''}</td></tr>`)}</tbody></table></div>`;
 }
 
 function memberForm(m) {
@@ -1131,12 +1178,17 @@ function memberForm(m) {
 
 async function memberDetail(_, id) {
   const m = await api(`/api/team/${id}`);
+  const isAdmin = !SESSION.auth || SESSION.user?.is_admin;
+  const isSelf = SESSION.user?.id === m.id;
   const maxW = Math.max(1, m.weekly_target, ...m.weekly.map((w) => w.n));
   view.innerHTML = html`
     <div class="detail-head">
       <div><div class="eyebrow"><a href="#/team">Team</a></div><h1>${m.name}</h1>
         <div class="meta-line"><span class="chip">${m.role ?? 'No role set'}</span>${m.focus_segment ? raw(html`<span class="chip brass">${META.workstreams[m.focus_segment]?.label ?? ''}</span>`) : ''}<span class="muted">Target ${m.weekly_target} touches a week</span></div></div>
-      <div class="actions"><button class="btn" id="checkin">Record check-in</button><button class="btn ghost" id="edit">Edit</button></div>
+      <div class="actions"><button class="btn" id="checkin">Record check-in</button>
+        ${isSelf ? raw('<a class="btn ghost" href="#/profile">Edit my profile</a>') : ''}
+        ${isAdmin ? raw('<button class="btn ghost" id="edit">Edit</button>') : ''}
+        ${isAdmin && SESSION.auth && m.email && m.active ? raw('<button class="btn ghost" id="reset-password">Send password reset</button>') : ''}</div>
     </div>
     <section class="grid g-main">
       <div class="grid" style="align-content:start">
@@ -1146,8 +1198,11 @@ async function memberDetail(_, id) {
             ${c.wins ? raw(html`<p><b>Wins.</b> ${c.wins}</p>`) : ''}${c.blockers ? raw(html`<p><b>Blockers.</b> ${c.blockers}</p>`) : ''}
             ${c.support_needed ? raw(html`<p><b>Support needed.</b> ${c.support_needed}</p>`) : ''}${c.actions ? raw(html`<p><b>Agreed actions.</b> ${c.actions}</p>`) : ''}</div></li>`).join('')}</ul>`)
             : raw('<p class="empty">No check-ins yet. Book one this week.</p>')}</div>
+        ${m.events ? raw(html`<div class="card"><div class="card-head"><div><h2>Access log</h2><p>${isSelf ? 'Your sign-ins and account changes. A sign-in you do not recognise: change your password and sign out other devices on My profile, then tell an admin.' : 'Sign-ins, password events and changes to this membership. Visible to admins and the member only.'}</p></div></div>
+          ${eventTable(m.events)}</div>`) : ''}
       </div>
       <div class="grid" style="align-content:start">
+        ${raw(accessCard(m))}
         <div class="card"><div class="card-head"><div><h2>Output</h2><p>Touches per week, last 12 weeks</p></div></div>
           <div class="spark">${join(m.weekly, (w) => html`<div class="col"><div class="stack" style="height:${(w.n / maxW) * 100}%"><i class="pos" style="flex:1"></i></div><small>${fmtShort(w.week)}</small></div>`)}</div></div>
         <div class="card"><div class="card-head"><h2>Open follow-ups</h2></div>${m.open_tasks.length ? raw(`<ul class="list-plain">${m.open_tasks.map((t) => taskRow(t)).join('')}</ul>`) : raw('<p class="empty">Clear.</p>')}</div>
@@ -1155,9 +1210,103 @@ async function memberDetail(_, id) {
         ${m.jurisdictions.length ? raw(html`<div class="card"><div class="card-head"><h2>Jurisdictions led</h2></div><ul class="list-plain">${join(m.jurisdictions, (j) => html`<li><a href="#/jurisdictions/${j.id}">${j.name}</a></li>`)}</ul></div>`) : ''}
       </div>
     </section>`;
-  $('#edit').onclick = () => memberForm(m);
+  $('#edit')?.addEventListener('click', () => memberForm(m));
+  $('#reset-password')?.addEventListener('click', () => resetPasswordFor(m));
   $('#checkin').onclick = () => checkinForm(m);
   bindTaskChecks();
+}
+
+// Who someone is beyond the role, and their sign-in record at a glance.
+function accessCard(m) {
+  const about = [m.location ? html`<li><span class="muted">Based in</span> ${m.location}</li>` : '', m.phone ? html`<li><span class="muted">Phone</span> ${m.phone}</li>` : '',
+    m.email ? html`<li><span class="muted">Email</span> ${m.email}</li>` : ''].join('');
+  return html`<div class="card"><div class="card-head"><div><h2>Profile and access</h2></div></div>
+    ${m.bio ? raw(html`<p>${m.bio}</p>`) : ''}
+    ${about ? raw(`<ul class="list-plain profile-facts">${about}</ul>`) : ''}
+    <div class="pulse access-pulse">
+      <div><b title="${fmtDateTime(m.last_sign_in_at)}">${m.last_sign_in_at ? seenAgo(m.last_sign_in_at) : 'Never'}</b><small>Last signed in</small></div>
+      <div><b title="${fmtDateTime(lastSeen(m))}">${lastSeen(m) ? seenAgo(lastSeen(m)) : 'Never'}</b><small>Last active</small></div>
+      <div><b>${m.sign_in_count ?? 0}</b><small>Sign-ins</small></div>
+    </div>
+    <p class="cell-sub">On the team since ${fmtDate(m.created_at)}.${m.updated_at ? ` Record last changed ${fmtDate(m.updated_at)}.` : ''}${m.access_until ? ` Guest access ends ${fmtDate(m.access_until)}.` : ''}${m.active ? '' : ' Inactive: cannot sign in.'}</p>
+  </div>`.__html;
+}
+
+// An admin sends a reset code. The member types it on the sign-in screen with a new password, so
+// nobody else ever knows it.
+function resetPasswordFor(m) {
+  openModal(html`<h2>Send ${m.name} a password reset</h2>
+    <p>Neon Auth emails a one-time code to ${m.email}. ${m.name} opens the CRM, chooses "Forgot your password?", then "I have a code", and sets a new password with it. The code expires after 15 minutes.</p>
+    <p class="muted">You never see or set the password. Use this when someone is locked out, or straight away if you think an account has been used by someone else; after the reset, ask them to sign out other devices from My profile.</p>
+    ${raw(modalFoot('Send reset code'))}`,
+  async () => {
+    const r = await api(`/api/team/${m.id}/password-reset`, { method: 'POST', body: {} });
+    toast(`Reset code sent to ${r.sent_to}`);
+    router();
+  });
+}
+
+// ----- my profile -----
+async function profileView() {
+  if (!SESSION.auth && !actingAs()) {
+    view.innerHTML = html`${raw(pageHead('My profile', 'Choose who you are first', 'Sign-in is off on this copy. Pick yourself under Working as, then come back.'))}`;
+    return;
+  }
+  const me = await api(SESSION.auth ? '/api/me' : `/api/me?team_member_id=${actingAs()}`);
+  view.innerHTML = html`
+    ${raw(pageHead('My profile', me.name, 'How the team sees you, your password, and your own sign-in record. Email, role, focus and target are set by an admin: ask one if they are wrong.', `<a class="btn ghost" href="#/team/${me.id}">View my team page</a>`))}
+    <section class="grid g-2">
+      <form class="card" id="profile-form">
+        <div class="card-head"><div><h2>About you</h2><p>Shown to the team. Guests do not see your phone or email.</p></div></div>
+        <div class="form-grid">
+          <label class="field">Name<input name="name" required maxlength="120" value="${me.name}"></label>
+          <label class="field">Phone<input name="phone" type="tel" maxlength="40" value="${me.phone ?? ''}"></label>
+          <label class="field">Based in<input name="location" maxlength="120" placeholder="City, country" value="${me.location ?? ''}"></label>
+          <div class="field">Email<span class="signed-who">${me.email ?? 'None'}</span></div>
+          <div class="field">Role<span class="signed-who">${me.role ?? 'Not set'}</span></div>
+          <div class="field">Access<span class="signed-who">${me.is_admin ? 'Admin' : me.access_until ? `Guest until ${fmtDate(me.access_until)}` : 'Team member'}</span></div>
+          <label class="field full">What you do on the campaign<textarea name="bio" maxlength="1000" placeholder="Two lines: the relationships you hold and what you are pushing this quarter">${me.bio ?? ''}</textarea></label>
+        </div>
+        <div class="foot"><button class="btn" type="submit">Save profile</button></div>
+      </form>
+      ${SESSION.auth ? raw(html`<form class="card" id="password-form">
+        <div class="card-head"><div><h2>Password</h2><p>At least 8 characters. Length beats complexity: a phrase of four unrelated words is stronger than a short string of symbols.</p></div></div>
+        <div class="form-grid">
+          <label class="field full">Current password<input name="current" type="password" autocomplete="current-password" required></label>
+          <label class="field">New password<input name="next" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="field">New password again<input name="again" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="check full"><input type="checkbox" name="revoke" checked> Sign out my other devices</label>
+        </div>
+        <div class="foot"><button class="btn" type="submit">Change password</button></div>
+        <p class="cell-sub">Forgotten it? Sign out and choose "Forgot your password?" on the sign-in screen.</p>
+      </form>`) : raw('<div class="card"><div class="card-head"><h2>Password</h2></div><p class="muted">Sign-in is off on this copy of the CRM, so there is no password to change.</p></div>')}
+    </section>
+    <section class="card" style="margin-top:24px">
+      <div class="card-head"><div><h2>Your sign-in record</h2><p>Last signed in ${me.last_sign_in_at ? fmtDateTime(me.last_sign_in_at) : 'never'}; ${me.sign_in_count ?? 0} sign-ins in all. A sign-in you do not recognise: change your password above with "Sign out my other devices" ticked, then tell an admin.</p></div></div>
+      ${eventTable(me.events)}
+    </section>`;
+  $('#profile-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try {
+      await api('/api/me', { method: 'PATCH', body: SESSION.auth ? f : { ...f, team_member_id: actingAs() } });
+      await loadTeam();
+      if (SESSION.user) { SESSION.user.name = f.name.trim(); const who = $('.acting strong'); if (who) who.textContent = SESSION.user.name; }
+      toast('Profile saved');
+      router();
+    } catch (err) { toast(err.message, true); }
+  };
+  $('#password-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (f.next !== f.again) return toast('The new passwords do not match', true);
+    if (f.next === f.current) return toast('Choose a password you have not used here before', true);
+    const { res, data } = await authCall('change-password', { currentPassword: f.current, newPassword: f.next, revokeOtherSessions: Boolean(f.revoke) });
+    if (!res.ok) return toast(data?.message || 'Could not change the password', true);
+    e.target.reset();
+    toast('Password changed');
+    router();
+  });
 }
 
 function checkinForm(m) {
@@ -1643,12 +1792,22 @@ function showSignIn(message = '', mode = signinMode) {
   $('.shell').hidden = true;
   const box = $('#signin');
   box.hidden = false;
-  const title = { in: 'Sign in', up: 'Create your account', verify: 'Check your email' }[mode];
+  const title = { in: 'Sign in', up: 'Create your account', verify: 'Check your email', forgot: 'Reset your password', reset: 'Set a new password' }[mode];
   box.innerHTML = html`<form class="signin-card" id="signin-form" novalidate>
       <div class="eyebrow">True and Fair campaign</div>
       <h1>${title}</h1>
       ${message ? raw(html`<p class="signin-msg">${message}</p>`) : ''}
-      ${mode === 'verify' ? raw(html`
+      ${mode === 'forgot' ? raw(html`
+        <p class="muted">Enter the email you sign in with. If it has an account, we send a code to set a new password.</p>
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
+        <button class="btn" type="submit">Send reset code</button>
+        <button class="btn ghost" type="button" data-mode="reset">I have a code</button>`) : mode === 'reset' ? raw(html`
+        <p class="muted">Enter the code from the email (from you or from an admin) and choose a new password. Codes expire after 15 minutes.</p>
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
+        <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
+        <label class="field">New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="field">New password again<input name="again" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn" type="submit">Set password and sign in</button>`) : mode === 'verify' ? raw(html`
         <p class="muted">We sent a code to ${pending?.email ?? 'your email'}. It expires after 15 minutes.</p>
         <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
         <button class="btn" type="submit">Verify and sign in</button>
@@ -1657,12 +1816,20 @@ function showSignIn(message = '', mode = signinMode) {
         <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
         <label class="field">Password<input name="password" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="8" required></label>
         <button class="btn" type="submit">${mode === 'up' ? 'Create account' : 'Sign in'}</button>`)}
-      <p class="signin-switch">${mode === 'in' ? raw('New to the team? <a href="#" data-mode="up">Create your account</a>') : raw('Already have an account? <a href="#" data-mode="in">Sign in</a>')}</p>
+      ${mode === 'in' ? raw('<p class="signin-switch"><a href="#" data-mode="forgot">Forgot your password?</a></p>') : ''}
+      <p class="signin-switch">${mode === 'in' ? raw('New to the team? <a href="#" data-mode="up">Create your account</a>') : mode === 'up' ? raw('Already have an account? <a href="#" data-mode="in">Sign in</a>') : raw('<a href="#" data-mode="in">Back to sign in</a>')}</p>
       <p class="muted signin-note">${HEALTH.open_signup_until
         ? `Sign-up is open until ${fmtDate(HEALTH.open_signup_until)}: anyone with a verified email can sign in as a guest until then.`
         : 'Access is for the campaign team. An admin adds your email to the team first.'}</p>
     </form>`;
-  box.querySelectorAll('[data-mode]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); showSignIn('', a.dataset.mode); }; });
+  box.querySelectorAll('[data-mode]').forEach((a) => {
+    a.onclick = (e) => {
+      e.preventDefault();
+      const typed = box.querySelector('input[name=email]')?.value.trim();
+      if (typed) pending = { ...pending, email: typed };
+      showSignIn('', a.dataset.mode);
+    };
+  });
   $('#resend')?.addEventListener('click', async () => {
     const { res, data } = await authCall('email-otp/send-verification-otp', { email: pending?.email, type: 'email-verification' });
     showSignIn(res.ok ? 'A new code is on its way.' : data?.message || 'Could not send a code', 'verify');
@@ -1674,12 +1841,26 @@ function showSignIn(message = '', mode = signinMode) {
     button.disabled = true;
     try { await signinStep(mode, f); } finally { button.disabled = false; }
   };
-  box.querySelector('input')?.focus();
+  (mode === 'reset' && pending?.email ? box.querySelector('input[name=otp]') : box.querySelector('input'))?.focus();
 }
 
 const needsVerification = (res, data) => res.status === 403 && /verif/i.test(`${data?.code} ${data?.message}`);
 
 async function signinStep(mode, f) {
+  if (mode === 'forgot') {
+    pending = { email: f.email.trim() };
+    // Neon Auth answers the same whether or not the email has an account, so this reveals nothing.
+    const { res, data } = await authCall('email-otp/send-verification-otp', { email: pending.email, type: 'forget-password' });
+    if (!res.ok) return showSignIn(data?.message || 'Could not send a code. Try again in a minute.', 'forgot');
+    return showSignIn('If that email has an account, a code is on its way. Check spam if it has not arrived in two minutes.', 'reset');
+  }
+  if (mode === 'reset') {
+    pending = { email: f.email.trim() };
+    if (f.password !== f.again) return showSignIn('The new passwords do not match.', 'reset');
+    const { res, data } = await authCall('email-otp/reset-password', { email: pending.email, otp: f.otp.trim(), password: f.password });
+    if (!res.ok) return showSignIn(data?.message || 'That code did not work. Ask for a new one.', 'reset');
+    return passwordSignIn(pending.email, f.password);
+  }
   if (mode === 'verify') {
     const { res, data } = await authCall('email-otp/verify-email', { email: pending.email, otp: f.otp.trim() });
     if (!res.ok) return showSignIn(data?.message || 'That code did not work', 'verify');
@@ -1711,6 +1892,7 @@ async function passwordSignIn(email, password) {
 }
 
 async function signOut() {
+  await api('/api/session/sign-out', { method: 'POST', body: {} }).catch(() => {});
   await authCall('sign-out', {}).catch(() => {});
   TOKEN = null;
   SESSION.user = null;
@@ -1736,7 +1918,7 @@ async function start() {
     const box = $('.acting');
     box.innerHTML = html`<span class="acting-label">Signed in as</span><strong>${data.user.name}</strong>
       <span class="acting-sub">${data.user.is_admin ? 'Admin' : 'Team member'}</span>
-      <button class="btn ghost small" id="sign-out" type="button">Sign out</button>`;
+      <span class="acting-buttons"><a class="btn ghost small" href="#/profile">My profile</a><button class="btn ghost small" id="sign-out" type="button">Sign out</button></span>`;
     $('#sign-out').onclick = signOut;
   }
   $('#signin').hidden = true;

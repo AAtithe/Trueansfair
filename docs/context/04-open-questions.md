@@ -2,6 +2,9 @@
 
 ## Needed from the founder
 
+- Neon Auth: switch on "Revoke sessions on password reset" (Neon console, Auth, Settings, Sign-in with Email; off by default) so a reset signs out every other device. Not checked whether the production project has it on.
+- Password reset codes: confirm Neon Auth sends the forget-password Email OTP in production (verification codes already work; the reset type has not been tried live).
+- Access log retention: IP address and device are blanked after 12 months (inferred). Confirm against the firm's data retention policy.
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
 - Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
 - Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.

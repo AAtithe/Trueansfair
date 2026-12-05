@@ -27,7 +27,7 @@ const SKIP = process.env.E2E === '0' ? 'E2E=0' : !pw ? 'Playwright is not instal
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ROUTES = ['/', '/route', '/jurisdictions', '/evidence', '/legal', '/stakeholders', '/stakeholders/1', '/pipeline',
-  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/notion', '/playbook', '/import'];
+  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/team/1', '/profile', '/notion', '/playbook', '/import'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REPLY = ['Here is where things stand.', '', '## Follow-ups due', ...Array.from({ length: 14 }, (_, i) => `- **Item ${i + 1}**: a line long enough to wrap on a phone screen so the reply runs well past one screen.`),

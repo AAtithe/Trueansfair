@@ -2,6 +2,17 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 5 December 2026 (team access record, password reset, own profile)
+
+- Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".
+- A sign-in is a visit, not a request. Neon Auth tokens last 15 minutes and the app refreshes them silently, so the server never sees a single "sign-in" moment. A request after 30 minutes of quiet is logged as a new sign-in; signing out clears the clock. Why: logging every request floods the log and costs a database write per click; this records what a manager wants to know (when did they last come in, from where) at one write per visit. Cost: someone who leaves a tab open all day shows one sign-in.
+- Password reset by code, never by an admin setting a password. Admins trigger the same emailed code the member can request themselves. Why: a password an admin has set is a password two people know, and the log could not then prove who acted. It also works without the Better Auth admin plugin, which Neon Auth does not expose.
+- Password events are logged by the server as it forwards the call to Neon Auth, only when Neon Auth accepts it, and only for emails on the team. Why: the reset and change happen in Neon Auth, not the CRM; the proxy is the one place that sees them. Strangers asking for resets leave no trace, so the log cannot be used to fill the database.
+- Refused sign-ins are logged once per member and reason every ten minutes. Why: an inactive member retrying, or another account using a member's email, is the signal worth seeing; repeated retries are noise.
+- The access log is visible to admins and to the member themselves only. Why: it holds IP addresses and devices, which are personal data under UK GDPR. IP and device are blanked after 12 months and the event kept: enough to investigate a suspected misuse, not a permanent location history. Inferred retention period, not taken from a firm policy; see open questions.
+- Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
+- Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
+
 ## 5 December 2026 (Projects visuals)
 
 - Founder: "Let's also improve visuals", read as the Projects screens.

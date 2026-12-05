@@ -41,12 +41,13 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 ## Technical notes
 
 - Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, `@anthropic-ai/sdk`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm run build:assistant`, `npm start`, `npm test`.
-- Schema version 11 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
+- Schema version 12 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
 - SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
 - Previews share production's Neon database; `migrate` refuses to upgrade an existing database when `VERCEL_ENV=preview` unless `ALLOW_PREVIEW_MIGRATIONS=1`.
 - Hosted on Vercel (project `trueandfair`), functions in London (lhr1) beside the Neon database. `src/server.js` default-exports the handler. Each build runs `seed:reference`, which only touches an empty database.
 - This cloud session's environment has its own `DATABASE_URL` for an unrelated database. Run local commands with `env -u DATABASE_URL -u DATABASE_URL_UNPOOLED`.
 - Sign-in: Neon Auth through `src/auth.js` (proxy at `/api/auth/*`, EdDSA token checked against the JWKS). The API takes identity from the token, never the body. Admin-only actions call `adminOnly()` in `src/api.js`. Tests sign their own tokens (`test/auth.test.js`).
+- Team access (`member_events`, `#/profile`): a request after 30 minutes quiet is a sign-in (`touch` in `identify`); password events are logged from the auth proxy (`authEvent`); admins send reset codes (`POST /api/team/:id/password-reset`); members edit their own profile (`PATCH /api/me`). The log is for admins and the member only. Tests in `test/auth.test.js`.
 - Guests (`isGuest` in `src/domain.js`) get contact fields blanked in every API response (`GUEST_HIDDEN_KEYS`), and are blocked from the inbox, contact writes, downloads and the Notion library.
 - Open sign-up until `OPEN_SIGNUP_UNTIL` in `src/domain.js` (18 December 2026): verified strangers join as guests with `access_until`; tests set the env var to '' to close it.
 - Domain constants in `src/domain.js`; API in `src/api.js`; front end in `public/` (no build step).
