@@ -2,6 +2,15 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 5 December 2026 (navigation and How to)
+
+- The sidebar is grouped by the job a screen does, not by data type: Start here, The case, The route, Relationships, Outreach, Delivery, Library and data. Why: a new member asks "where do I send a letter" or "where do I log a call", not "which table holds activities". Order inside each group follows the order of work (stakeholders, then the log, then meetings).
+- "The route" in the menu is now labelled Milestones, under a group called The route that also holds Jurisdictions and Pipeline. Why: the old label named the screen after the whole strategy, which made it unclear what the screen held. The screen title is unchanged.
+- One source for the menu and the guides (`public/help.js`). The sidebar is built from it, so a new screen cannot appear in the menu without a guide slot, and the guides cannot drift from the menu.
+- Help sits where the work is: a slim bar at the top of each screen names its group and opens that screen's guide (purpose, when to use it, steps, the rules the CRM enforces). The ? key does the same on a keyboard. A separate How to screen holds task guides searchable by plain words. Why: people look for help at the moment they are stuck on a screen; a manual on a separate page is read once and forgotten.
+- Guides name buttons exactly as the app shows them and state the enforced controls (evidence for Acted, bracketed fields, final opinion before notice). Nothing in the guides is new policy; each rule restates a control already enforced in the API.
+- Rejected: collapsible menu groups. With 19 screens all groups fit open, and collapsed groups hide screens from people who do not yet know they exist.
+
 ## 4 December 2026 (browser tests)
 
 - Browser tests run inside `npm test`, not as a separate optional step. Why: the founder asked for them as standard, and the last three faults (page width, reply placement, conversation scrolling) were all visible only in a browser.

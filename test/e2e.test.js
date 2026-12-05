@@ -8,7 +8,8 @@
 //   - the assistant opens, shows its reply inside the conversation (never over the text box),
 //     the conversation scrolls up and down, and the page scrolls again once it is closed;
 //   - the phone menu opens, scrolls to its last link, navigates and closes;
-//   - a pop-up form keeps its Save button on screen.
+//   - a pop-up form keeps its Save button on screen;
+//   - the sidebar is grouped, every screen says where it sits and opens its guide, and How to search filters.
 // The assistant uses a stand-in model that streams a long reply with delays and makes a tool call,
 // so the test needs no API key and spends nothing.
 import { test, before, after, describe } from 'node:test';
@@ -27,7 +28,7 @@ const SKIP = process.env.E2E === '0' ? 'E2E=0' : !pw ? 'Playwright is not instal
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ROUTES = ['/', '/route', '/jurisdictions', '/evidence', '/legal', '/stakeholders', '/stakeholders/1', '/pipeline',
-  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/notion', '/playbook', '/import'];
+  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/notion', '/playbook', '/import', '/help'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REPLY = ['Here is where things stand.', '', '## Follow-ups due', ...Array.from({ length: 14 }, (_, i) => `- **Item ${i + 1}**: a line long enough to wrap on a phone screen so the reply runs well past one screen.`),
@@ -182,6 +183,35 @@ for (const kind of ['phone', 'desktop']) {
       await page.evaluate(() => scrollTo(0, 0));
       await scroll(vp.width / 2, vp.height / 3, 500);
       assert.ok(await page.evaluate(() => scrollY) > 100, 'page scrolls after the assistant closes');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    test(`${kind}: grouped menu, screen guide and How to search`, async () => {
+      const { ctx, page, errors } = await open(kind, '/stakeholders');
+      assert.equal(await page.locator('#nav .nav-group').count(), 7, 'seven menu groups');
+      assert.equal(await page.locator('#nav a').count(), 18, 'every screen is in the menu once');
+      assert.match(await page.locator('.context-bar .crumb').innerText(), /Relationships\s*\/\s*Stakeholders/i);
+      await page.click('#screen-help');
+      await page.waitForSelector('#modal[open]');
+      assert.match(await page.locator('#modal h2').innerText(), /Stakeholders/);
+      const close = await box(page, '#modal .foot .btn:not(.ghost)');
+      assert.ok(close.y + close.height <= page.viewportSize().height, 'Close is on screen');
+      await page.click('#modal .foot .btn:not(.ghost)');
+      await page.waitForSelector('#modal', { state: 'hidden' });
+      if (kind === 'desktop') {
+        await page.keyboard.press('Shift+Slash');
+        await page.waitForSelector('#modal[open]');
+        await page.keyboard.press('Escape');
+      }
+      await page.goto(base + '/#/help');
+      await page.waitForSelector('#help-q');
+      await page.fill('#help-q', 'milestone');
+      const shown = await page.locator('.howto:not([hidden])').count();
+      assert.ok(shown >= 1 && shown < await page.locator('.howto').count(), `search narrows the guides (${shown} shown)`);
+      assert.equal(await page.locator('#guide-milestone').evaluate((d) => d.open), true, 'the match opens');
+      await page.fill('#help-q', 'zzqx');
+      assert.equal(await page.locator('#howto-none').isVisible(), true, 'says when nothing matches');
       assert.deepEqual(errors, []);
       await ctx.close();
     });

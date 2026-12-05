@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.17.0 (5 December 2026): grouped menu and a How to helper
+
+- The sidebar is in seven groups by job: Start here (Overview, How to), The case (Playbook, Survey and evidence, Legal route), The route (Milestones, Jurisdictions, Pipeline), Relationships (Stakeholders, Engagement log, Meetings), Outreach (Pending messages, Replies), Delivery (Follow-ups, Projects, Team), Library and data (Notion, Import and export). Hover a screen or a group heading for what it is for.
+- The route screen is listed as Milestones in the menu, under the group The route.
+- Every screen opens with a slim bar showing where it sits (for example "Relationships / Stakeholders") and How this screen works. The guide says what the screen is for, when to use it, how to work it, and the rules the CRM enforces there, with links to the task guides for that screen. On a keyboard, press ? for the same guide.
+- New How to screen (`#/help`): 16 task guides (add a stakeholder, log a call, move to Acted, send a letter, deal with a reply, get meeting notes in, close a milestone, track a regulator, use the assistant and more), searchable in plain words; a first-week plan; a daily routine; and a map of every screen by group. Links of the form `#/help?guide=send` open one guide.
+- Menu and guides come from one file, `public/help.js`.
+- Browser tests cover the How to screen on phone and desktop, the seven groups, the bar and guide on a screen, the ? key, and search.
+
 ## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
 
 - Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.

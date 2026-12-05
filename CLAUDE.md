@@ -25,6 +25,7 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
 | `CHANGELOG.md` | What changed in the CRM and content, by version | Every commit that changes behaviour or content |
 | `public/playbook.js` | Argument, objections, survey data, legal argument, survey campaign plan, sources | Content shown in the app changes |
+| `public/help.js` | Sidebar groups, the guide for each screen, How to task guides | A screen, button label or enforced rule changes; a new screen needs a menu slot and a guide here |
 
 ## Rules for every session
 
