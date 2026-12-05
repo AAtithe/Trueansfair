@@ -8,6 +8,7 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - The route screen is listed as Milestones in the menu, under the group The route.
 - Every screen opens with a slim bar showing where it sits (for example "Relationships / Stakeholders") and How this screen works. The guide says what the screen is for, when to use it, how to work it, and the rules the CRM enforces there, with links to the task guides for that screen. On a keyboard, press ? for the same guide.
 - New How to screen (`#/help`): 16 task guides (add a stakeholder, log a call, move to Acted, send a letter, deal with a reply, get meeting notes in, close a milestone, track a regulator, use the assistant and more), searchable in plain words; a first-week plan; a daily routine; and a map of every screen by group. Links of the form `#/help?guide=send` open one guide.
+- On phones the screen guide opens at its top, not scrolled to its last link.
 - Menu and guides come from one file, `public/help.js`.
 - Browser tests cover the How to screen on phone and desktop, the seven groups, the bar and guide on a screen, the ? key, and search.
 

@@ -2393,7 +2393,8 @@ function screenHelp(nav) {
     <h3>How it works</h3>${guideSteps(h.steps)}
     ${h.rules.length ? html`<h3>Rules the CRM enforces</h3><ul class="help-rules">${join(h.rules, (r) => html`<li>${r}</li>`)}</ul>` : ''}
     ${related.length ? html`<h3>Guides for this screen</h3><ul class="list-plain">${join(related, (t) => html`<li><a href="#/help?guide=${t.id}">${t.q}</a></li>`)}</ul>` : ''}
-    <div class="foot"><a class="btn ghost" href="#/help">All guides</a><button class="btn" value="cancel">Close</button></div>`, async () => {});
+    <div class="foot"><a class="btn ghost" href="#/help">All guides</a><button class="btn" value="cancel">Close</button></div>`, async () => {},
+  (form) => { form.querySelector('.foot .btn:not(.ghost)')?.focus({ preventScroll: true }); form.scrollTop = 0; $('#modal').scrollTop = 0; });
 }
 
 // ? opens the guide for the screen you are on, unless you are typing or a pop-up is open.
