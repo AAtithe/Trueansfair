@@ -2,7 +2,7 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.18.0 (5 December 2026): team access record, password resets and own profile
+## 0.20.0 (5 December 2026): team access record, password resets and own profile
 
 Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
 
@@ -12,6 +12,28 @@ Schema version 12 (additive; version 11 upgrades in place). Release to productio
 - My profile (`#/profile`, in the menu and beside Sign out). Each member edits their own name, phone, location and a short note on what they do on the campaign, changes their password (with "Sign out my other devices") and reads their own sign-in record. Email, role, focus, target, admin rights and access stay admin-only, enforced in the API. Guests never see phone or email.
 - Member pages show the profile, last signed in, last active and sign-in count; Edit and Send password reset show to admins only.
 - Browser tests now cover the member page and My profile on phone and desktop (21 screens).
+- My profile is in the menu under Delivery, after Team, with its own screen guide; How to has three new guides: reset a password, change your profile or password, and check who has signed in.
+
+## 0.19.0 (5 December 2026): click-through demos for three tasks
+
+- Click-through demos for the three tasks where people get stuck: Prepare and send a letter, Move a stakeholder to Acted, and Log a meeting. Each step outlines the real control on the real screen, says what it does and why, and moves on when you press it or press Next. On a phone the explanation docks at the bottom of the screen.
+- The demo never presses anything for you. Nothing is sent, moved or logged unless you do it yourself, so a demo can be run on a live record safely.
+- Start a demo from the Click-through demos card at the top of How to, Show me on the three task guides, or the screen guide on Pending messages, Stakeholders and Meetings. End it with End demo or Escape. It carries on across screens and pop-up forms.
+- Where a step does not apply it is skipped (no bracketed fields left, no action items). Where the screen has nothing to work on it says so: nothing due today points you to Upcoming; no meetings yet points you to Add notes; a stakeholder already at Acted shows its evidence card.
+- Pop-up forms on desktop now stay within the screen with Save or Close always visible at the bottom, as on phones.
+- Fixed: the bar at the top of each screen (0.18.0) could fail to draw on the very first screen after loading, showing "Something went wrong". The browser tests now fail any screen that shows that message.
+- Browser tests run all three demos from start to finish on phone and desktop, and check that each step finds its control and keeps its explanation on screen.
+
+## 0.18.0 (5 December 2026): grouped menu and a How to helper
+
+- The sidebar is in seven groups by job: Start here (Overview, How to), The case (Playbook, Survey and evidence, Legal route), The route (Milestones, Jurisdictions, Pipeline), Relationships (Stakeholders, Engagement log, Meetings), Outreach (Pending messages, Replies), Delivery (Follow-ups, Projects, Team), Library and data (Notion, Import and export). Hover a screen or a group heading for what it is for.
+- The route screen is listed as Milestones in the menu, under the group The route.
+- Every screen opens with a slim bar showing where it sits (for example "Relationships / Stakeholders") and How this screen works. The guide says what the screen is for, when to use it, how to work it, and the rules the CRM enforces there, with links to the task guides for that screen. On a keyboard, press ? for the same guide.
+- New How to screen (`#/help`): 16 task guides (add a stakeholder, log a call, move to Acted, send a letter, deal with a reply, get meeting notes in, close a milestone, track a regulator, use the assistant and more), searchable in plain words; a first-week plan; a daily routine; and a map of every screen by group. Links of the form `#/help?guide=send` open one guide.
+- On phones the screen guide opens at its top, not scrolled to its last link.
+- The Projects guide includes the 0.17.0 rules: Stuck needs a named blocker, filters apply to every view, deleting an item with history is admin only.
+- Menu and guides come from one file, `public/help.js`.
+- Browser tests cover the How to screen on phone and desktop, the seven groups, the bar and guide on a screen, the ? key, and search.
 
 ## 0.17.0 (5 December 2026): Projects, sharper controls, filters and a visual pass
 

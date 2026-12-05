@@ -64,4 +64,9 @@ What the founder asked for, in order. Key words quoted.
 60. "Improve", after Projects went live. Taken as improving Projects: stuck needs a blocker, a full activity log, admin-only deletion of items with history, board filters, and My work grouped by due date (0.17.0).
 61. "Let's also improve visuals". Taken as the Projects screens: colours in the house palette, board cards, timeline by status, dashboard headline, two-column item panel (0.17.0).
 62. "Great, please merge". 0.17.0 (Projects controls, filters and visual pass) fast-forwarded into production.
-63. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.18.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.
+63. "Can we group side bar, improve navigation to make it easier to use and understand the functions" and "Build in how too helper" ("how too" read as "how to"). Built as 0.18.0: the sidebar in seven groups by job, a bar on every screen saying where it sits with a guide for that screen (also on the ? key), and a How to screen with task guides, a first-week plan and a daily routine.
+64. "Does the guide function like a click through demo?" Answered no: written steps only. Recommended demos for the three tasks with a sequence and a blocking control.
+65. "Build click-through demos for those three". Built as 0.19.0: send a letter, move to Acted, log a meeting.
+66. "Merge to production". Production had released its own 0.17.0 (Projects) meanwhile, so these became 0.18.0 and 0.19.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
+67. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.20.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.
+68. "Merge to production". Production had released 0.18.0 and 0.19.0 (grouped menu, How to, demos) meanwhile, so this became 0.20.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.

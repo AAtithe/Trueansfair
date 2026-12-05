@@ -13,6 +13,23 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
 - Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
 
+## 5 December 2026 (click-through demos)
+
+- Demos for three tasks only: send a letter, move to Acted, log a meeting. Why: each is a sequence across a screen or a pop-up, ending in a control the CRM can refuse. Simple tasks stay as written steps: a demo costs upkeep every time its screen changes.
+- The demo outlines real controls on real screens, not a recording or a sandbox. Why: people learn the screen they will use, and nothing drifts from the real layout without the browser tests failing.
+- The demo never presses a control itself. The user presses it, or presses Next to read on. Why: the controls send mail, change stages and write the engagement log; a demo that acted would put false records in a live database shared with production. Steps that open the next screen or form (opening a record, pressing Acted) must be pressed to carry on.
+- Built in the CRM (`public/tour.js`), no outside tour library. Why: no build step and no new dependency, matching the rest of the front end.
+- Desktop pop-up forms got the phones' fixed height and sticky Save row, because the screen guide outgrew a 900-pixel screen once it carried the demo button.
+
+## 5 December 2026 (navigation and How to)
+
+- The sidebar is grouped by the job a screen does, not by data type: Start here, The case, The route, Relationships, Outreach, Delivery, Library and data. Why: a new member asks "where do I send a letter" or "where do I log a call", not "which table holds activities". Order inside each group follows the order of work (stakeholders, then the log, then meetings).
+- "The route" in the menu is now labelled Milestones, under a group called The route that also holds Jurisdictions and Pipeline. Why: the old label named the screen after the whole strategy, which made it unclear what the screen held. The screen title is unchanged.
+- One source for the menu and the guides (`public/help.js`). The sidebar is built from it, so a new screen cannot appear in the menu without a guide slot, and the guides cannot drift from the menu.
+- Help sits where the work is: a slim bar at the top of each screen names its group and opens that screen's guide (purpose, when to use it, steps, the rules the CRM enforces). The ? key does the same on a keyboard. A separate How to screen holds task guides searchable by plain words. Why: people look for help at the moment they are stuck on a screen; a manual on a separate page is read once and forgotten.
+- Guides name buttons exactly as the app shows them and state the enforced controls (evidence for Acted, bracketed fields, final opinion before notice). Nothing in the guides is new policy; each rule restates a control already enforced in the API.
+- Rejected: collapsible menu groups. With 19 screens all groups fit open, and collapsed groups hide screens from people who do not yet know they exist.
+
 ## 5 December 2026 (Projects visuals)
 
 - Founder: "Let's also improve visuals", read as the Projects screens.

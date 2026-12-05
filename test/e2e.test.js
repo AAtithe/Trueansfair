@@ -8,7 +8,9 @@
 //   - the assistant opens, shows its reply inside the conversation (never over the text box),
 //     the conversation scrolls up and down, and the page scrolls again once it is closed;
 //   - the phone menu opens, scrolls to its last link, navigates and closes;
-//   - a pop-up form keeps its Save button on screen.
+//   - a pop-up form keeps its Save button on screen;
+//   - the sidebar is grouped, every screen says where it sits and opens its guide, and How to search filters;
+//   - each click-through demo runs from start to finish on the real screens.
 // The assistant uses a stand-in model that streams a long reply with delays and makes a tool call,
 // so the test needs no API key and spends nothing.
 import { test, before, after, describe } from 'node:test';
@@ -27,7 +29,7 @@ const SKIP = process.env.E2E === '0' ? 'E2E=0' : !pw ? 'Playwright is not instal
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ROUTES = ['/', '/route', '/jurisdictions', '/evidence', '/legal', '/stakeholders', '/stakeholders/1', '/pipeline',
-  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/team/1', '/profile', '/notion', '/playbook', '/import'];
+  '/activity', '/outreach', '/inbox', '/meetings', '/meetings/record', '/tasks', '/projects', '/team', '/team/1', '/profile', '/notion', '/playbook', '/import', '/help'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REPLY = ['Here is where things stand.', '', '## Follow-ups due', ...Array.from({ length: 14 }, (_, i) => `- **Item ${i + 1}**: a line long enough to wrap on a phone screen so the reply runs well past one screen.`),
@@ -128,6 +130,7 @@ for (const kind of ['phone', 'desktop']) {
         await page.waitForTimeout(200);
         const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight }));
         assert.equal(m.sw, m.iw, `${r} is ${m.sw}px wide on a ${m.iw}px screen`);
+        assert.ok(!(await page.locator('#view').innerText()).includes('Something went wrong'), `${r} failed to draw`);
         if (m.sh > m.ih + 200) {
           await page.evaluate(() => scrollTo(0, 0));
           await scroll(vw.width / 2, vw.height / 2, 500);
@@ -182,6 +185,71 @@ for (const kind of ['phone', 'desktop']) {
       await page.evaluate(() => scrollTo(0, 0));
       await scroll(vp.width / 2, vp.height / 3, 500);
       assert.ok(await page.evaluate(() => scrollY) > 100, 'page scrolls after the assistant closes');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    test(`${kind}: grouped menu, screen guide and How to search`, async () => {
+      const { ctx, page, errors } = await open(kind, '/stakeholders');
+      assert.equal(await page.locator('#nav .nav-group').count(), 7, 'seven menu groups');
+      assert.equal(await page.locator('#nav a').count(), 19, 'every screen is in the menu once');
+      assert.match(await page.locator('.context-bar .crumb').innerText(), /Relationships\s*\/\s*Stakeholders/i);
+      await page.click('#screen-help');
+      await page.waitForSelector('#modal[open]');
+      assert.match(await page.locator('#modal h2').innerText(), /Stakeholders/);
+      const close = await box(page, '#modal .foot .btn:not(.ghost)');
+      assert.ok(close.y + close.height <= page.viewportSize().height, 'Close is on screen');
+      await page.click('#modal .foot .btn:not(.ghost)');
+      await page.waitForSelector('#modal', { state: 'hidden' });
+      if (kind === 'desktop') {
+        await page.keyboard.press('Shift+Slash');
+        await page.waitForSelector('#modal[open]');
+        await page.keyboard.press('Escape');
+      }
+      await page.goto(base + '/#/help');
+      await page.waitForSelector('#help-q');
+      await page.fill('#help-q', 'milestone');
+      const shown = await page.locator('.howto:not([hidden])').count();
+      assert.ok(shown >= 1 && shown < await page.locator('.howto').count(), `search narrows the guides (${shown} shown)`);
+      assert.equal(await page.locator('#guide-milestone').evaluate((d) => d.open), true, 'the match opens');
+      await page.fill('#help-q', 'zzqx');
+      assert.equal(await page.locator('#howto-none').isVisible(), true, 'says when nothing matches');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    test(`${kind}: every click-through demo runs from start to finish`, async () => {
+      const { ctx, page, errors } = await open(kind, '/help');
+      // The meeting demo needs a meeting in the register.
+      const made = await page.request.post(base + '/api/meetings', { data: { team_member_id: 1, title: `Demo meeting (${kind})`, summary: 'Notes.', action_items: ['Send the methodology note'], stakeholder_ids: [1] } });
+      assert.equal(made.status(), 201);
+      for (const id of ['send', 'acted', 'meeting']) {
+        await page.goto(base + '/#/help');
+        await page.waitForSelector('.tour-picks [data-tour-start]');
+        await page.click(`.tour-picks [data-tour-start=${id}]`);
+        const seen = [];
+        for (let n = 0; n < 16; n++) {
+          await page.waitForFunction(() => document.querySelector('#tour:not(.waiting) .tour-text'), null, { timeout: 8000 });
+          const s = await page.evaluate(() => ({ step: document.querySelector('#tour .num').textContent, text: document.querySelector('#tour .tour-text').textContent,
+            next: Boolean(document.querySelector('#tour [data-tour=next]')), outlined: Boolean(document.querySelector('.tour-target')) }));
+          assert.ok(!/not on screen/.test(s.text), `${id}: ${s.step} lost its control`);
+          if (s.outlined) {
+            const b = await box(page, '#tour');
+            assert.ok(b.y >= 0 && b.y + b.height <= page.viewportSize().height + 1, `${id}: ${s.step} bubble is on screen`);
+          }
+          seen.push(s.step);
+          if (s.next) await page.click('#tour [data-tour=next]');
+          else if (s.outlined) await page.click('.tour-target');
+          else assert.fail(`${id}: ${s.step} offers no way on`);
+          // Wait for the demo to move: the step changes, or it ends.
+          await page.waitForFunction((was) => !document.querySelector('#tour') || document.querySelector('#tour').classList.contains('waiting')
+            || document.querySelector('#tour .num')?.textContent !== was, s.step, { timeout: 8000 }).catch(() => {});
+          if (!(await page.locator('#tour').count())) break;
+        }
+        assert.equal(await page.locator('#tour').count(), 0, `${id} finished (${seen.join(', ')})`);
+        assert.match(seen.at(-1), /Step (\d+) of \1/, `${id} reached its last step`);
+        await page.keyboard.press('Escape');
+      }
       assert.deepEqual(errors, []);
       await ctx.close();
     });
