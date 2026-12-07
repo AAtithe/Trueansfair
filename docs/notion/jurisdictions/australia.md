@@ -22,8 +22,8 @@ Source: Notion, https://app.notion.com/p/70bdcb44d2528346a8fb8142ef002ef7. Last 
 - Member of UN grouping: (blank)
 - Completed by: Ewa
 - Checked by: (blank)
-- Hook: journalists: ASIC publicly calls hidden environmental costs "corrosive to fair and efficient markets" — but the accounting rules it enforces don't require companies to put a number on them.
-- Hook: civil society: ASIC already treats undisclosed environmental costs as a threat to fair markets and has mandated climate reporting — yet the accounting standards behind company accounts still don't require those costs to be counted. The mandate to close that gap already sits in the regulator's own remit.
+- Hook: journalists: ASIC publicly calls hidden environmental costs "corrosive to fair and efficient markets" - but the accounting rules it enforces don't require companies to put a number on them.
+- Hook: civil society: ASIC already treats undisclosed environmental costs as a threat to fair markets and has mandated climate reporting - yet the accounting standards behind company accounts still don't require those costs to be counted. The mandate to close that gap already sits in the regulator's own remit.
 - Stakeholders (65 related pages in the Stakeholders database, listed alphabetically):
   - Amnesty International Australia
   - Audit Office of New South Wales
@@ -115,7 +115,7 @@ Sarah has held board positions with the Law School and Centre for Regulation and
 
 Sarah holds a Bachelor of Arts (Jurisprudence) and a Bachelor of Laws (Honours) from the University of Adelaide, as well as a Graduate Diploma in Legal Practice from the Australian National University. She is a Fellow of the Australian Institute of Company Directors.
 
-**Website:** [asic.gov.au](http://asic.gov.au)[ — our role](https://www.asic.gov.au/about-asic/what-we-do/our-role/)
+**Website:** [asic.gov.au](http://asic.gov.au)[ - our role](https://www.asic.gov.au/about-asic/what-we-do/our-role/)
 
 **Purpose**
 
@@ -136,23 +136,23 @@ In strategic goal 2 of the plan for 2025-29 (Strengthen market disclosure and pr
 
 In strategic goal 5 of the plan for 2025-29 (Drive integrity, transparency and confidence across markets) ASIC lists changing risks, interconnectedness and supervision across private markets.
 
-ASIC uses public interest explicitly as an enforcement threshold. It is more likely to select matters that involve significant public interest or concern, or where enforcement action will benefit the public — for example, enforcement action likely to influence other market participants, or that will maintain public trust and confidence in the financial system and markets.
+ASIC uses public interest explicitly as an enforcement threshold. It is more likely to select matters that involve significant public interest or concern, or where enforcement action will benefit the public - for example, enforcement action likely to influence other market participants, or that will maintain public trust and confidence in the financial system and markets.
 
 They came out strongly against greenwashing, and for disclosure, in a [2023 speech](https://www.asic.gov.au/about-asic/news-centre/speeches/asic-and-greenwashing-antidotes/).
 
-**Comment — purpose vs IFRS**
+**Comment - purpose vs IFRS**
 
 The word "externalities" does not appear in ASIC's founding statutes (the ASIC Act 2001 or the Corporations Act 2001), and it is essentially absent from ASIC's formal regulatory documents, guidance, information sheets, and corporate plans. However, ASIC's existing vocabulary already describes what externalities are, without naming them:
 
-- "Widespread public harm" — ASIC's enforcement priority language for systemic harms that go beyond the parties to a transaction
-- "Confident and informed investors" — ASIC's rationale for disclosure requirements, which implicitly assumes that hidden costs distort investment decisions
-- "Greenwashing as corrosive to fair and efficient markets" — the 2023 Deputy Chair speech explicitly frames non-disclosure of environmental costs as a market integrity failure
-- "Pernicious and costly drag on the economy... likely regressive" — ASIC's own language for the macroeconomic harm from inadequate sustainability disclosure
+- "Widespread public harm" - ASIC's enforcement priority language for systemic harms that go beyond the parties to a transaction
+- "Confident and informed investors" - ASIC's rationale for disclosure requirements, which implicitly assumes that hidden costs distort investment decisions
+- "Greenwashing as corrosive to fair and efficient markets" - the 2023 Deputy Chair speech explicitly frames non-disclosure of environmental costs as a market integrity failure
+- "Pernicious and costly drag on the economy... likely regressive" - ASIC's own language for the macroeconomic harm from inadequate sustainability disclosure
 
 **Main statute**
 
-- Primary statute — the ASIC Act 2001 ([link](https://www.legislation.gov.au/C2004A00819/latest/text))
-- Operational statute — Corporations Act 2001 ([link](https://www.legislation.gov.au/C2004A00818/2019-07-01/text))
+- Primary statute - the ASIC Act 2001 ([link](https://www.legislation.gov.au/C2004A00819/latest/text))
+- Operational statute - Corporations Act 2001 ([link](https://www.legislation.gov.au/C2004A00818/2019-07-01/text))
 
 **Statute references to efficient markets**
 
@@ -160,7 +160,7 @@ Corporations Act 2001, s.760A and related objects: (c) fair, orderly and transpa
 
 **Statute consistent with website:** Yes
 
-**Comment** **— potential framing**
+**Comment** ** -  potential framing**
 
 ASIC tells directors that they must ensure financial statements and notes comply with accounting standards and give a true and fair view.
 
@@ -179,7 +179,7 @@ Possible questions to engage on with ASIC:
 
 **Authority:** Financial Reporting Council (FRC)
 
-Note: The Treasury Laws Amendment (Financial Reporting System Reform) Bill 2026 has proposed the establishment of a single statutory body — External Reporting Australia — that will begin operating on December 1st 2026. ERA will consolidate the functions of the Australian Accounting Standards Board (AASB), the Auditing and Assurance Standards Board (AUASB) and the Financial Reporting Council (FRC) into a unified entity responsible for issuing accounting, auditing, assurance and sustainability reporting standards. It has an explicit objective of being flexible and responsive to future external-reporting needs. Three dedicated technical standard-setting boards will be created within this new structure for:
+Note: The Treasury Laws Amendment (Financial Reporting System Reform) Bill 2026 has proposed the establishment of a single statutory body - External Reporting Australia - that will begin operating on December 1st 2026. ERA will consolidate the functions of the Australian Accounting Standards Board (AASB), the Auditing and Assurance Standards Board (AUASB) and the Financial Reporting Council (FRC) into a unified entity responsible for issuing accounting, auditing, assurance and sustainability reporting standards. It has an explicit objective of being flexible and responsive to future external-reporting needs. Three dedicated technical standard-setting boards will be created within this new structure for:
 
 - accounting standards
 - auditing and assurance standards
@@ -191,7 +191,7 @@ Note: Emma Herd is a member - she has 25 years' experience in finance, sustainab
 
 As of October 7, 2026, executive and technical standard setting board appointments in process.
 
-**Website:** [Core objectives — FRC](https://frc.gov.au/standard-page/core-objectives-frc)
+**Website:** [Core objectives - FRC](https://frc.gov.au/standard-page/core-objectives-frc)
 
 **Purpose**
 
@@ -199,7 +199,7 @@ The FRC's Strategic Plan 2021–24 identifies as a key outcome: "Standards and g
 
 **Specific public interest document:** None
 
-**Comment — purpose vs IFRS:** The current 2025–26 Strategic Plan is notably thinner on explicit public interest language than previous versions, though the underlying statutory framework and appointment criteria still use it.
+**Comment - purpose vs IFRS:** The current 2025–26 Strategic Plan is notably thinner on explicit public interest language than previous versions, though the underlying statutory framework and appointment criteria still use it.
 
 **Main statute:** Australian Securities and Investments Commission Act 2001 ([link](https://www.legislation.gov.au/C2004A00819/latest/text))
 
@@ -213,7 +213,7 @@ The FRC's Strategic Plan 2021–24 identifies as a key outcome: "Standards and g
 
 **IFAC member:** All are members
 
-**Ethics document:** [APES 110 Code of Ethics](https://apesb.org.au/standards-guidance/apes-110-code-of-ethics/) — public interest is already a foundational principle
+**Ethics document:** [APES 110 Code of Ethics](https://apesb.org.au/standards-guidance/apes-110-code-of-ethics/) - public interest is already a foundational principle
 
 ## Other flags
 
@@ -239,17 +239,17 @@ The FRC's Strategic Plan 2021–24 identifies as a key outcome: "Standards and g
 >
 > The controllable, domestic levers (ERA relationship, Treasury consultation) are front-loaded in 2026–27.
 >
-> The moments decisive for the Conceptual Framework target after that are international (IFRS/ISSB), where Australia feeds in via ERA and IOSCO rather than deciding — so plan Australian work as building the on-ramps (relationships, a consultation response on record, IOSCO-channel credibility) to the 2027 IASB/ISSB Request for Information and the ~2028 work-plan decision.
+> The moments decisive for the Conceptual Framework target after that are international (IFRS/ISSB), where Australia feeds in via ERA and IOSCO rather than deciding - so plan Australian work as building the on-ramps (relationships, a consultation response on record, IOSCO-channel credibility) to the 2027 IASB/ISSB Request for Information and the ~2028 work-plan decision.
 
 | Window / date | What is it | Type of event | Confidence | Campaign action | Source |
 |---|---|---|---|---|---|
 | **1 Dec 2026** | ERA commences; FRC + AASB + AUASB merge into External Reporting Australia, with a standalone sustainability standards board | Structural (ARGA-equivalent) | Verified | Open the relationship with the new sustainability board; frame on directors' duties / true-and-fair, not scope expansion | TLA (Financial Reporting System Reform) Act 2026; Deloitte *Clarity in Corporate Reporting*, Jul 2026 |
-| **TBC 2026–27** | Treasury "efficiency" consultation: clarifying undue cost/effort, adjusting assurance settings, bounding supplier-information requests | Open consultation — announced, not yet opened | Verified (announcement); timing unconfirmed | Prepare a submission on assurance + materiality on accounting-integrity grounds — our best formal response-on-record | Budget 2026-27 Whole-of-Government Regulatory Reform Agenda fact sheet, 12 May 2026 |
-| **2027** | IASB/ISSB concurrent Fourth Agenda Consultation — Request for Information published | Open consultation — global; Conceptual Framework on-ramp | Verified (process) | Decisive lever. Feed AU input via ERA / IOSCO; submit on connectivity and the Conceptual Framework | IFRS Foundation, *Fourth Agenda Consultation* work-plan page (decision Sep 2025) |
+| **TBC 2026–27** | Treasury "efficiency" consultation: clarifying undue cost/effort, adjusting assurance settings, bounding supplier-information requests | Open consultation - announced, not yet opened | Verified (announcement); timing unconfirmed | Prepare a submission on assurance + materiality on accounting-integrity grounds - our best formal response-on-record | Budget 2026-27 Whole-of-Government Regulatory Reform Agenda fact sheet, 12 May 2026 |
+| **2027** | IASB/ISSB concurrent Fourth Agenda Consultation - Request for Information published | Open consultation - global; Conceptual Framework on-ramp | Verified (process) | Decisive lever. Feed AU input via ERA / IOSCO; submit on connectivity and the Conceptual Framework | IFRS Foundation, *Fourth Agenda Consultation* work-plan page (decision Sep 2025) |
 | **~1 Jan 2028** | Directors' modified-liability shield ends (Scope 3, scenario analysis, forward-looking statements) | Legal pressure point | Verify (Treasury extended settings Dec 2025) | Sharpen the directors'-duties argument as the shield lifts | EY *Mandatory climate disclosures update*, Jul 2025; KPMG AU, Dec 2025 |
-| **~2028** | IASB/ISSB 2027–2031 work plan decided (feedback statement) | Outcome / decision point | Verified process; inferred timing | Track whether connectivity / Conceptual-Framework work is prioritised — this settles it for the window | IFRS Foundation, *Fourth Agenda Consultation* work-plan page |
+| **~2028** | IASB/ISSB 2027–2031 work plan decided (feedback statement) | Outcome / decision point | Verified process; inferred timing | Track whether connectivity / Conceptual-Framework work is prioritised - this settles it for the window | IFRS Foundation, *Fourth Agenda Consultation* work-plan page |
 | **~2028–29** | Group 3 first reports; Group 1 reaches reasonable assurance (year 4) | Reporting-cycle | Verified | Monitoring / evidence hook, not a window | AUASB ASSA 5010 (Jan 2025) |
-| **FY from 1 Jul 2030** | Full reasonable assurance backstop for all groups — the whole sustainability report audited to the standard of the financial statements | Structural / integrity endpoint | Verified | Strongest accounting-integrity anchor — audit scrutiny fully attaches to sustainability data | AUASB ASSA 5010; Corporations Act 2001 s336 |
+| **FY from 1 Jul 2030** | Full reasonable assurance backstop for all groups - the whole sustainability report audited to the standard of the financial statements | Structural / integrity endpoint | Verified | Strongest accounting-integrity anchor - audit scrutiny fully attaches to sustainability data | AUASB ASSA 5010; Corporations Act 2001 s336 |
 | **2026–27 → AU adoption TBC** | ISSB nature-related Practice Statement (supplements S1/S2) → later adoption via ERA's sustainability board | International standard-setting; AU timing uncertain | Verified (intl); inferred (AU) | Watch: broadens the externalities base, but a Practice Statement does not change the Standards' requirements | ISSB, *Nature-related Disclosures* work-plan page; ED targeted for COP17, Oct 2026 |
 
 *Confidence key:*
@@ -260,6 +260,6 @@ The FRC's Strategic Plan 2021–24 identifies as a key outcome: "Standards and g
 
 > **Items to verify before relying on them (3 items):**
 >
-> - Directors' modified-liability end date — Treasury extended the settings in Dec 2025; confirm the current end date.
+> - Directors' modified-liability end date - Treasury extended the settings in Dec 2025; confirm the current end date.
 > - Whether the ERA merger resets the AASB ITC57 2027–2031 agenda comment window (it appears to have closed pre-merger, ~Apr 2026).
 > - The exact assurance milestone for each entity group, against the AUASB ASSA 5010 phasing table.

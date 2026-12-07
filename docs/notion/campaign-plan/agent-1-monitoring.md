@@ -14,7 +14,7 @@ Build this first. It runs in the background, requires no Jeremy time to operate 
 
 ## What it produces
 
-An alert containing: the body name and jurisdiction, the trigger event type, the source URL, the date detected, a one-paragraph summary of the event, and a recommended next action (e.g. "open consultation — initiate Workflow 1 for \[body\]" or "new strategic plan — update Notion entry and assess for Section 2 revision").
+An alert containing: the body name and jurisdiction, the trigger event type, the source URL, the date detected, a one-paragraph summary of the event, and a recommended next action (e.g. "open consultation - initiate Workflow 1 for \[body\]" or "new strategic plan - update Notion entry and assess for Section 2 revision").
 
 **What a working alert looks like:** Specific, sourced, actionable. Names the body, links to the source, explains why it's a trigger, and tells the team what to do next.
 
@@ -33,7 +33,7 @@ An alert containing: the body name and jurisdiction, the trigger event type, the
 ## Build sequence and testing
 
 1. Run the prompt in a new chat with Australia and one other Tier 1 jurisdiction as the test case
-2. Ask the agent to produce a sample alert for a known past event (e.g. the ASIC 2023 greenwashing speech) — verify it identifies the event correctly and formats the alert as specified
+2. Ask the agent to produce a sample alert for a known past event (e.g. the ASIC 2023 greenwashing speech) - verify it identifies the event correctly and formats the alert as specified
 3. Run live for two weeks before trusting it for workflow triggering
 4. After two weeks, manually cross-check against each target body's website to verify no windows were missed
 5. Expand to remaining Tier 1 jurisdictions once validated
@@ -42,7 +42,7 @@ An alert containing: the body name and jurisdiction, the trigger event type, the
 
 ## Full prompt
 
-> We are running a global regulatory pressure campaign (the True & Fair project, led by Social Value International) arguing that existing company law already requires directors to account for material externalities in financial statements — without new legislation. The legal basis is a January 2024 opinion by George Bompas KC on the "true and fair view" obligation.
+> We are running a global regulatory pressure campaign (the True & Fair project, led by Social Value International) arguing that existing company law already requires directors to account for material externalities in financial statements - without new legislation. The legal basis is a January 2024 opinion by George Bompas KC on the "true and fair view" obligation.
 
 > We need to design a monitoring agent that tracks regulatory activity across our tier 1 jurisdictions and alerts us when a relevant window opens. The agent needs to be buildable by a two-person team that is new to AI workflows.
 

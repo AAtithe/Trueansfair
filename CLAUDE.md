@@ -20,6 +20,8 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/context/04-open-questions.md` | Unverified items and inputs needed from the founder | Something is unknown, or gets resolved |
 | `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
 | `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
+| `docs/context/07-notion.md` | What the SVI Notion space holds (regulator route, jurisdictions, Australia), and where it conflicts with the CRM | Notion is pulled again |
+| `docs/notion/` | Verbatim mirror of the True & Fair Notion space, pulled 7 December 2026; map in its README | Notion is pulled again |
 | `docs/drafts/` | Outbound drafts (letters, requests) with status. Loaded into the Pending messages screen through `npm run build:outreach` | A draft is written, changed or sent; rebuild `src/outreach-data.js` in the same commit |
 | `src/assistant-context.js` | The context files compiled for the in-app assistant | Any context file changes: run `npm run build:assistant` in the same commit |
 | `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |

@@ -6,9 +6,9 @@ Parent: [Campaign Plan](campaign-plan.md).
 
 Three agent briefs, one per agent. Build them in this order:
 
-1. **Monitoring agent** — always-on background watcher. Lowest stakes, easiest to validate. Build first.
-2. **Jurisdiction pack generator** — produces the outreach-ready pack for a specific body. Build second.
-3. **Civil society agent stack** — profiling, message matching, timing co-ordination, dashboard. Build third. Depends on the monitoring agent being live.
+1. **Monitoring agent** - always-on background watcher. Lowest stakes, easiest to validate. Build first.
+2. **Jurisdiction pack generator** - produces the outreach-ready pack for a specific body. Build second.
+3. **Civil society agent stack** - profiling, message matching, timing co-ordination, dashboard. Build third. Depends on the monitoring agent being live.
 
 Each subpage contains: the full prompt ready to paste into a new chat, what the agent produces, inputs required, build sequence and testing notes, and failure modes.
 

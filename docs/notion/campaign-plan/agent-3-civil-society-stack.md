@@ -28,7 +28,7 @@ Build third. The timing co-ordination function depends on the monitoring agent (
 
 ## Inputs required
 
-- Notion stakeholders database (name, type, Tier, area of work, current campaigns, website) — must be current
+- Notion stakeholders database (name, type, Tier, area of work, current campaigns, website) - must be current
 - Consultation calendar from the monitoring agent (Agent 1)
 - Coalition brief variants (Documents C) for the relevant jurisdiction
 - Tier assignments for all active organisations
@@ -37,32 +37,32 @@ Build third. The timing co-ordination function depends on the monitoring agent (
 
 ## Build sequence and testing
 
-1. Start with the profiling function only — run for 5 Australian Tier 1 and Tier 2 organisations
+1. Start with the profiling function only - run for 5 Australian Tier 1 and Tier 2 organisations
 2. Validate each profile brief against what you know about the organisation from the stakeholder database
-3. Add message matching once profiles are validated — test against one organisation from each sub-type
+3. Add message matching once profiles are validated - test against one organisation from each sub-type
 4. Have an SVI representative read each draft cold: "would edit" / "would rewrite" / "would send as-is." Same standard as Agent 2.
-5. Add timing co-ordination and dashboard last — requires monitoring agent to be live
+5. Add timing co-ordination and dashboard last - requires monitoring agent to be live
 6. Run the full stack for 4 weeks before using for a live consultation window co-ordination
 
 ---
 
 ## Full prompt
 
-> We are running a global regulatory pressure campaign (the True & Fair project, led by Social Value International) arguing that existing company law already requires directors to account for material externalities in financial statements — without new legislation. The legal basis is a January 2024 opinion by George Bompas KC on the "true and fair view" obligation.
+> We are running a global regulatory pressure campaign (the True & Fair project, led by Social Value International) arguing that existing company law already requires directors to account for material externalities in financial statements - without new legislation. The legal basis is a January 2024 opinion by George Bompas KC on the "true and fair view" obligation.
 
 > We are a two-person team. We cannot manage a large civil society coalition manually. We need an agent stack that lets us activate, time, and track engagement across 20+ civil society organisations per jurisdiction, across 4–5 Tier 1 jurisdictions simultaneously.
 
-> **The strategic logic we are executing is a pincer movement.** Regulators receive pressure from two directions at once: formal submissions from us, and independent signals from investor networks, pension funds, governance bodies, and academic voices — all arriving in the same consultation window. The agents need to make that co-ordination possible for a two-person team.
+> **The strategic logic we are executing is a pincer movement.** Regulators receive pressure from two directions at once: formal submissions from us, and independent signals from investor networks, pension funds, governance bodies, and academic voices - all arriving in the same consultation window. The agents need to make that co-ordination possible for a two-person team.
 
 > **Our civil society targets fall into four sub-types, each needing a different entry point:**
 
-> 1\. Governance and directors' duty bodies — entry point is directors' liability and the connection to existing domestic legal opinions on climate risk and directors' duties
+> 1\. Governance and directors' duty bodies - entry point is directors' liability and the connection to existing domestic legal opinions on climate risk and directors' duties
 
-> 2\. Investor and sustainable finance networks — entry point is fiduciary duty and the gap between climate disclosure (which exists) and climate cost recognition in accounts (which doesn't)
+> 2\. Investor and sustainable finance networks - entry point is fiduciary duty and the gap between climate disclosure (which exists) and climate cost recognition in accounts (which doesn't)
 
-> 3\. Corporate accountability NGOs — entry point is shareholder resolution leverage; these are background supporters only, not front-facing partners, to protect the campaign's regulatory positioning
+> 3\. Corporate accountability NGOs - entry point is shareholder resolution leverage; these are background supporters only, not front-facing partners, to protect the campaign's regulatory positioning
 
-> 4\. Academic and professional networks — entry point is the research itself, framed as a working paper inviting peer review, replication, and co-publication
+> 4\. Academic and professional networks - entry point is the research itself, framed as a working paper inviting peer review, replication, and co-publication
 
 > **Our stakeholder data lives in a Notion database.** Each organisation has: name, type, priority Tier (1–3), area of work, notes on current campaigns, and website.
 

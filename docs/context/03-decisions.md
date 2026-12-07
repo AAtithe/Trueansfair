@@ -2,6 +2,15 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 7 December 2026 (Notion pulled into the repository)
+
+- Founder: "pull all of that context and as much info from Notion as possible".
+- Mirror verbatim into `docs/notion/`, synthesise into `docs/context/07-notion.md`. Why: the mirror keeps every word so nothing is lost to summary; the synthesis is what the assistant and the team read, and it is where conflicts are called out. Only the synthesis goes into the assistant's context (`npm run build:assistant`): the full mirror is about 5,900 lines and would crowd out the campaign's own files. The assistant reaches the detail through the live Notion link instead.
+- Only the True & Fair space was pulled. The workspace's Projects, Tasks, Meetings, Docs and Notes databases are Notion's sample template content and were left out.
+- No raw meeting transcripts and no transcript share links in the repository. Why: a transcript is personal conversation data, and a Granola share link can open the full recording to whoever holds it.
+- Notion is the SVI team's working copy and stays so. Nothing was written back to Notion. Why: the founder asked to pull, not to change SVI's records; edits there are theirs to make.
+- CRM reference data (`src/seed.js`, the 19 legal-route jurisdictions) was not changed. Why: seeding only touches an empty database, and adding nine jurisdictions is a decision for the founder and the legal team, not an import side effect. Listed in open questions.
+
 ## 5 December 2026 (team access record, password reset, own profile)
 
 - Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".

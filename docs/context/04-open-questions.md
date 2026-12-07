@@ -5,7 +5,20 @@
 - Neon Auth: switch on "Revoke sessions on password reset" (Neon console, Auth, Settings, Sign-in with Email; off by default) so a reset signs out every other device. Not checked whether the production project has it on.
 - Password reset codes: confirm Neon Auth sends the forget-password Email OTP in production (verification codes already work; the reset type has not been tried live).
 - Access log retention: IP address and device are blanked after 12 months (inferred). Confirm against the firm's data retention policy.
-- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted. Notion (pulled 7 December 2026) holds SVI's research on 27 jurisdictions, Tranche 1 Australia, France, India, Indonesia, Malaysia, Spain and UK; it is not the counsel list. Confirm with Jeremy which 20 counsel are testing, and whether the CRM should add Belgium, Hong Kong, Indonesia, Malaysia, Mexico, Netherlands, Russia, Switzerland and Turkey (see `07-notion.md`).
+
+## From the Notion pull (7 December 2026)
+
+- Document B (investor evidence pack) is marked in Notion as waiting for the Ipsos results, which were published in November 2026. Confirm with SVI who updates it and by when.
+- Rating scale: the Jurisdictions database and Key Reference Material define 2 and 4 differently, and France (ANC) and New Zealand (XRB) are rated 4 although the reference page says no 4 has been found. One definition needed before ratings are quoted outside the team.
+- Australia stakeholders: 65 organisations, none with an owner or contact made. ASIC, FRC, AASB, CA ANZ, CPA Australia and IPA have no tier. External Reporting Australia (commenced 1 December 2026 per Notion; not checked) has no record.
+- Ten Australian monitoring alerts (22 to 25 October 2026) are all at status New. Who reviews them, and does ALERT-10 (CA ANZ, start Workflow 1) go ahead?
+- The 3 June 2026 Jeremy and Ewa meeting exists only in Granola. Pull it into the CRM's Meetings screen or Notion.
+- SVI's open questions for Jeremy and Ewa (`docs/notion/operations/outstanding-questions.md`): Russia's FL 39-FZ efficiency wording (needs a Russian reader), France's ANC statute rating blank, New Zealand's "2?Yes implicit?" rating, SVI's email address before any document is sent, and where jurisdiction-specific material should live.
+- Ewa's to-do (13 October 2026): make "has an endorsing body" filterable, and research whether each jurisdiction has a public interest statement with efficient-markets wording.
+- Three Australian Word files (core narrative v2, coalition brief, research summary) are named in Notion but not attached to the text pulled. Get copies.
+- Two named people in the Australian stakeholder records have no role recorded (Justice and Equity Centre, Amnesty Australia). Confirm their roles or remove the names.
+- Regulator heads in the Notion jurisdiction pages are as of September 2026 and some may be out of date (for example SEBI). Check before use.
 - Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
 - Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
 - Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.

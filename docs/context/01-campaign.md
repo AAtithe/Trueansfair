@@ -55,3 +55,7 @@ Targets: 25 signatories and $2,000bn by 31 March 2027. IFRS Foundation commits t
 - Trueblood origin: paragraph 1.3's cash flow objective comes from the 1973 Trueblood Report, nine men at US institutions, who said user needs were not known. The report's objective on activities affecting society was dropped.
 - Public interest legal route: market and audit regulators have statutory remits for efficient, fair and transparent markets. Accepting accounts that leave out the cost of harm works against that. Counsel in 20 jurisdictions is testing it (run by a separate team). Regulators are put on notice only where a final opinion supports a breach.
 - Government as a primary user (63% support): a second front; keep it out of paragraph 1.3 meetings.
+
+## The SVI regulator route (from Notion)
+
+SVI runs a regulator-by-regulator route in Notion: three escalating asks (acknowledge, put on the record, lead), framed as accounting integrity, Australia live, Tranche 1 Australia, France, India, Indonesia, Malaysia, Spain and UK. Its Ask B is to engage with the survey findings and contribute to Framework reform through IOSCO, which is the regulator-side twin of the headline ask. Detail and conflicts: `07-notion.md`.
