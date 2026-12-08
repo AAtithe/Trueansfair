@@ -8,6 +8,7 @@ import { openDb, NOW } from './db.js';
 import { createApi } from './api.js';
 import { ANCHORS } from '../public/anchors.js';
 import { OUTREACH } from './outreach-data.js';
+import { NOTION_STAKEHOLDERS } from './notion-stakeholders.js';
 
 // --reference loads only the reference data (jurisdictions, regulators, milestones, investor
 // networks, anchor long list) with no owners: the starting point for the live database.
@@ -47,6 +48,35 @@ const loadOutreach = async () => {
   return { added, refreshed };
 };
 
+// SVI's Notion stakeholders (src/notion-stakeholders.js, built from docs/notion/stakeholders by
+// scripts/build-notion-stakeholders.js). A name not yet in the CRM is added as a reference entry with
+// no owner. An entry nobody has worked (no owner, no activity, still identified, notes still from
+// Notion) is refreshed from the file. Anything the team has touched is theirs and is left alone.
+const loadNotionStakeholders = async () => {
+  const api = createApi(db);
+  const [au] = await db.query("SELECT id FROM jurisdictions WHERE code = 'AU'");
+  let added = 0, refreshed = 0;
+  for (const s of NOTION_STAKEHOLDERS) {
+    const jId = s.jurisdiction === 'AU' ? au?.id ?? null : null;
+    const [existing] = await db.query('SELECT id FROM stakeholders WHERE lower(name) = lower(?) ORDER BY id LIMIT 1', [s.name]);
+    if (!existing) {
+      const r = await api('POST', '/api/stakeholders', new URLSearchParams(), {
+        name: s.name, segment: s.segment, jurisdiction_id: jId, country: s.country, influence: s.influence, stance: 'neutral', website: s.website, notes: s.notes,
+      });
+      if (r.status >= 300) throw new Error(`Notion stakeholder ${s.name}: ${JSON.stringify(r.body)}`);
+      added += 1;
+      continue;
+    }
+    const up = await db.query(`UPDATE stakeholders st SET segment = ?, influence = ?, website = ?, notes = ?, jurisdiction_id = COALESCE(st.jurisdiction_id, ?), updated_at = ${NOW}
+                                WHERE st.id = ? AND st.stage = 'identified' AND st.owner_id IS NULL AND st.notes LIKE 'From SVI Notion%'
+                                  AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.stakeholder_id = st.id)
+                                  AND (st.notes IS DISTINCT FROM ? OR st.segment <> ? OR st.influence <> ? OR st.website IS DISTINCT FROM ?)
+                                RETURNING st.id`, [s.segment, s.influence, s.website, s.notes, jId, existing.id, s.notes, s.segment, s.influence, s.website]);
+    refreshed += up.length;
+  }
+  return { added, refreshed };
+};
+
 if (n > 0) {
   // Refresh anchor entries nobody has worked yet, so research edits to public/anchors.js reach the
   // live database. Anything with an owner, a logged activity or a stage beyond identified is the
@@ -62,8 +92,9 @@ if (n > 0) {
       [f.segment, f.influence, f.country, f.aum_bn, f.website, f.notes, a.name, f.notes, f.aum_bn, f.influence, f.website]);
     refreshed += rows.length;
   }
+  const ns = await loadNotionStakeholders();
   const o = await loadOutreach();
-  console.log(`Database already has data. Seed skipped; ${refreshed} untouched anchor entries refreshed; pending messages: ${o.added} added, ${o.refreshed} refreshed.`);
+  console.log(`Database already has data. Seed skipped; ${refreshed} untouched anchor entries refreshed; Notion stakeholders: ${ns.added} added, ${ns.refreshed} refreshed; pending messages: ${o.added} added, ${o.refreshed} refreshed.`);
   await db.close();
   process.exit(0);
 }
@@ -177,6 +208,7 @@ for (const a of ANCHORS.list) {
     jurisdiction_id: a.jur ? J[a.jur].id : null,
   });
 }
+await loadNotionStakeholders();
 await loadOutreach();
 
 if (!REFERENCE_ONLY) {

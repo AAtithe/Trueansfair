@@ -2,6 +2,21 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (merge with the parallel Notion record)
+
+- Two sessions brought Notion in on 7 and 8 December 2026: one wrote a summary (`07-notion-workspace.md`, released as 0.20.1), the other a verbatim mirror (`docs/notion/`) with its own summary (`07-notion.md`), checks and the Australian stakeholders. Both are kept. Why: the summary holds the ratings table and the stance on how the routes fit; the mirror keeps every word so nothing is lost; deleting either loses work. The mirror is source material, not fact: anything quoted goes through `02-evidence.md`, which carries the corrections.
+- Where they differ, the checked version wins: Australia has no true and fair override (checked against the Act); Notion holds 65 stakeholders, not 66 (counted twice against the database).
+- Versions: production's 0.20.1, 0.20.2 (test speed), 0.20.3 (menu fix) and 0.20.4 (live password reset) stand; the mirror became 0.20.5 and the stakeholders 0.21.0.
+
+## 8 December 2026 (Australian stakeholders, second pass, Notion link page)
+
+- Founder: "add the Australian stakeholders into the CRM".
+- Loaded on every deploy, not by hand. `scripts/build-notion-stakeholders.js` builds `src/notion-stakeholders.js` from the mirror; `seed:reference` adds any name not yet in the CRM and refreshes entries nobody has worked (no owner, no activity, still identified, notes still from Notion). Why: production only changes through a deploy, the seed already does the same for anchors and drafts, and it means a re-pull of Notion reaches the CRM with one command. Rejected: a CSV through the Import screen (one-off, needs an admin, and goes stale).
+- No owners set. Notion has none, and inventing them would make the CRM claim work nobody is doing. Influence from Notion's tier: Tier 1 is 5, Tier 2 4, Tier 3 3, Tier 4 2, untiered 3.
+- Three new segments: Professional accounting body (jurisdictions workstream), Governance, legal or industry body, and Think tank or policy institute (both coalition). Why: 17 of the 65 had no honest home, and a professional body filed as "Auditor" would get the wrong ask. Financial regulators (APRA, the RBA) go under Government, not Securities regulator. Philanthropy and tax justice go under Civil society.
+- Notes carry everything Notion holds, plus a "Checked 8 December 2026" line where Notion is stale (ASIC chair, ERA), and the Notion page link. Personal names appear only where they are a public role-holder (chair, chief executive); other contacts stay in Notion, because guests can read notes.
+- Writing to Notion: one new page only, "CRM link map and to-do list" under True & Fair (https://app.notion.com/p/430dcb44d25281f4b8a0f458c10971c1), because the founder asked for it. SVI's existing pages were not edited; corrections are listed on the new page for SVI to make.
+- Second pass run as four parallel checks rather than one long one, so each source got a full read and the founder's mail and files were searched read-only for campaign material only.
 ## 8 December 2026 (live password reset test)
 
 - The live test stopped short of setting a new password. Why: completing it would have changed the founder's password to one chosen in this session. Requesting a code, refusing a wrong one and accepting the right one with check-verification-otp proves the same path without touching the account; the reset call itself is covered by the automated tests.
@@ -17,6 +32,14 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Notion ratings are treated as analytical only. A regulator is still put on notice only with a final legal opinion supporting a breach.
 - Nothing was written back to Notion. Why: the instruction was to read it.
 
+## 7 December 2026 (Notion pulled into the repository)
+
+- Founder: "pull all of that context and as much info from Notion as possible".
+- Mirror verbatim into `docs/notion/`, synthesise into `docs/context/07-notion.md`. Why: the mirror keeps every word so nothing is lost to summary; the synthesis is what the assistant and the team read, and it is where conflicts are called out. Only the synthesis goes into the assistant's context (`npm run build:assistant`): the full mirror is about 5,900 lines and would crowd out the campaign's own files. The assistant reaches the detail through the live Notion link instead.
+- Only the True & Fair space was pulled. The workspace's Projects, Tasks, Meetings, Docs and Notes databases are Notion's sample template content and were left out.
+- No raw meeting transcripts and no transcript share links in the repository. Why: a transcript is personal conversation data, and a Granola share link can open the full recording to whoever holds it.
+- Notion is the SVI team's working copy and stays so. Nothing was written back to Notion. Why: the founder asked to pull, not to change SVI's records; edits there are theirs to make.
+- CRM reference data (`src/seed.js`, the 19 legal-route jurisdictions) was not changed. Why: seeding only touches an empty database, and adding nine jurisdictions is a decision for the founder and the legal team, not an import side effect. Listed in open questions.
 ## 5 December 2026 (team access record, password reset, own profile)
 
 - Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".

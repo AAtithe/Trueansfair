@@ -1,5 +1,7 @@
 # The team's Notion workspace ("True & Fair")
 
+The first summary, from a parallel session. The verbatim mirror, the checks against primary sources and the conflicts needing a decision are in `07-notion.md`; where the two differ, `07-notion.md` and `02-evidence.md` carry the checked version (for example, Australia has no true and fair override).
+
 Read through the Notion connector on 8 December 2026. Root page: https://app.notion.com/p/ce7dcb44d25283a6a0b181bd324a3b55 . Most pages last edited between 15 September and 27 November 2026; the Strategy page is dated August 2026. Everything below is the team's own working material: analytical, not legal opinion, and mostly unverified (Notion marks every page "unverified").
 
 ## What it holds
@@ -8,7 +10,7 @@ Read through the Notion connector on 8 December 2026. Root page: https://app.not
 |---|---|---|
 | Campaign Plan | Operating manual: Strategy, Documents, Workflows, Agent Briefs, Key Reference Material, Monitoring Alerts | Says Document B waits for the Ipsos results. Stale: the survey report was published in November 2026 |
 | Jurisdictions (database) | 27 countries, one research page each, rated 1 to 4 | Australia "In progress"; the other 26 "Not started" |
-| Stakeholders (database) | 66 organisations, all Australian | All "Not started", no owners, no contacts |
+| Stakeholders (database) | 65 organisations, all Australian (counted against the database on 7 and 8 December 2026; first read said 66) | All "Not started", no owners, no contacts |
 | Monitoring Alerts (database) | 10 alerts from the monitoring agent, all Australian | All "New"; none reviewed |
 | Meeting transcripts (database) | One entry: Jeremy and Ewa, 3 June 2026, Granola link only | Blank, not processed |
 | To dos | One manual note (Ewa, 13 October 2026): make "endorsing body" and "public interest statement with efficient markets wording" filterable | Database empty |

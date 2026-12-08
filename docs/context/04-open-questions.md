@@ -6,7 +6,34 @@
 - Neon Auth emails are branded "neon-charcoal-ocean" (the Neon project name), not True and Fair, and arrive from auth@mail.myneon.app with the firm's outside-sender warning. Team members may take a reset email for phishing. Rename the app or edit the email template in the Neon console (Auth settings). Seen in the live test of 8 December 2026.
 - Not yet tested live: the admin's Send password reset button (needs an admin signed in), and whether the access log records the reset request (needs a look at Team, Access log).
 - Access log retention: IP address and device are blanked after 12 months (inferred). Confirm against the firm's data retention policy.
-- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
+- The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted. Notion (pulled 7 December 2026) holds SVI's research on 27 jurisdictions, Tranche 1 Australia, France, India, Indonesia, Malaysia, Spain and UK; it is not the counsel list. Confirm with Jeremy which 20 counsel are testing, and whether the CRM should add Belgium, Hong Kong, Indonesia, Malaysia, Mexico, Netherlands, Russia, Switzerland and Turkey (see `07-notion.md`).
+
+## From the Notion pull (7 December 2026)
+
+- Document B (investor evidence pack) is marked in Notion as waiting for the Ipsos results, which were published in November 2026. Confirm with SVI who updates it and by when.
+- Rating scale: the Jurisdictions database and Key Reference Material define 2 and 4 differently, and France (ANC) and New Zealand (XRB) are rated 4 although the reference page says no 4 has been found. One definition needed before ratings are quoted outside the team.
+- Australia stakeholders: 65 organisations, none with an owner or contact made. ASIC, FRC, AASB, CA ANZ, CPA Australia and IPA have no tier. External Reporting Australia (commenced 1 December 2026 per Notion; not checked) has no record.
+- Ten Australian monitoring alerts (22 to 25 October 2026) are all at status New. Who reviews them, and does ALERT-10 (CA ANZ, start Workflow 1) go ahead?
+- The 3 June 2026 Jeremy and Ewa meeting exists only in Granola. Pull it into the CRM's Meetings screen or Notion.
+- SVI's open questions for Jeremy and Ewa (`docs/notion/operations/outstanding-questions.md`): Russia's FL 39-FZ efficiency wording (needs a Russian reader), France's ANC statute rating blank, New Zealand's "2?Yes implicit?" rating, SVI's email address before any document is sent, and where jurisdiction-specific material should live.
+- Ewa's to-do (13 October 2026): make "has an endorsing body" filterable, and research whether each jurisdiction has a public interest statement with efficient-markets wording.
+- Three Australian Word files (core narrative v2, coalition brief, research summary) are named in Notion but not attached to the text pulled. Get copies.
+- Two named people in the Australian stakeholder records have no role recorded (Justice and Equity Centre, Amnesty Australia). Confirm their roles or remove the names.
+- Regulator heads in the Notion jurisdiction pages are as of September 2026. Tranche 1 checked on 8 December 2026 (`02-evidence.md`): SEBI and ASIC were out of date. The other 20 jurisdictions are unchecked.
+
+## From the second pass (8 December 2026)
+
+The working list of everything outstanding is `08-todo.md`. Items needing a decision:
+
+- Target line: Notion aims at the definition of primary users; the CRM at paragraph 1.3 without widening the users. Founder to agree one line with SVI.
+- Australia has no true and fair override (s.297 with s.295(3)(c) is disclosure only). SVI's three Australian documents need rewording.
+- The 4 ratings for the XRB and the ANC: no statute wording on externalities found. The ANC's amended Article 1 (Legifrance) and the Financial Reporting Act 2013 s.12 text (legislation.govt.nz) could not be fetched; read them before relying on either rating.
+- Legal route regulators differ from Notion's (France, New Zealand, US, Korea, Germany, South Africa, Colombia, Canada), and the CRM has no professional accounting body type in the legal route.
+- Follow-up cadence: CRM 14 days, SVI Workflow 1 three weeks.
+- Monitoring Board flags differ between CRM and Notion for the US, Belgium and Turkey.
+- External Reporting Australia: legislated and scheduled for 1 December 2026; actual start not confirmed.
+- SVI files and access go through Ben at SVI (chief executive, per his signature), who invited the founder to SVI's Notion on 4 and 7 December 2026. Not the same person as Ben the CRM admin, as far as the record shows; confirm.
+- The Accounting Paradox: ebook 23 March 2026 and launch 24 March 2026 from the founder's mail; ISBN 9781788607131 only from an image file name. Confirm on the publisher's page.
 - Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
 - Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
 - Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
@@ -35,7 +62,7 @@
   - SVI's sending address for documents (Notion asks to confirm before any send).
   - Bompas KC opinion: may the campaign team see it, and can it be cited in CRM outreach drafts?
   - Is the Notion Jurisdictions database the "20 jurisdictions" legal team list (Notion holds 27), or a separate piece of work?
-  - Australian stakeholders (66) are not in the CRM. Import them, or keep Notion as their home?
+  - Resolved 8 December 2026: the 65 Australian stakeholders (Notion holds 65, not 66) load into the CRM from 0.21.0; Notion stays SVI's working copy.
   - 10 monitoring alerts in Notion are unreviewed. Alert 10 is a false trigger.
   - Meeting of 3 June 2026 (Jeremy and Ewa): transcript only in Granola, not processed.
 
@@ -87,4 +114,4 @@
 - Full Monitoring Board membership from a primary source.
 - Governance seats for India, Singapore, Colombia, Spain.
 - Statutory remit wording for the five mapped regulators (counsel) and for the other 33.
-- Publication year of The Accounting Paradox.
+- Publication year of The Accounting Paradox: March 2026 per the launch invitation (see the second pass above); publisher page not yet checked.

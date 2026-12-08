@@ -4,7 +4,7 @@
 // --check compares instead of writing.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const FILES = ['01-campaign.md', '02-evidence.md', '03-decisions.md', '04-open-questions.md', '06-anchor-list.md', '07-notion-workspace.md'];
+const FILES = ['01-campaign.md', '02-evidence.md', '03-decisions.md', '04-open-questions.md', '06-anchor-list.md', '07-notion-workspace.md', '07-notion.md', '08-todo.md'];
 const read = (f) => readFileSync(new URL(`../docs/context/${f}`, import.meta.url), 'utf8').trim();
 
 const body = FILES.map((f) => `<file name="docs/context/${f}">\n${read(f)}\n</file>`).join('\n\n');

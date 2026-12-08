@@ -2,10 +2,27 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.21.0 (8 December 2026): Australian stakeholders from Notion, second pass, link map
+
+Release to production to load the stakeholders; no schema change.
+
+- The 65 Australian organisations from SVI's Notion are now CRM stakeholders (jurisdiction Australia, stage Identified, no owner). They load on every deploy from `src/notion-stakeholders.js`, built from the mirror by `npm run build:notion`: new names are added, entries nobody has worked are refreshed, anything the team has touched is left alone. Influence follows Notion's tier. Notes hold Notion's type, tier, area of work, campaigns, notes, a public role-holder where named, any correction found on 8 December 2026, and the link to the Notion row.
+- Three new stakeholder segments: Professional accounting body, Governance, legal or industry body, and Think tank or policy institute, each with its own ask.
+- Second pass over Notion and the founder's other sources: the three Australian Word documents and the one Notion comment thread are now mirrored; nothing else was missed. Facts checked against primary sources, with corrections in `02-evidence.md`: Australia has no true and fair override, the IFRIC net zero summary, SEBI and ASIC chairs, External Reporting Australia's Act, the XRB and ANC ratings.
+- `docs/context/07-notion.md` lists six conflicts between Notion and the CRM that need a decision. New `docs/context/08-todo.md` is the master to-do list; the assistant reads both.
+- Notion page "CRM link map and to-do list" under True & Fair links every Notion page to its repository mirror and CRM screen, lists the corrections and carries the to-do list.
+
+## 0.20.5 (8 December 2026): Notion mirrored in the repository
+
+- The True & Fair space in SVI's Notion is mirrored into `docs/notion/`: the Campaign Plan (strategy, documents A to D, workflows, key reference material, agent briefs, monitoring agent spec, 10 monitoring alerts), 27 jurisdiction pages with their ratings table, 65 Australian stakeholders, the to-do list, SVI's outstanding questions and the one meeting record. Text verbatim except emojis removed and em dashes replaced.
+- New context file `docs/context/07-notion.md`: how SVI's regulator route fits the investor survey ask, the jurisdiction comparison against the CRM's legal route, Australia's position, and five conflicts found (Document B marked blocked although the survey is out; two definitions of the rating scale; stale regulator heads; a blank meeting record; unactioned alerts).
+- The campaign assistant now reads `07-notion.md` as part of its context.
+- Open questions, decisions and the instructions log updated from the pull. No app behaviour changed.
 ## 0.20.4 (8 December 2026): password reset tested live; expiry corrected
 
 - Password reset tested on the live site (trueandfair.vercel.app) on 8 December 2026. A reset code requested for the founder's address arrived in 26 seconds from Neon Auth, a wrong code was refused ("Invalid OTP") and the real code was accepted. No password was changed. A request for an address with no account got the same answer, so the screen does not reveal who has an account.
 - Corrected: codes expire after 10 minutes, not 15. The sign-in screen, the admin's Send password reset box and the How to guide now say 10.
+
 ## 0.20.3 (8 December 2026): the whole menu fits a desktop screen again
 
 - Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.
@@ -16,12 +33,14 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Cause: the swipe helper sized its finger moves from the total distance, not one swipe, so a 2000px scroll back to the top was 5 swipes of 34 moves each, on every screen.
 - Fix, in `test/e2e.test.js` only: moves sized per swipe (120px each); scroll back up only as far as the page went down, plus a margin; swipes start near the edge the finger moves away from, with room checked only on the side it moves to, so each scroll is one swipe. The assertions are unchanged: every screen still has to scroll down by a real finger drag and come back to exactly the top.
 
+
 ## 0.20.1 (8 December 2026): the team's Notion workspace in the record
 
 - New context file `docs/context/07-notion-workspace.md`: the Notion "True & Fair" workspace read through the connector. Strategy (three asks to regulators, accounting integrity frame), the four document templates, workflows and agents, the 1 to 4 rating scale with all 27 jurisdictions, Australia in detail, and where it conflicts with this record.
 - Evidence: the Bompas KC opinion, the true and fair override, the Hutley SC opinion and the SVI practitioner guide, all marked unverified.
 - Open questions: eleven gaps found in Notion (tier 1 over its own cap, Document B marked stale, unchecked ratings, unreviewed alerts, coalition names).
 - The assistant now reads the Notion summary with the other context files.
+
 ## 0.20.0 (5 December 2026): team access record, password resets and own profile
 
 Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
