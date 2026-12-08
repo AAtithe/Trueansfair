@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.20.4 (8 December 2026): password reset tested live; expiry corrected
+
+- Password reset tested on the live site (trueandfair.vercel.app) on 8 December 2026. A reset code requested for the founder's address arrived in 26 seconds from Neon Auth, a wrong code was refused ("Invalid OTP") and the real code was accepted. No password was changed. A request for an address with no account got the same answer, so the screen does not reveal who has an account.
+- Corrected: codes expire after 10 minutes, not 15. The sign-in screen, the admin's Send password reset box and the How to guide now say 10.
 ## 0.20.3 (8 December 2026): the whole menu fits a desktop screen again
 
 - Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.

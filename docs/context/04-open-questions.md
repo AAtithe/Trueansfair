@@ -3,7 +3,8 @@
 ## Needed from the founder
 
 - Neon Auth: switch on "Revoke sessions on password reset" (Neon console, Auth, Settings, Sign-in with Email; off by default) so a reset signs out every other device. Not checked whether the production project has it on.
-- Password reset codes: confirm Neon Auth sends the forget-password Email OTP in production (verification codes already work; the reset type has not been tried live).
+- Neon Auth emails are branded "neon-charcoal-ocean" (the Neon project name), not True and Fair, and arrive from auth@mail.myneon.app with the firm's outside-sender warning. Team members may take a reset email for phishing. Rename the app or edit the email template in the Neon console (Auth settings). Seen in the live test of 8 December 2026.
+- Not yet tested live: the admin's Send password reset button (needs an admin signed in), and whether the access log records the reset request (needs a look at Team, Access log).
 - Access log retention: IP address and device are blanked after 12 months (inferred). Confirm against the firm's data retention policy.
 - The legal team's list of 20 jurisdictions (19 loaded as a working set) and who runs the legal work. Needed before the legal countries outreach can be drafted.
 - Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.

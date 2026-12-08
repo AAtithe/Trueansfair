@@ -79,3 +79,7 @@ What the founder asked for, in order. Key words quoted.
 75. "Raise PR, test, then merge when all passes". The branch held nothing production lacked; tested production 0.20.0 instead (104 of 104).
 76. "Show me the Profile screen and guide, then raise PR". The screenshot showed the desktop menu overflowing after My profile was added; fixed as 0.20.3 and put through a PR.
 77. "raise PR and merge". Production had released the Notion record as 0.20.1 (PR #8) meanwhile, and then the test speed-up as 0.20.2 (PR #10), so the menu fix became 0.20.3, merged with production and merged through PR #9.
+78. "PR raised". No pull request existed and none could be raised: the branch and production held the same code after the merge. Production 0.20.0 confirmed live.
+79. "test the password reset live". Tested on trueandfair.vercel.app: code delivered in 26 seconds, wrong code refused, real code accepted, no password changed. Expiry is 10 minutes, not 15; screens corrected (0.20.4).
+80. "raise PR". Production had released its own 0.20.1 (Notion workspace, PR #8) meanwhile, so the live reset test and expiry fix were renumbered, merged with production and raised as a pull request.
+81. "merge when all tests have passed" (PR #11). Production had released 0.20.2 and 0.20.3 (PRs #10 and #9) meanwhile, so this became 0.20.4, merged with production, tested in full and merged.

@@ -2,6 +2,11 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (live password reset test)
+
+- The live test stopped short of setting a new password. Why: completing it would have changed the founder's password to one chosen in this session. Requesting a code, refusing a wrong one and accepting the right one with check-verification-otp proves the same path without touching the account; the reset call itself is covered by the automated tests.
+- Tested through the public sign-in endpoints, not the admin button, because the admin route needs a signed-in admin's token.
+
 ## 8 December 2026 (browser test speed)
 
 - The phone browser test was made faster by sending fewer, longer finger drags, not by testing less. Why: a slow test fails at random under load, and a test that fails at random gets ignored or switched off. Every screen is still checked on the phone and desktop, and the scroll checks are as strict as before.

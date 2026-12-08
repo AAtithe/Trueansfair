@@ -301,7 +301,7 @@ export const HOW_TOS = [
     'Your own: on the sign-in screen choose Forgot your password?, enter your email and Send reset code.',
     'Enter the code from the email and your new password twice, then Set password and sign in.',
     'Someone else\'s (admins): go to Team, open the member and press Send password reset. They then choose Forgot your password? and I have a code.',
-  ], why: 'Nobody, admin included, sees or sets another person\'s password. Codes expire after 15 minutes; a second send within two minutes is refused.' },
+  ], why: 'Nobody, admin included, sees or sets another person\'s password. Codes expire after 10 minutes; a second send within two minutes is refused.' },
   { id: 'profile', q: 'Change your profile or password', screen: 'profile', steps: [
     'Go to My profile (in the menu, or beside Sign out).',
     'Edit your details and Save profile.',
