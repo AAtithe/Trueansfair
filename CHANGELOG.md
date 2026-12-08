@@ -2,11 +2,17 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.20.1 (8 December 2026): password reset tested live; expiry corrected
+## 0.20.2 (8 December 2026): password reset tested live; expiry corrected
 
 - Password reset tested on the live site (trueandfair.vercel.app) on 8 December 2026. A reset code requested for the founder's address arrived in 26 seconds from Neon Auth, a wrong code was refused ("Invalid OTP") and the real code was accepted. No password was changed. A request for an address with no account got the same answer, so the screen does not reveal who has an account.
 - Corrected: codes expire after 10 minutes, not 15. The sign-in screen, the admin's Send password reset box and the How to guide now say 10.
 
+## 0.20.1 (8 December 2026): the team's Notion workspace in the record
+
+- New context file `docs/context/07-notion-workspace.md`: the Notion "True & Fair" workspace read through the connector. Strategy (three asks to regulators, accounting integrity frame), the four document templates, workflows and agents, the 1 to 4 rating scale with all 27 jurisdictions, Australia in detail, and where it conflicts with this record.
+- Evidence: the Bompas KC opinion, the true and fair override, the Hutley SC opinion and the SVI practitioner guide, all marked unverified.
+- Open questions: eleven gaps found in Notion (tier 1 over its own cap, Document B marked stale, unchecked ratings, unreviewed alerts, coalition names).
+- The assistant now reads the Notion summary with the other context files.
 ## 0.20.0 (5 December 2026): team access record, password resets and own profile
 
 Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.

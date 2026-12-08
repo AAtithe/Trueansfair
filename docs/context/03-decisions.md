@@ -7,6 +7,13 @@ Newest first. Each says what was decided, why, and what it rules out.
 - The live test stopped short of setting a new password. Why: completing it would have changed the founder's password to one chosen in this session. Requesting a code, refusing a wrong one and accepting the right one with check-verification-otp proves the same path without touching the account; the reset call itself is covered by the automated tests.
 - Tested through the public sign-in endpoints, not the admin button, because the admin route needs a signed-in admin's token.
 
+## 8 December 2026 (Notion workspace brought into the record)
+
+- The team's Notion workspace is summarised in `docs/context/07-notion-workspace.md` and fed to the assistant, not copied page by page. Why: the repository is the record; a raw copy would carry stale status (Document B "pending Ipsos") and unchecked ratings in as if they were facts.
+- The headline ask (survey rerun, 4 December 2026) stays the lead. The Notion three-ask structure for regulators (acknowledge, put on record, lead) is kept as the shape of the public interest legal route. Why: both land at the 2027 Request for Information, and Notion's Option C is the paragraph 1.8 question the survey asks. Two lead asks would split a small team.
+- Notion ratings are treated as analytical only. A regulator is still put on notice only with a final legal opinion supporting a breach.
+- Nothing was written back to Notion. Why: the instruction was to read it.
+
 ## 5 December 2026 (team access record, password reset, own profile)
 
 - Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".
