@@ -70,3 +70,6 @@ What the founder asked for, in order. Key words quoted.
 66. "Merge to production". Production had released its own 0.17.0 (Projects) meanwhile, so these became 0.18.0 and 0.19.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
 67. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.20.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.
 68. "Merge to production". Production had released 0.18.0 and 0.19.0 (grouped menu, How to, demos) meanwhile, so this became 0.20.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
+69. "how can i give you all the information from a notion project?" Answer: connect the Notion connector, or export as Markdown and upload.
+70. "Notion connected, read the True and Fair project". Read through the connector; summarised in `07-notion-workspace.md`, with facts, decisions and open questions in the other context files. "Pr raised?": no; none asked for.
+71. "raise PR, test and merge". Production had released 0.15.1 to 0.20.0 meanwhile, so the Notion record became 0.20.1, merged with production, tested and merged into `claude/jolly-fermat-ql8lsc`.

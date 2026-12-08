@@ -20,6 +20,7 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/context/04-open-questions.md` | Unverified items and inputs needed from the founder | Something is unknown, or gets resolved |
 | `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
 | `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
+| `docs/context/07-notion-workspace.md` | The team's Notion workspace: strategy, documents, workflows, jurisdiction ratings, Australia, gaps against this record | The Notion workspace is re-read |
 | `docs/drafts/` | Outbound drafts (letters, requests) with status. Loaded into the Pending messages screen through `npm run build:outreach` | A draft is written, changed or sent; rebuild `src/outreach-data.js` in the same commit |
 | `src/assistant-context.js` | The context files compiled for the in-app assistant | Any context file changes: run `npm run build:assistant` in the same commit |
 | `docs/watch-log.md` | Weekly IFRS and IOSCO developments (watch agent) | Weekly |
