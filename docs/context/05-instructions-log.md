@@ -52,3 +52,5 @@ What the founder asked for, in order. Key words quoted.
 48. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
 49. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.
 50. "push it to production and test live". Merged into the production branch with Projects renumbered to schema version 10.
+51. "how can i give you all the information from a notion project?" Answer: connect the Notion connector, or export as Markdown and upload.
+52. "Notion connected, read the True and Fair project". Read through the connector; summarised in `07-notion-workspace.md`, with facts, decisions and open questions in the other context files. "Pr raised?": no; none asked for.
