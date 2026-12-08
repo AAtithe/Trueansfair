@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.21.0 (8 December 2026): Australian stakeholders from Notion, second pass, link map
+
+Release to production to load the stakeholders; no schema change.
+
+- The 65 Australian organisations from SVI's Notion are now CRM stakeholders (jurisdiction Australia, stage Identified, no owner). They load on every deploy from `src/notion-stakeholders.js`, built from the mirror by `npm run build:notion`: new names are added, entries nobody has worked are refreshed, anything the team has touched is left alone. Influence follows Notion's tier. Notes hold Notion's type, tier, area of work, campaigns, notes, a public role-holder where named, any correction found on 8 December 2026, and the link to the Notion row.
+- Three new stakeholder segments: Professional accounting body, Governance, legal or industry body, and Think tank or policy institute, each with its own ask.
+- Second pass over Notion and the founder's other sources: the three Australian Word documents and the one Notion comment thread are now mirrored; nothing else was missed. Facts checked against primary sources, with corrections in `02-evidence.md`: Australia has no true and fair override, the IFRIC net zero summary, SEBI and ASIC chairs, External Reporting Australia's Act, the XRB and ANC ratings.
+- `docs/context/07-notion.md` lists six conflicts between Notion and the CRM that need a decision. New `docs/context/08-todo.md` is the master to-do list; the assistant reads both.
+- Notion page "CRM link map and to-do list" under True & Fair links every Notion page to its repository mirror and CRM screen, lists the corrections and carries the to-do list.
+
 ## 0.20.1 (7 December 2026): Notion knowledge in the repository
 
 - The True & Fair space in SVI's Notion is mirrored into `docs/notion/`: the Campaign Plan (strategy, documents A to D, workflows, key reference material, agent briefs, monitoring agent spec, 10 monitoring alerts), 27 jurisdiction pages with their ratings table, 65 Australian stakeholders, the to-do list, SVI's outstanding questions and the one meeting record. Text verbatim except emojis removed and em dashes replaced.

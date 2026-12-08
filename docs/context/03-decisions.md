@@ -2,6 +2,16 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (Australian stakeholders, second pass, Notion link page)
+
+- Founder: "add the Australian stakeholders into the CRM".
+- Loaded on every deploy, not by hand. `scripts/build-notion-stakeholders.js` builds `src/notion-stakeholders.js` from the mirror; `seed:reference` adds any name not yet in the CRM and refreshes entries nobody has worked (no owner, no activity, still identified, notes still from Notion). Why: production only changes through a deploy, the seed already does the same for anchors and drafts, and it means a re-pull of Notion reaches the CRM with one command. Rejected: a CSV through the Import screen (one-off, needs an admin, and goes stale).
+- No owners set. Notion has none, and inventing them would make the CRM claim work nobody is doing. Influence from Notion's tier: Tier 1 is 5, Tier 2 4, Tier 3 3, Tier 4 2, untiered 3.
+- Three new segments: Professional accounting body (jurisdictions workstream), Governance, legal or industry body, and Think tank or policy institute (both coalition). Why: 17 of the 65 had no honest home, and a professional body filed as "Auditor" would get the wrong ask. Financial regulators (APRA, the RBA) go under Government, not Securities regulator. Philanthropy and tax justice go under Civil society.
+- Notes carry everything Notion holds, plus a "Checked 8 December 2026" line where Notion is stale (ASIC chair, ERA), and the Notion page link. Personal names appear only where they are a public role-holder (chair, chief executive); other contacts stay in Notion, because guests can read notes.
+- Writing to Notion: one new page only, "CRM link map and to-do list" under True & Fair (https://app.notion.com/p/430dcb44d25281f4b8a0f458c10971c1), because the founder asked for it. SVI's existing pages were not edited; corrections are listed on the new page for SVI to make.
+- Second pass run as four parallel checks rather than one long one, so each source got a full read and the founder's mail and files were searched read-only for campaign material only.
+
 ## 7 December 2026 (Notion pulled into the repository)
 
 - Founder: "pull all of that context and as much info from Notion as possible".

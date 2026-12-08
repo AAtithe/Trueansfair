@@ -18,7 +18,21 @@
 - Ewa's to-do (13 October 2026): make "has an endorsing body" filterable, and research whether each jurisdiction has a public interest statement with efficient-markets wording.
 - Three Australian Word files (core narrative v2, coalition brief, research summary) are named in Notion but not attached to the text pulled. Get copies.
 - Two named people in the Australian stakeholder records have no role recorded (Justice and Equity Centre, Amnesty Australia). Confirm their roles or remove the names.
-- Regulator heads in the Notion jurisdiction pages are as of September 2026 and some may be out of date (for example SEBI). Check before use.
+- Regulator heads in the Notion jurisdiction pages are as of September 2026. Tranche 1 checked on 8 December 2026 (`02-evidence.md`): SEBI and ASIC were out of date. The other 20 jurisdictions are unchecked.
+
+## From the second pass (8 December 2026)
+
+The working list of everything outstanding is `08-todo.md`. Items needing a decision:
+
+- Target line: Notion aims at the definition of primary users; the CRM at paragraph 1.3 without widening the users. Founder to agree one line with SVI.
+- Australia has no true and fair override (s.297 with s.295(3)(c) is disclosure only). SVI's three Australian documents need rewording.
+- The 4 ratings for the XRB and the ANC: no statute wording on externalities found. The ANC's amended Article 1 (Legifrance) and the Financial Reporting Act 2013 s.12 text (legislation.govt.nz) could not be fetched; read them before relying on either rating.
+- Legal route regulators differ from Notion's (France, New Zealand, US, Korea, Germany, South Africa, Colombia, Canada), and the CRM has no professional accounting body type in the legal route.
+- Follow-up cadence: CRM 14 days, SVI Workflow 1 three weeks.
+- Monitoring Board flags differ between CRM and Notion for the US, Belgium and Turkey.
+- External Reporting Australia: legislated and scheduled for 1 December 2026; actual start not confirmed.
+- SVI files and access go through Ben at SVI (chief executive, per his signature), who invited the founder to SVI's Notion on 4 and 7 December 2026. Not the same person as Ben the CRM admin, as far as the record shows; confirm.
+- The Accounting Paradox: ebook 23 March 2026 and launch 24 March 2026 from the founder's mail; ISBN 9781788607131 only from an image file name. Confirm on the publisher's page.
 - Mail: an Entra and Exchange admin at the firm to complete `docs/mail-setup.md` (app registration, admin consent, limiting the app to campaign mailboxes, Vercel variables). Assumed the firm's mail is on Microsoft 365; not checked against the tenant.
 - Mail: the files to attach (the request for signature and the survey summary) need to be uploaded to the attachments library before the first send.
 - Pending messages: who sends each tier 1 note and from which address. Every loaded message still has the signature block in brackets ([Your name], [Phone], [Email]), so none can be marked sent until that is decided.
@@ -86,4 +100,4 @@
 - Full Monitoring Board membership from a primary source.
 - Governance seats for India, Singapore, Colombia, Spain.
 - Statutory remit wording for the five mapped regulators (counsel) and for the other 33.
-- Publication year of The Accounting Paradox.
+- Publication year of The Accounting Paradox: March 2026 per the launch invitation (see the second pass above); publisher page not yet checked.

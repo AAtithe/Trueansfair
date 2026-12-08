@@ -312,6 +312,14 @@ test('pending messages: an unlinked message cannot be marked sent, and the seque
   assert.deepEqual(kinds, ['follow_up', 'follow_up', 'follow_up', null]);
 });
 
+test('Notion stakeholders data matches the mirror in docs/notion/stakeholders', async () => {
+  const { execFileSync } = await import('node:child_process');
+  assert.match(execFileSync(process.execPath, ['scripts/build-notion-stakeholders.js', '--check'], { encoding: 'utf8' }), /up to date/);
+  const { NOTION_STAKEHOLDERS } = await import('../src/notion-stakeholders.js');
+  assert.equal(NOTION_STAKEHOLDERS.length, 65);
+  for (const s of NOTION_STAKEHOLDERS) assert.doesNotMatch(s.notes, /@[a-z0-9-]+\.[a-z]/i, `${s.name} notes hold an email address`);
+});
+
 test('pending messages data matches the drafts in docs/drafts', async () => {
   const { execFileSync } = await import('node:child_process');
   assert.match(execFileSync(process.execPath, ['scripts/build-outreach.js', '--check'], { encoding: 'utf8' }), /up to date/);

@@ -21,6 +21,8 @@ Institutional investors, one by one, sign a request for the IFRS Foundation, wit
 | `docs/context/05-instructions-log.md` | What the founder asked for, in order, with key words quoted | Every new instruction |
 | `docs/context/06-anchor-list.md` | Ranked long list of 30 asset owners: method, reserves, research findings | Scores, access or tiers change |
 | `docs/context/07-notion.md` | What the SVI Notion space holds (regulator route, jurisdictions, Australia), and where it conflicts with the CRM | Notion is pulled again |
+| `docs/context/08-todo.md` | Master to-do list across the CRM, SVI and the campaign; mirrored on the Notion page "CRM link map and to-do list" | An item is done or found |
+| `src/notion-stakeholders.js` | Notion stakeholders built for the CRM by `npm run build:notion`; loaded on each deploy | The Notion mirror changes |
 | `docs/notion/` | Verbatim mirror of the True & Fair Notion space, pulled 7 December 2026; map in its README | Notion is pulled again |
 | `docs/drafts/` | Outbound drafts (letters, requests) with status. Loaded into the Pending messages screen through `npm run build:outreach` | A draft is written, changed or sent; rebuild `src/outreach-data.js` in the same commit |
 | `src/assistant-context.js` | The context files compiled for the in-app assistant | Any context file changes: run `npm run build:assistant` in the same commit |
@@ -44,7 +46,7 @@ British English. No em dashes. No emojis or icons. No bold inside sentences. Blu
 
 ## Technical notes
 
-- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, `@anthropic-ai/sdk`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm run build:assistant`, `npm start`, `npm test`.
+- Node 22. Postgres: Neon in production through `DATABASE_URL`, PGlite (in-process Postgres) locally and in tests. Dependencies: `pg`, `@anthropic-ai/sdk`, and `@electric-sql/pglite` for development. `npm run seed`, `npm run seed:reference`, `npm run build:outreach`, `npm run build:assistant`, `npm run build:notion`, `npm start`, `npm test`.
 - Schema version 12 in `src/db.js`, recorded in `schema_meta`. Additive changes bump the version and upgrade in place under an advisory lock; anything older than `MIN_UPGRADABLE` is refused, never dropped.
 - SQL uses `?` placeholders (numbered in `src/db.js`) and the date helpers `NOW`, `TODAY`, `daysAgo`, `weekOf`. Timestamps are UTC text. Queries are awaited; `db.tx` carries the transaction through the request.
 - Previews share production's Neon database; `migrate` refuses to upgrade an existing database when `VERCEL_ENV=preview` unless `ALLOW_PREVIEW_MIGRATIONS=1`.

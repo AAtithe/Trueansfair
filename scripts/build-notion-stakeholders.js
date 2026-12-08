@@ -1,0 +1,99 @@
+// Builds src/notion-stakeholders.js from the Notion mirror (docs/notion/stakeholders/<jurisdiction>.md).
+// The seed loads these into the CRM as reference entries: new names are added on every deploy, and
+// entries nobody has worked yet are refreshed. Run after the mirror is pulled again:
+//   npm run build:notion
+// --check compares instead of writing (the test suite runs it).
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+
+// Notion "Type" to CRM segment. Notion types with no close CRM segment get one of the three
+// segments added for them in src/domain.js (professional_body, governance_body, think_tank).
+export const TYPE_TO_SEGMENT = {
+  'Securities regulator': 'securities_regulator',
+  'Financial regulator': 'government',
+  'Financial reporting authority': 'standard_setter',
+  'Accounting standard-setter': 'standard_setter',
+  'Auditing standard-setter': 'standard_setter',
+  'Government department': 'government',
+  'Government / statutory body': 'government',
+  'Professional accounting body': 'professional_body',
+  'Legal / governance body': 'governance_body',
+  'Business / industry association': 'governance_body',
+  'Market operator': 'governance_body',
+  'Think tank / policy': 'think_tank',
+  'Investor / sustainable finance body': 'investor_network',
+  'Asset manager / impact investor': 'investor_institutional',
+  'Civil society / human rights': 'civil_society',
+  'Corporate accountability NGO': 'civil_society',
+  'Tax justice / transparency': 'civil_society',
+  Philanthropy: 'civil_society',
+};
+// Notion priority tier to CRM influence (1 to 5). Untiered rows stay at the default of 3.
+const TIER_TO_INFLUENCE = { 'Tier 1': 5, 'Tier 2': 4, 'Tier 3': 3, 'Tier 4': 2 };
+// Facts in the Notion rows found to be out of date when checked (8 December 2026). Added to the
+// notes, never silently replacing what Notion says.
+const CORRECTIONS = {
+  'Australian Securities and Investments Commission (ASIC)':
+    'Checked 8 December 2026: the Chair is Sarah Court, from 1 June 2026 (https://asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-013mr-new-asic-chair/). Notion still names Joe Longo.',
+  'Financial Reporting Council (FRC)':
+    'Checked 8 December 2026: External Reporting Australia takes over the FRC, AASB and AUASB functions under the Treasury Laws Amendment (Financial Reporting System Reform) Act 2026 (No. 61 of 2026), scheduled from 1 December 2026 (https://www.legislation.gov.au/C2026A00061/asmade). Andrew Mills chairs its Governing Council to 30 November 2027.',
+};
+const JURISDICTION_CODES = { australia: 'AU' };
+
+const dir = new URL('../docs/notion/stakeholders/', import.meta.url);
+const blank = (v) => (!v || v === '(blank)' ? null : v);
+const rows = [];
+for (const file of readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'index.md').sort()) {
+  const code = JURISDICTION_CODES[file.replace(/\.md$/, '')];
+  if (!code) throw new Error(`No jurisdiction code for docs/notion/stakeholders/${file}`);
+  const text = readFileSync(new URL(file, dir), 'utf8');
+  for (const block of text.split(/\n## /).slice(1)) {
+    const [name, ...lines] = block.split('\n');
+    const p = {};
+    for (const l of lines) {
+      const m = l.match(/^- ([^:]+): (.*)$/);
+      if (m) p[m[1]] = m[2].trim();
+    }
+    const type = p.Type;
+    if (!TYPE_TO_SEGMENT[type]) throw new Error(`Unmapped Notion type "${type}" for ${name}`);
+    // Contacts: a public role-holder or generic address only; the file holds no personal email or phone.
+    // Free-text notes are visible to guests, so only a public role-holder (Chair, CEO) is named; other
+    // contacts and addresses are left in Notion.
+    const raw = blank(p.Contact);
+    const contact = raw && (/\((Chair|CEO)\)|^CEO /.test(raw) && !/@/.test(raw) ? raw : 'named contact or address held in Notion');
+    const website = blank(p.Website);
+    const notes = [
+      `From SVI Notion (Stakeholders, pulled 7 December 2026). Reference entry: not yet approached.`,
+      `Notion type: ${type}. Notion tier: ${blank(p.Tier) ?? 'none set'}. Notion source: ${blank(p.Source) ?? 'none'}.`,
+      blank(p['Area of work']) && `Area of work: ${p['Area of work']}`,
+      blank(p['Current campaigns']) && `Current campaigns: ${p['Current campaigns']}`,
+      blank(p.Notes) && `Notion notes: ${p.Notes}`,
+      contact && `Contact in Notion (unverified): ${contact}`,
+      CORRECTIONS[name],
+      `Notion page: ${p['Notion page']}`,
+    ].filter(Boolean).join('\n');
+    rows.push({
+      name: name.trim(), segment: TYPE_TO_SEGMENT[type], jurisdiction: code, country: 'Australia',
+      influence: TIER_TO_INFLUENCE[p.Tier] ?? 3,
+      // A website the Notion row marks "to verify" is not a link yet; it stays in the notes.
+      website: website && /^https?:\/\/\S+$/.test(website) ? website : null,
+      notes: website && !/^https?:\/\/\S+$/.test(website) ? `${notes}\nWebsite in Notion: ${website}` : notes,
+    });
+  }
+}
+
+const out = `// Generated by scripts/build-notion-stakeholders.js from docs/notion/stakeholders/. Do not edit by hand.
+// Rebuild with: npm run build:notion
+
+export const NOTION_STAKEHOLDERS = ${JSON.stringify(rows, null, 1)};
+`;
+const target = new URL('../src/notion-stakeholders.js', import.meta.url);
+if (process.argv.includes('--check')) {
+  if (readFileSync(target, 'utf8') !== out) {
+    console.error('src/notion-stakeholders.js is stale. Run npm run build:notion.');
+    process.exit(1);
+  }
+  console.log('Notion stakeholders are up to date.');
+} else {
+  writeFileSync(target, out);
+  console.log(`Wrote src/notion-stakeholders.js: ${rows.length} organisations.`);
+}
