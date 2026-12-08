@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (merge with the parallel Notion record)
+
+- Two sessions brought Notion in on 7 and 8 December 2026: one wrote a summary (`07-notion-workspace.md`, released as 0.20.1), the other a verbatim mirror (`docs/notion/`) with its own summary (`07-notion.md`), checks and the Australian stakeholders. Both are kept. Why: the summary holds the ratings table and the stance on how the routes fit; the mirror keeps every word so nothing is lost; deleting either loses work. The mirror is source material, not fact: anything quoted goes through `02-evidence.md`, which carries the corrections.
+- Where they differ, the checked version wins: Australia has no true and fair override (checked against the Act); Notion holds 65 stakeholders, not 66 (counted twice against the database).
+- Versions: production's 0.20.1 stands; the mirror became 0.20.2 and the stakeholders 0.21.0.
+
 ## 8 December 2026 (Australian stakeholders, second pass, Notion link page)
 
 - Founder: "add the Australian stakeholders into the CRM".
@@ -12,6 +18,13 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Writing to Notion: one new page only, "CRM link map and to-do list" under True & Fair (https://app.notion.com/p/430dcb44d25281f4b8a0f458c10971c1), because the founder asked for it. SVI's existing pages were not edited; corrections are listed on the new page for SVI to make.
 - Second pass run as four parallel checks rather than one long one, so each source got a full read and the founder's mail and files were searched read-only for campaign material only.
 
+## 8 December 2026 (Notion workspace brought into the record)
+
+- The team's Notion workspace is summarised in `docs/context/07-notion-workspace.md` and fed to the assistant, not copied page by page. Why: the repository is the record; a raw copy would carry stale status (Document B "pending Ipsos") and unchecked ratings in as if they were facts.
+- The headline ask (survey rerun, 4 December 2026) stays the lead. The Notion three-ask structure for regulators (acknowledge, put on record, lead) is kept as the shape of the public interest legal route. Why: both land at the 2027 Request for Information, and Notion's Option C is the paragraph 1.8 question the survey asks. Two lead asks would split a small team.
+- Notion ratings are treated as analytical only. A regulator is still put on notice only with a final legal opinion supporting a breach.
+- Nothing was written back to Notion. Why: the instruction was to read it.
+
 ## 7 December 2026 (Notion pulled into the repository)
 
 - Founder: "pull all of that context and as much info from Notion as possible".
@@ -20,7 +33,6 @@ Newest first. Each says what was decided, why, and what it rules out.
 - No raw meeting transcripts and no transcript share links in the repository. Why: a transcript is personal conversation data, and a Granola share link can open the full recording to whoever holds it.
 - Notion is the SVI team's working copy and stays so. Nothing was written back to Notion. Why: the founder asked to pull, not to change SVI's records; edits there are theirs to make.
 - CRM reference data (`src/seed.js`, the 19 legal-route jurisdictions) was not changed. Why: seeding only touches an empty database, and adding nine jurisdictions is a decision for the founder and the legal team, not an import side effect. Listed in open questions.
-
 ## 5 December 2026 (team access record, password reset, own profile)
 
 - Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".

@@ -12,7 +12,9 @@ Owners are suggestions: Founder, SVI (Jeremy, Ewa and team), Admin (a CRM admin)
 - [ ] Founder: set the follow-up cadence by audience: regulators three weeks (SVI Workflow 1), investors 14 days (CRM). Build changes the CRM default once decided.
 - [ ] Founder: give owners to the Australian Tier 1 and Tier 2 stakeholders now in the CRM (AUASB, AICD, Treasury, Centre for Policy Development; ACSI, APRA, ASX, ASFI, BRLF, Governance Institute, IGCC, Law Council, RIAA). Nobody owns any of the 65.
 - [ ] Founder: name who reviews SVI's weekly monitoring alerts and how fast. Ten Australian alerts from October are still at New.
-- [ ] Founder: merge this branch to production so the 65 Australian stakeholders and the three new segments go live.
+- [ ] Founder: merge the pull request into production so the 65 Australian stakeholders and the three new segments go live.
+
+- [ ] Founder: Tier 1 is seven jurisdictions against SVI's own cap of four or five. Which five?
 
 ## Ask SVI (Jeremy, Ewa, Ben)
 
@@ -33,7 +35,7 @@ Owners are suggestions: Founder, SVI (Jeremy, Ewa and team), Admin (a CRM admin)
 - [ ] Review drafts that open with climate quotes (Keva, NYCRS, NBIM, three follow-ups) for the same reason.
 - [ ] Decide who sends each tier 1 note and from which address; the signature blocks are still in brackets.
 - [ ] Upload the request for signature and the survey summary to the attachments library.
-- [ ] ALERT-10 (CA ANZ, IASB ED/2025/1): start SVI Workflow 1 or close the alert with a reason.
+- [ ] ALERT-10 (CA ANZ, IASB ED/2025/1): the parallel summary judged it a false trigger (hedge accounting, unrelated to the campaign). Close it in Notion with that reason unless SVI sees a hook.
 
 ## Data and evidence checks
 

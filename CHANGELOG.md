@@ -12,12 +12,19 @@ Release to production to load the stakeholders; no schema change.
 - `docs/context/07-notion.md` lists six conflicts between Notion and the CRM that need a decision. New `docs/context/08-todo.md` is the master to-do list; the assistant reads both.
 - Notion page "CRM link map and to-do list" under True & Fair links every Notion page to its repository mirror and CRM screen, lists the corrections and carries the to-do list.
 
-## 0.20.1 (7 December 2026): Notion knowledge in the repository
+## 0.20.2 (8 December 2026): Notion mirrored in the repository
 
 - The True & Fair space in SVI's Notion is mirrored into `docs/notion/`: the Campaign Plan (strategy, documents A to D, workflows, key reference material, agent briefs, monitoring agent spec, 10 monitoring alerts), 27 jurisdiction pages with their ratings table, 65 Australian stakeholders, the to-do list, SVI's outstanding questions and the one meeting record. Text verbatim except emojis removed and em dashes replaced.
 - New context file `docs/context/07-notion.md`: how SVI's regulator route fits the investor survey ask, the jurisdiction comparison against the CRM's legal route, Australia's position, and five conflicts found (Document B marked blocked although the survey is out; two definitions of the rating scale; stale regulator heads; a blank meeting record; unactioned alerts).
 - The campaign assistant now reads `07-notion.md` as part of its context.
 - Open questions, decisions and the instructions log updated from the pull. No app behaviour changed.
+
+## 0.20.1 (8 December 2026): the team's Notion workspace in the record
+
+- New context file `docs/context/07-notion-workspace.md`: the Notion "True & Fair" workspace read through the connector. Strategy (three asks to regulators, accounting integrity frame), the four document templates, workflows and agents, the 1 to 4 rating scale with all 27 jurisdictions, Australia in detail, and where it conflicts with this record.
+- Evidence: the Bompas KC opinion, the true and fair override, the Hutley SC opinion and the SVI practitioner guide, all marked unverified.
+- Open questions: eleven gaps found in Notion (tier 1 over its own cap, Document B marked stale, unchecked ratings, unreviewed alerts, coalition names).
+- The assistant now reads the Notion summary with the other context files.
 
 ## 0.20.0 (5 December 2026): team access record, password resets and own profile
 

@@ -69,6 +69,14 @@ Report: https://www.socialvalueint.org/s/True-Fair-Investor-Expectations-Survey-
 - IOSCO Objectives and Principles: protect investors; fair, efficient and transparent markets; reduce systemic risk. https://www.iosco.org/library/pubdocs/pdf/IOSCOPD561.pdf
 - Endorsement tests: UK SI 2019/685 reg 7 (long term public good, true and fair); EU IAS Regulation 1606/2002 Art 3(2) (European public good, true and fair).
 
+## Legal authorities in the team's Notion (read 8 December 2026, unverified)
+
+- Bompas KC opinion, January 2024: George Bompas KC concludes the "true and fair view" duty in the Companies Act 2006 already requires directors to account for material, reasonably estimable externalities, through the true and fair override, without new law. Not published; held by Jeremy Nicholls; do not circulate without his agreement. Cite as "Bompas KC, January 2024". Source: Notion Key Reference Material, https://app.notion.com/p/70fdcb44d252830eb05701c7ef28e77a . Not read in this repository.
+- Corrected 8 December 2026, see "True and fair law" below: Australia has no override, and the UK departure power is s.396(5). As Notion has it: True and fair override: Companies Act 2006 s.393 (UK) and Corporations Act 2001 s.297 (Australia), per the same Notion page. Section numbers to check against legislation.gov.uk and legislation.gov.au.
+- Hutley SC opinion(s) for Australia, on directors' duties (Corporations Act s.180(1)), named in Notion as the local precedent. Not held in Notion.
+- SVI practitioner guide, "Are your financial statements true and fair?": UK directors' duty under s.393; carbon costs as an IAS 37 provision where a constructive obligation exists; net zero pledges do not qualify. https://www.socialvalueint.org/s/Are-Your-Financial-Statements-True-and-Fair-UK-company-guide-nnwc.pdf
+- Jurisdiction ratings (1 to 4) for 27 countries: see `07-notion-workspace.md`. Analytical, not legal opinion.
+
 ## Other
 
 - Jeremy Nicholls, The Accounting Paradox: How financial accounting is damaging the world (but can help repair it) (Practical Inspiration Publishing). Ebook out 23 March 2026; launch 24 March 2026 at the Conduit, London (author's launch invitation and the venue's registration confirmation, founder's mail, January to March 2026). Check the publisher's page for the publication date before quoting.

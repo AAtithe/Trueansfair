@@ -52,6 +52,19 @@ The working list of everything outstanding is `08-todo.md`. Items needing a deci
 - Recording consent: recording and transcribing a call is processing of personal data. Confirm the campaign's line (tell participants at the start; the bot shows its name) and whether a privacy notice to stakeholders is needed.
 - Unverified against a live account (built from the vendors' documentation on 4 December 2026, tested against stand-ins): that Zoom's account token downloads transcript files; that Teams Copilot notes are readable with application permission on a single meeting; Google refresh-token lifetime while the OAuth app is in testing; Recall.ai auth header wording.
 
+- From the Notion workspace (8 December 2026):
+  - Tier 1 jurisdictions: Notion names seven (Australia, France, India, Indonesia, Malaysia, Spain, UK) against its own cap of four to five. Which five?
+  - Document B (investor evidence pack) is still marked "pending Ipsos results" although the report was published in November 2026. Who drafts it, and for Australia first?
+  - 23 of 27 jurisdiction ratings are unchecked. France FRA statute, Malaysia FRA statute and US FRA statute are blank; Russia (no official English text), New Zealand (rated 2 then 4) and France are open with Jeremy and Ewa.
+  - The rating scale says no 4 has been found, yet France and New Zealand carry a 4. Which is right?
+  - Coalition named in Notion (UNDP, UN DESA, A4S, ACCA, ICAEW, Pensions for Purpose): confirm each has agreed to be named before it goes in outreach.
+  - SVI's sending address for documents (Notion asks to confirm before any send).
+  - Bompas KC opinion: may the campaign team see it, and can it be cited in CRM outreach drafts?
+  - Is the Notion Jurisdictions database the "20 jurisdictions" legal team list (Notion holds 27), or a separate piece of work?
+  - Resolved 8 December 2026: the 65 Australian stakeholders (Notion holds 65, not 66) load into the CRM from 0.21.0; Notion stays SVI's working copy.
+  - 10 monitoring alerts in Notion are unreviewed. Alert 10 is a false trigger.
+  - Meeting of 3 June 2026 (Jeremy and Ewa): transcript only in Granola, not processed.
+
 ## Go live (from 4 December 2026)
 
 - Open sign-up until 18 December 2026 (0.14.0). Anyone who verifies an email sees the whole CRM, including investor contacts' names, emails and phone numbers. Contact details are now hidden from guests (0.14.1); free-text notes, activity summaries and message bodies remain visible, so keep personal contact data out of them. Guests can also use the campaign assistant, which runs on the paid Anthropic API key. Review the guest list on the Team screen before 18 December and tick "Keep on the team" for anyone staying.
