@@ -308,6 +308,12 @@ describe('desktop only', { skip: SKIP }, () => {
     const side = await box(page, '#sidebar');
     const bar = await box(page, '#assistant-form');
     assert.ok(bar.x >= side.x + side.width, 'assistant bar does not sit over the sidebar');
+    // The whole menu, and Working as beneath it, fit a 900-pixel-high screen without scrolling the sidebar.
+    const vh = page.viewportSize().height;
+    const last = await page.locator('#nav a').last().boundingBox();
+    assert.ok(last.y + last.height <= vh, `last menu link ends at ${Math.round(last.y + last.height)}px on a ${vh}px screen`);
+    const acting = await box(page, '.acting');
+    assert.ok(acting.y + acting.height <= vh, `Working as ends at ${Math.round(acting.y + acting.height)}px on a ${vh}px screen`);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

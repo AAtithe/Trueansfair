@@ -13,6 +13,11 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
 - Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
 
+## 8 December 2026 (menu fits the screen)
+
+- The whole desktop menu, and Working as, must fit a 1440 by 900 screen without scrolling the sidebar, and a browser test enforces it. Why: a screen below the fold of the menu is a screen new members never find, which defeats the grouping. Fixed by tightening spacing, not by collapsing groups (rejected on 5 December for the same reason). If a future screen breaks the test, merge or retire a screen before shrinking the menu further.
+- Changes to production go through a PR when the founder asks for one: raise, test (full suite and the Vercel preview build), merge only when both pass.
+
 ## 5 December 2026 (click-through demos)
 
 - Demos for three tasks only: send a letter, move to Acted, log a meeting. Why: each is a sequence across a screen or a pop-up, ending in a control the CRM can refuse. Simple tasks stay as written steps: a demo costs upkeep every time its screen changes.

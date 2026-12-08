@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.20.1 (8 December 2026): the whole menu fits a desktop screen again
+
+- Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.
+- New browser test: on desktop, the last menu link and Working as must sit inside a 900-pixel-high screen. The next screen added to the menu fails the test until the menu still fits.
+
 ## 0.20.0 (5 December 2026): team access record, password resets and own profile
 
 Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
