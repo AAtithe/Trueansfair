@@ -2,6 +2,9 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (browser test speed)
+
+- The phone browser test was made faster by sending fewer, longer finger drags, not by testing less. Why: a slow test fails at random under load, and a test that fails at random gets ignored or switched off. Every screen is still checked on the phone and desktop, and the scroll checks are as strict as before.
 ## 8 December 2026 (Notion workspace brought into the record)
 
 - The team's Notion workspace is summarised in `docs/context/07-notion-workspace.md` and fed to the assistant, not copied page by page. Why: the repository is the record; a raw copy would carry stale status (Document B "pending Ipsos") and unchecked ratings in as if they were facts.
