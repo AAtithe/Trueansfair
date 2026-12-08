@@ -7,6 +7,9 @@ Newest first. Each says what was decided, why, and what it rules out.
 - The live test stopped short of setting a new password. Why: completing it would have changed the founder's password to one chosen in this session. Requesting a code, refusing a wrong one and accepting the right one with check-verification-otp proves the same path without touching the account; the reset call itself is covered by the automated tests.
 - Tested through the public sign-in endpoints, not the admin button, because the admin route needs a signed-in admin's token.
 
+## 8 December 2026 (browser test speed)
+
+- The phone browser test was made faster by sending fewer, longer finger drags, not by testing less. Why: a slow test fails at random under load, and a test that fails at random gets ignored or switched off. Every screen is still checked on the phone and desktop, and the scroll checks are as strict as before.
 ## 8 December 2026 (Notion workspace brought into the record)
 
 - The team's Notion workspace is summarised in `docs/context/07-notion-workspace.md` and fed to the assistant, not copied page by page. Why: the repository is the record; a raw copy would carry stale status (Document B "pending Ipsos") and unchecked ratings in as if they were facts.
@@ -24,6 +27,11 @@ Newest first. Each says what was decided, why, and what it rules out.
 - The access log is visible to admins and to the member themselves only. Why: it holds IP addresses and devices, which are personal data under UK GDPR. IP and device are blanked after 12 months and the event kept: enough to investigate a suspected misuse, not a permanent location history. Inferred retention period, not taken from a firm policy; see open questions.
 - Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
 - Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
+
+## 8 December 2026 (menu fits the screen)
+
+- The whole desktop menu, and Working as, must fit a 1440 by 900 screen without scrolling the sidebar, and a browser test enforces it. Why: a screen below the fold of the menu is a screen new members never find, which defeats the grouping. Fixed by tightening spacing, not by collapsing groups (rejected on 5 December for the same reason). If a future screen breaks the test, merge or retire a screen before shrinking the menu further.
+- Changes to production go through a PR when the founder asks for one: raise, test (full suite and the Vercel preview build), merge only when both pass.
 
 ## 5 December 2026 (click-through demos)
 

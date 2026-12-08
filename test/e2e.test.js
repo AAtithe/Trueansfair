@@ -102,8 +102,13 @@ async function open(kind, path = '/') {
   const scroll = async (x, y, dy) => {
     if (kind === 'phone') {
       // Finger down, drag in steps, lift. (Chromium's synthetic scroll gesture does nothing headless.)
-      const steps = Math.max(4, Math.ceil(Math.abs(dy) / 60));
-      const reach = Math.min(Math.abs(dy), y - 20, page.viewportSize().height - y - 20) * Math.sign(dy);
+      // Steps per swipe come from the length of one swipe (120px a move), not the whole distance.
+      // Sizing them from the distance made a 2000px scroll 5 swipes of 34 moves each, and the phone
+      // run took two and a half minutes.
+      // The finger moves up to scroll down and down to scroll up: it needs room only on that side.
+      const room = dy > 0 ? y - 20 : page.viewportSize().height - y - 20;
+      const reach = Math.min(Math.abs(dy), room) * Math.sign(dy);
+      const steps = Math.max(4, Math.ceil(Math.abs(reach) / 120));
       for (let pass = 0; pass < Math.ceil(Math.abs(dy) / Math.max(1, Math.abs(reach))); pass++) {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
         for (let i = 1; i <= steps; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - (reach * i) / steps }] });
@@ -133,10 +138,11 @@ for (const kind of ['phone', 'desktop']) {
         assert.ok(!(await page.locator('#view').innerText()).includes('Something went wrong'), `${r} failed to draw`);
         if (m.sh > m.ih + 200) {
           await page.evaluate(() => scrollTo(0, 0));
-          await scroll(vw.width / 2, vw.height / 2, 500);
+          // Swipe from near the edge the finger moves away from, so one swipe covers the distance.
+          await scroll(vw.width / 2, vw.height - 80, 500);
           const y = await page.evaluate(() => scrollY);
           assert.ok(y > 100, `${r} did not scroll down (scrollY ${y})`);
-          await scroll(vw.width / 2, vw.height / 2, -2000);
+          await scroll(vw.width / 2, 80, -(y + 200)); // back past the top, no further
           assert.equal(await page.evaluate(() => scrollY), 0, `${r} did not scroll back to the top`);
         }
       }
@@ -172,11 +178,11 @@ for (const kind of ['phone', 'desktop']) {
       const dims = await page.$eval('#assistant-log', (el) => ({ sh: el.scrollHeight, ch: el.clientHeight, top: el.scrollTop }));
       assert.ok(dims.sh > dims.ch + 50, `conversation should overflow its box (${dims.sh} vs ${dims.ch})`);
       assert.ok(dims.top > 0, 'conversation starts at the latest message');
-      await scroll(log.x + log.width / 2, log.y + log.height / 2, -3000);
+      await scroll(log.x + log.width / 2, log.y + log.height / 2, -(dims.top + 200));
       assert.equal(await page.$eval('#assistant-log', (el) => el.scrollTop), 0, 'conversation scrolls up to the start');
       const q = await box(page, '.assistant-msg.from-user');
       assert.ok(inside(q, await box(page, '#assistant-log')), 'the question is visible after scrolling up');
-      await scroll(log.x + log.width / 2, log.y + log.height / 2, 3000);
+      await scroll(log.x + log.width / 2, log.y + log.height / 2, dims.sh - dims.ch + 200);
       const end = await page.$eval('#assistant-log', (el) => el.scrollHeight - el.clientHeight - el.scrollTop);
       assert.ok(end <= 2, 'conversation scrolls back down to the end');
 
@@ -308,6 +314,12 @@ describe('desktop only', { skip: SKIP }, () => {
     const side = await box(page, '#sidebar');
     const bar = await box(page, '#assistant-form');
     assert.ok(bar.x >= side.x + side.width, 'assistant bar does not sit over the sidebar');
+    // The whole menu, and Working as beneath it, fit a 900-pixel-high screen without scrolling the sidebar.
+    const vh = page.viewportSize().height;
+    const last = await page.locator('#nav a').last().boundingBox();
+    assert.ok(last.y + last.height <= vh, `last menu link ends at ${Math.round(last.y + last.height)}px on a ${vh}px screen`);
+    const acting = await box(page, '.acting');
+    assert.ok(acting.y + acting.height <= vh, `Working as ends at ${Math.round(acting.y + acting.height)}px on a ${vh}px screen`);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
