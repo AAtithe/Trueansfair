@@ -2,6 +2,10 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 8 December 2026 (browser test speed)
+
+- The phone browser test was made faster by sending fewer, longer finger drags, not by testing less. Why: a slow test fails at random under load, and a test that fails at random gets ignored or switched off. Every screen is still checked on the phone and desktop, and the scroll checks are as strict as before.
+
 ## 5 December 2026 (team access record, password reset, own profile)
 
 - Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".

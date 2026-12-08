@@ -70,3 +70,4 @@ What the founder asked for, in order. Key words quoted.
 66. "Merge to production". Production had released its own 0.17.0 (Projects) meanwhile, so these became 0.18.0 and 0.19.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
 67. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.20.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.
 68. "Merge to production". Production had released 0.18.0 and 0.19.0 (grouped menu, How to, demos) meanwhile, so this became 0.20.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
+69. "Fix the slow phone browser test then raise PR". Fixed as 0.20.1 (phone screens about 144 to 34 seconds); PR raised into production.

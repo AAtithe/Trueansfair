@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.20.1 (8 December 2026): faster phone browser test
+
+- The phone browser test ran every screen in about 144 seconds, slow enough to time out under load (it failed once on 5 December and passed on rerun). Now about 34 seconds; the whole browser suite falls from about 170 to 74 seconds.
+- Cause: the swipe helper sized its finger moves from the total distance, not one swipe, so a 2000px scroll back to the top was 5 swipes of 34 moves each, on every screen.
+- Fix, in `test/e2e.test.js` only: moves sized per swipe (120px each); scroll back up only as far as the page went down, plus a margin; swipes start near the edge the finger moves away from, with room checked only on the side it moves to, so each scroll is one swipe. The assertions are unchanged: every screen still has to scroll down by a real finger drag and come back to exactly the top.
+
 ## 0.20.0 (5 December 2026): team access record, password resets and own profile
 
 Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
