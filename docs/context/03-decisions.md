@@ -6,7 +6,7 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 - Two sessions brought Notion in on 7 and 8 December 2026: one wrote a summary (`07-notion-workspace.md`, released as 0.20.1), the other a verbatim mirror (`docs/notion/`) with its own summary (`07-notion.md`), checks and the Australian stakeholders. Both are kept. Why: the summary holds the ratings table and the stance on how the routes fit; the mirror keeps every word so nothing is lost; deleting either loses work. The mirror is source material, not fact: anything quoted goes through `02-evidence.md`, which carries the corrections.
 - Where they differ, the checked version wins: Australia has no true and fair override (checked against the Act); Notion holds 65 stakeholders, not 66 (counted twice against the database).
-- Versions: production's 0.20.1 stands; the mirror became 0.20.2 and the stakeholders 0.21.0.
+- Versions: production's 0.20.1, 0.20.2 (test speed) and 0.20.3 (menu fix) stand; the mirror became 0.20.4 and the stakeholders 0.21.0.
 
 ## 8 December 2026 (Australian stakeholders, second pass, Notion link page)
 
@@ -18,6 +18,9 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Writing to Notion: one new page only, "CRM link map and to-do list" under True & Fair (https://app.notion.com/p/430dcb44d25281f4b8a0f458c10971c1), because the founder asked for it. SVI's existing pages were not edited; corrections are listed on the new page for SVI to make.
 - Second pass run as four parallel checks rather than one long one, so each source got a full read and the founder's mail and files were searched read-only for campaign material only.
 
+## 8 December 2026 (browser test speed)
+
+- The phone browser test was made faster by sending fewer, longer finger drags, not by testing less. Why: a slow test fails at random under load, and a test that fails at random gets ignored or switched off. Every screen is still checked on the phone and desktop, and the scroll checks are as strict as before.
 ## 8 December 2026 (Notion workspace brought into the record)
 
 - The team's Notion workspace is summarised in `docs/context/07-notion-workspace.md` and fed to the assistant, not copied page by page. Why: the repository is the record; a raw copy would carry stale status (Document B "pending Ipsos") and unchecked ratings in as if they were facts.
@@ -43,6 +46,11 @@ Newest first. Each says what was decided, why, and what it rules out.
 - The access log is visible to admins and to the member themselves only. Why: it holds IP addresses and devices, which are personal data under UK GDPR. IP and device are blanked after 12 months and the event kept: enough to investigate a suspected misuse, not a permanent location history. Inferred retention period, not taken from a firm policy; see open questions.
 - Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
 - Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
+
+## 8 December 2026 (menu fits the screen)
+
+- The whole desktop menu, and Working as, must fit a 1440 by 900 screen without scrolling the sidebar, and a browser test enforces it. Why: a screen below the fold of the menu is a screen new members never find, which defeats the grouping. Fixed by tightening spacing, not by collapsing groups (rejected on 5 December for the same reason). If a future screen breaks the test, merge or retire a screen before shrinking the menu further.
+- Changes to production go through a PR when the founder asks for one: raise, test (full suite and the Vercel preview build), merge only when both pass.
 
 ## 5 December 2026 (click-through demos)
 

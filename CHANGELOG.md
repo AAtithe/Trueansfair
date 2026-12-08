@@ -12,12 +12,22 @@ Release to production to load the stakeholders; no schema change.
 - `docs/context/07-notion.md` lists six conflicts between Notion and the CRM that need a decision. New `docs/context/08-todo.md` is the master to-do list; the assistant reads both.
 - Notion page "CRM link map and to-do list" under True & Fair links every Notion page to its repository mirror and CRM screen, lists the corrections and carries the to-do list.
 
-## 0.20.2 (8 December 2026): Notion mirrored in the repository
+## 0.20.4 (8 December 2026): Notion mirrored in the repository
 
 - The True & Fair space in SVI's Notion is mirrored into `docs/notion/`: the Campaign Plan (strategy, documents A to D, workflows, key reference material, agent briefs, monitoring agent spec, 10 monitoring alerts), 27 jurisdiction pages with their ratings table, 65 Australian stakeholders, the to-do list, SVI's outstanding questions and the one meeting record. Text verbatim except emojis removed and em dashes replaced.
 - New context file `docs/context/07-notion.md`: how SVI's regulator route fits the investor survey ask, the jurisdiction comparison against the CRM's legal route, Australia's position, and five conflicts found (Document B marked blocked although the survey is out; two definitions of the rating scale; stale regulator heads; a blank meeting record; unactioned alerts).
 - The campaign assistant now reads `07-notion.md` as part of its context.
 - Open questions, decisions and the instructions log updated from the pull. No app behaviour changed.
+## 0.20.3 (8 December 2026): the whole menu fits a desktop screen again
+
+- Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.
+- New browser test: on desktop, the last menu link and Working as must sit inside a 900-pixel-high screen. The next screen added to the menu fails the test until the menu still fits.
+## 0.20.2 (8 December 2026): faster phone browser test
+
+- The phone browser test ran every screen in about 144 seconds, slow enough to time out under load (it failed once on 5 December and passed on rerun). Now about 34 seconds; the whole browser suite falls from about 170 to 74 seconds.
+- Cause: the swipe helper sized its finger moves from the total distance, not one swipe, so a 2000px scroll back to the top was 5 swipes of 34 moves each, on every screen.
+- Fix, in `test/e2e.test.js` only: moves sized per swipe (120px each); scroll back up only as far as the page went down, plus a margin; swipes start near the edge the finger moves away from, with room checked only on the side it moves to, so each scroll is one swipe. The assertions are unchanged: every screen still has to scroll down by a real finger drag and come back to exactly the top.
+
 
 ## 0.20.1 (8 December 2026): the team's Notion workspace in the record
 
