@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.20.3 (8 December 2026): the whole menu fits a desktop screen again
+
+- Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.
+- New browser test: on desktop, the last menu link and Working as must sit inside a 900-pixel-high screen. The next screen added to the menu fails the test until the menu still fits.
 ## 0.20.2 (8 December 2026): faster phone browser test
 
 - The phone browser test ran every screen in about 144 seconds, slow enough to time out under load (it failed once on 5 December and passed on rerun). Now about 34 seconds; the whole browser suite falls from about 170 to 74 seconds.

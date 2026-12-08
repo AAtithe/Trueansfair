@@ -75,3 +75,7 @@ What the founder asked for, in order. Key words quoted.
 71. "raise PR, test and merge". Production had released 0.15.1 to 0.20.0 meanwhile, so the Notion record became 0.20.1, merged with production, tested and merged into `claude/jolly-fermat-ql8lsc`.
 72. "Fix the slow phone browser test then raise PR". Fixed as 0.20.2 (phone screens about 144 to 34 seconds); PR raised into production.
 73. "Merge it". PR #10 (0.20.2) merged into `claude/jolly-fermat-ql8lsc`.
+74. "pr raised?" No: the 0.18.0 and 0.19.0 merge went straight to production on "Merge to production".
+75. "Raise PR, test, then merge when all passes". The branch held nothing production lacked; tested production 0.20.0 instead (104 of 104).
+76. "Show me the Profile screen and guide, then raise PR". The screenshot showed the desktop menu overflowing after My profile was added; fixed as 0.20.3 and put through a PR.
+77. "raise PR and merge". Production had released the Notion record as 0.20.1 (PR #8) meanwhile, and then the test speed-up as 0.20.2 (PR #10), so the menu fix became 0.20.3, merged with production and merged through PR #9.
