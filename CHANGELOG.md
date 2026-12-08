@@ -12,12 +12,17 @@ Release to production to load the stakeholders; no schema change.
 - `docs/context/07-notion.md` lists six conflicts between Notion and the CRM that need a decision. New `docs/context/08-todo.md` is the master to-do list; the assistant reads both.
 - Notion page "CRM link map and to-do list" under True & Fair links every Notion page to its repository mirror and CRM screen, lists the corrections and carries the to-do list.
 
-## 0.20.4 (8 December 2026): Notion mirrored in the repository
+## 0.20.5 (8 December 2026): Notion mirrored in the repository
 
 - The True & Fair space in SVI's Notion is mirrored into `docs/notion/`: the Campaign Plan (strategy, documents A to D, workflows, key reference material, agent briefs, monitoring agent spec, 10 monitoring alerts), 27 jurisdiction pages with their ratings table, 65 Australian stakeholders, the to-do list, SVI's outstanding questions and the one meeting record. Text verbatim except emojis removed and em dashes replaced.
 - New context file `docs/context/07-notion.md`: how SVI's regulator route fits the investor survey ask, the jurisdiction comparison against the CRM's legal route, Australia's position, and five conflicts found (Document B marked blocked although the survey is out; two definitions of the rating scale; stale regulator heads; a blank meeting record; unactioned alerts).
 - The campaign assistant now reads `07-notion.md` as part of its context.
 - Open questions, decisions and the instructions log updated from the pull. No app behaviour changed.
+## 0.20.4 (8 December 2026): password reset tested live; expiry corrected
+
+- Password reset tested on the live site (trueandfair.vercel.app) on 8 December 2026. A reset code requested for the founder's address arrived in 26 seconds from Neon Auth, a wrong code was refused ("Invalid OTP") and the real code was accepted. No password was changed. A request for an address with no account got the same answer, so the screen does not reveal who has an account.
+- Corrected: codes expire after 10 minutes, not 15. The sign-in screen, the admin's Send password reset box and the How to guide now say 10.
+
 ## 0.20.3 (8 December 2026): the whole menu fits a desktop screen again
 
 - Fixed: adding My profile (0.20.0) pushed Import and export, and Working as, below the bottom of a 1440 by 900 desktop screen, so they could only be reached by scrolling the sidebar. Spacing in the sidebar is tightened so all 19 screens and Working as fit. Phones are unchanged.

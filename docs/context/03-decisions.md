@@ -6,7 +6,7 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 - Two sessions brought Notion in on 7 and 8 December 2026: one wrote a summary (`07-notion-workspace.md`, released as 0.20.1), the other a verbatim mirror (`docs/notion/`) with its own summary (`07-notion.md`), checks and the Australian stakeholders. Both are kept. Why: the summary holds the ratings table and the stance on how the routes fit; the mirror keeps every word so nothing is lost; deleting either loses work. The mirror is source material, not fact: anything quoted goes through `02-evidence.md`, which carries the corrections.
 - Where they differ, the checked version wins: Australia has no true and fair override (checked against the Act); Notion holds 65 stakeholders, not 66 (counted twice against the database).
-- Versions: production's 0.20.1, 0.20.2 (test speed) and 0.20.3 (menu fix) stand; the mirror became 0.20.4 and the stakeholders 0.21.0.
+- Versions: production's 0.20.1, 0.20.2 (test speed), 0.20.3 (menu fix) and 0.20.4 (live password reset) stand; the mirror became 0.20.5 and the stakeholders 0.21.0.
 
 ## 8 December 2026 (Australian stakeholders, second pass, Notion link page)
 
@@ -17,6 +17,10 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Notes carry everything Notion holds, plus a "Checked 8 December 2026" line where Notion is stale (ASIC chair, ERA), and the Notion page link. Personal names appear only where they are a public role-holder (chair, chief executive); other contacts stay in Notion, because guests can read notes.
 - Writing to Notion: one new page only, "CRM link map and to-do list" under True & Fair (https://app.notion.com/p/430dcb44d25281f4b8a0f458c10971c1), because the founder asked for it. SVI's existing pages were not edited; corrections are listed on the new page for SVI to make.
 - Second pass run as four parallel checks rather than one long one, so each source got a full read and the founder's mail and files were searched read-only for campaign material only.
+## 8 December 2026 (live password reset test)
+
+- The live test stopped short of setting a new password. Why: completing it would have changed the founder's password to one chosen in this session. Requesting a code, refusing a wrong one and accepting the right one with check-verification-otp proves the same path without touching the account; the reset call itself is covered by the automated tests.
+- Tested through the public sign-in endpoints, not the admin button, because the admin route needs a signed-in admin's token.
 
 ## 8 December 2026 (browser test speed)
 
