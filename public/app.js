@@ -1241,7 +1241,7 @@ function accessCard(m) {
 // nobody else ever knows it.
 function resetPasswordFor(m) {
   openModal(html`<h2>Send ${m.name} a password reset</h2>
-    <p>Neon Auth emails a one-time code to ${m.email}. ${m.name} opens the CRM, chooses "Forgot your password?", then "I have a code", and sets a new password with it. The code expires after 15 minutes.</p>
+    <p>Neon Auth emails a one-time code to ${m.email}. ${m.name} opens the CRM, chooses "Forgot your password?", then "I have a code", and sets a new password with it. The code expires after 10 minutes.</p>
     <p class="muted">You never see or set the password. Use this when someone is locked out, or straight away if you think an account has been used by someone else; after the reset, ask them to sign out other devices from My profile.</p>
     ${raw(modalFoot('Send reset code'))}`,
   async () => {
@@ -1807,13 +1807,13 @@ function showSignIn(message = '', mode = signinMode) {
         <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
         <button class="btn" type="submit">Send reset code</button>
         <button class="btn ghost" type="button" data-mode="reset">I have a code</button>`) : mode === 'reset' ? raw(html`
-        <p class="muted">Enter the code from the email (from you or from an admin) and choose a new password. Codes expire after 15 minutes.</p>
+        <p class="muted">Enter the code from the email (from you or from an admin) and choose a new password. Codes expire after 10 minutes.</p>
         <label class="field">Email<input name="email" type="email" autocomplete="email" required value="${pending?.email ?? ''}"></label>
         <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
         <label class="field">New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
         <label class="field">New password again<input name="again" type="password" autocomplete="new-password" minlength="8" required></label>
         <button class="btn" type="submit">Set password and sign in</button>`) : mode === 'verify' ? raw(html`
-        <p class="muted">We sent a code to ${pending?.email ?? 'your email'}. It expires after 15 minutes.</p>
+        <p class="muted">We sent a code to ${pending?.email ?? 'your email'}. It expires after 10 minutes.</p>
         <label class="field">Code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
         <button class="btn" type="submit">Verify and sign in</button>
         <button class="btn ghost" type="button" id="resend">Send a new code</button>`) : raw(html`
