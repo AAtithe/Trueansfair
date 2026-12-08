@@ -22,9 +22,31 @@ export const isGuest = (m) => Boolean(m?.access_until) && !m.is_admin;
 // Values under these keys are blanked in every API response to a guest; contact records keep only
 // who and what, not how to reach them.
 export const GUEST_HIDDEN_KEYS = new Set(['email', 'phone', 'to_email', 'from_email', 'from_name', 'contact_email', 'contact_phone', 'mailbox', 'send_from', 'cc', 'bcc']);
-// Areas guests cannot open at all: inbound mail (addresses, signatures, private replies) and the
-// team's Notion library (unstructured, may hold anything).
-export const GUEST_BLOCKED = [/^\/api\/inbox/, /^\/api\/notion\/(pages|page)$/];
+// Areas guests cannot open at all: inbound mail (addresses, signatures, private replies), the
+// team's Notion library (unstructured, may hold anything) and meetings (attendee emails, transcripts
+// of private conversations; a guest's own linked tool would also feed the shared register).
+export const GUEST_BLOCKED = [/^\/api\/inbox/, /^\/api\/notion\/(pages|page)$/, /^\/api\/meetings/];
+
+// The team access log (member_events). Labels are what the Team screens show.
+export const MEMBER_EVENTS = {
+  signed_in: 'Signed in',
+  first_sign_in: 'First sign-in; account linked',
+  joined_guest: 'Joined as a guest through open sign-up',
+  sign_in_refused: 'Sign-in refused',
+  signed_out: 'Signed out',
+  password_reset_sent: 'Password reset code sent by an admin',
+  password_reset_requested: 'Password reset code requested',
+  password_reset: 'Password reset with an emailed code',
+  password_changed: 'Password changed',
+  profile_updated: 'Profile updated',
+  member_added: 'Added to the team',
+  member_updated: 'Membership changed by an admin',
+};
+// A request after this long without one starts a new visit, logged as a sign-in. Tokens last 15 minutes
+// and the app refreshes them while open, so 30 minutes idle means the person came back.
+export const VISIT_GAP_MINUTES = 30;
+// IP address and device are personal data: kept 12 months, then blanked. The event itself stays.
+export const ACCESS_DETAIL_RETENTION_DAYS = 365;
 
 export const accessEnded = (m) => Boolean(m?.access_until) && Date.parse(m.access_until.replace(' ', 'T') + 'Z') <= Date.now();
 
@@ -297,3 +319,26 @@ export function followUpDraft(step, { subject, recipient, organisation, lines = 
 export const BOARD_STATUS = { not_started: 'Not started', working_on_it: 'Working on it', stuck: 'Stuck', done: 'Done' };
 export const BOARD_PRIORITY = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
 export const GROUP_COLOURS = ['blue', 'green', 'purple', 'orange', 'red', 'teal', 'brass', 'grey'];
+
+// ---------- meetings ----------
+// Where meeting notes come from. Linked sources are pulled by sync; the others arrive by webhook,
+// by paste, or from our own notetaker (in the browser, or a bot that joins the call).
+export const MEETING_SOURCES = {
+  fireflies: 'Fireflies',
+  granola: 'Granola',
+  zoom: 'Zoom',
+  teams: 'Microsoft Teams',
+  google: 'Google Meet',
+  notetaker: 'Our notetaker (browser)',
+  bot: 'Our notetaker (bot)',
+  webhook: 'Webhook (Zapier, Make, other tools)',
+  manual: 'Pasted notes',
+};
+export const MEETING_STATUS = { new: 'To review', reviewed: 'Reviewed', ignored: 'Not campaign' };
+// A meeting from a linked tool is kept only if it is a campaign meeting: an attendee is a campaign
+// contact or from a stakeholder's domain, a stakeholder is named in the title, or the title carries
+// one of these words. Everything else (client work, internal meetings) is never stored.
+// Narrow on purpose: the firm's client work also says "IFRS" and "true and fair view".
+export const MEETING_KEYWORDS = ['true and fair campaign', 'true & fair campaign', 'iosco', 'ifrs foundation', 'conceptual framework', 'investor expectations survey', 'trueblood', 'paragraph 1.3'];
+// Free mail domains never identify an organisation.
+export const PUBLIC_MAIL_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'live.co.uk', 'msn.com', 'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'btinternet.com', 'sky.com', 'linkedin.com', 'zoom.us', 'teams.microsoft.com', 'google.com'];

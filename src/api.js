@@ -7,10 +7,13 @@ import {
   ACTION_TYPES, IFRS_STATUS, MILESTONE_STATUS, METRICS, LEGAL_BODY_TYPES, LEGAL_STATUS, LEGAL_CONCLUSIONS,
   MESSAGE_STATUS, MESSAGE_KINDS, MESSAGE_CHANNELS, FOLLOW_UP_DAYS, PLACEHOLDER, followUpDraft, BOARD_STATUS, BOARD_PRIORITY, GROUP_COLOURS,
   workstreamFor, stageIndex, engagementScore, priority, governanceWeight, jurisdictionPriority, openSignupUntil, accessEnded, isGuest, GUEST_HIDDEN_KEYS, GUEST_BLOCKED,
+  MEMBER_EVENTS, VISIT_GAP_MINUTES, ACCESS_DETAIL_RETENTION_DAYS,
 } from './domain.js';
 import { registerNotion } from './notion-routes.js';
 import { registerBoards } from './boards.js';
 import { SURVEY_CAMPAIGN } from '../public/playbook.js';
+import { registerMeetings } from './meeting-routes.js';
+import { createSummariser } from './meeting-summary.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -119,7 +122,7 @@ function csvCell(v) {
 
 // ---------- API ----------
 
-export function createApi(db, { mailer = createMailer(), fetch } = {}) {
+export function createApi(db, { mailer = createMailer(), fetch, summariser = createSummariser(), auth = null } = {}) {
   const routes = [];
   const route = (method, pattern, handler) => {
     const keys = [];
@@ -217,7 +220,125 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     active: b.active === undefined ? existing.active ?? 1 : bool(b.active),
   });
 
+  // ----- access log -----
+  // member_events: who signed in and from where, refused sign-ins, password resets and changes, and
+  // every change to a membership or profile with who made it. Read by admins (whole team) and by each
+  // member (their own record), never by other members, because it holds IP addresses and devices.
+  const logEvent = (memberId, event, { actor: by = null, detail = null, meta = {} } = {}) =>
+    run('INSERT INTO member_events (team_member_id, actor_id, event, detail, ip, device) VALUES (?,?,?,?,?,?)',
+      memberId, by, event, detail ? String(detail).slice(0, 500) : null, meta.ip ? String(meta.ip).slice(0, 64) : null, meta.device ? String(meta.device).slice(0, 120) : null);
+  const recentEvent = async (memberId, event, minutes) => Boolean(await one(
+    'SELECT 1 AS x FROM member_events WHERE team_member_id = ? AND event = ? AND created_at >= ? LIMIT 1', memberId, event, toTs(Date.now() - minutes * 60_000)));
+  const eventRows = (where, ...p) => all(`SELECT e.*, a.name AS actor_name, t.name AS member_name FROM member_events e
+      LEFT JOIN team_members a ON a.id = e.actor_id JOIN team_members t ON t.id = e.team_member_id
+      WHERE ${where} ORDER BY e.created_at DESC, e.id DESC LIMIT 200`, ...p)
+    .then((rows) => rows.map((e) => ({ ...e, label: MEMBER_EVENTS[e.event] ?? e.event })));
+  const canSeeAccess = (id) => !me() || me().is_admin || me().id === id;
+
+  // Called on every signed-in request. A request after VISIT_GAP_MINUTES of quiet is a new visit and is
+  // logged as a sign-in; otherwise last_seen_at moves on at most every five minutes, so an ordinary
+  // request costs no write. The conditional UPDATE stops parallel first requests logging twice.
+  const touch = async (m, meta = {}) => {
+    const seen = m.last_seen_at ? parseTs(m.last_seen_at).getTime() : 0;
+    const quiet = Date.now() - seen;
+    if (quiet < 5 * 60_000) return;
+    const now = toTs();
+    if (quiet >= VISIT_GAP_MINUTES * 60_000) {
+      const won = await one(`UPDATE team_members SET last_seen_at = ?, last_sign_in_at = ?, sign_in_count = sign_in_count + 1
+                              WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < ?) RETURNING id`,
+        now, now, m.id, toTs(Date.now() - VISIT_GAP_MINUTES * 60_000));
+      if (!won) return;
+      await logEvent(m.id, 'signed_in', { actor: m.id, meta });
+      await run(`UPDATE member_events SET ip = NULL, device = NULL WHERE created_at < ${daysAgo(ACCESS_DETAIL_RETENTION_DAYS)} AND (ip IS NOT NULL OR device IS NOT NULL)`);
+      return;
+    }
+    await run('UPDATE team_members SET last_seen_at = ? WHERE id = ?', now, m.id);
+  };
+  const firstVisit = async (m, event, detail, meta) => {
+    const now = toTs();
+    await run('UPDATE team_members SET last_seen_at = ?, last_sign_in_at = ?, sign_in_count = sign_in_count + 1 WHERE id = ?', now, now, m.id);
+    await logEvent(m.id, event, { actor: m.id, detail, meta });
+  };
+  // A refused sign-in is worth knowing about (a deactivated member still trying, or someone else's
+  // account using a member's email). Logged at most once every ten minutes per member and reason.
+  const refuse = async (m, reason, meta) => {
+    const logged = m && await one('SELECT 1 AS x FROM member_events WHERE team_member_id = ? AND event = ? AND detail = ? AND created_at >= ? LIMIT 1',
+      m.id, 'sign_in_refused', reason, toTs(Date.now() - 10 * 60_000));
+    if (m && !logged) await logEvent(m.id, 'sign_in_refused', { detail: reason, meta });
+    fail(reason, 403);
+  };
+
+  // What an admin changed on a membership, in words, for the log.
+  const describeChange = (before, after) => {
+    const out = [];
+    const txt = (v) => (v === null || v === undefined || v === '' ? 'blank' : v);
+    if (after.name !== before.name) out.push(`name ${txt(before.name)} to ${txt(after.name)}`);
+    if ((after.email ?? '').toLowerCase() !== (before.email ?? '').toLowerCase()) out.push(before.auth_sub ? 'email changed; sign-in link cleared' : 'email changed');
+    if ((after.role ?? null) !== (before.role ?? null)) out.push(`role ${txt(before.role)} to ${txt(after.role)}`);
+    if ((after.focus_segment ?? null) !== (before.focus_segment ?? null)) out.push(`focus ${txt(WORKSTREAMS[before.focus_segment]?.label ?? before.focus_segment)} to ${txt(WORKSTREAMS[after.focus_segment]?.label ?? after.focus_segment)}`);
+    if (after.weekly_target !== before.weekly_target) out.push(`weekly target ${before.weekly_target} to ${after.weekly_target}`);
+    if (after.active !== before.active) out.push(after.active ? 'reactivated' : 'deactivated');
+    if (after.is_admin !== before.is_admin) out.push(after.is_admin ? 'admin rights granted' : 'admin rights removed');
+    if ((after.access_until ?? null) !== (before.access_until ?? null)) out.push(after.access_until ? `guest access ends ${after.access_until.slice(0, 10)}` : 'kept on the team (guest end date removed)');
+    return out.join('; ');
+  };
+
   route('GET', '/api/team', async () => (await all('SELECT * FROM team_members ORDER BY active DESC, name')).map(withoutSub));
+
+  route('GET', '/api/team/events', async ({ query }) => {
+    adminOnly();
+    const event = query.get('event');
+    return event ? eventRows('e.event = ?', oneOf(event, Object.keys(MEMBER_EVENTS), 'event')) : eventRows('TRUE');
+  });
+
+  // Admin sends a member a password reset code. The member enters it on the sign-in screen
+  // (Forgot your password) with a new password. Nobody, admin included, ever sees or sets the password.
+  route('POST', '/api/team/:id/password-reset', async ({ params, headers }) => {
+    adminOnly();
+    const m = await one('SELECT * FROM team_members WHERE id = ?', params.id);
+    if (!m) fail('Team member not found', 404);
+    if (!auth?.enabled) fail('Sign-in is off on this copy of the CRM, so there is no password to reset');
+    if (!m.email) fail('Add an email address for this member first');
+    if (!m.active) fail('This member is inactive. Reactivate them before resetting their password');
+    if (await recentEvent(m.id, 'password_reset_sent', 2)) fail('A reset code went to this member in the last two minutes. Ask them to check their inbox and spam folder');
+    await auth.sendPasswordReset(m.email, headers.host ? `https://${headers.host}` : undefined);
+    await logEvent(m.id, 'password_reset_sent', { actor: me()?.id ?? null, detail: `Code emailed to the member's address${me() ? ` by ${me().name}` : ''}` });
+    return { ok: true, sent_to: m.email };
+  });
+
+  // Your own profile. Name, phone, location and a short note on what you do are yours to change.
+  // Email (it is the sign-in), role, focus, target, admin rights and access stay with admins.
+  const selfFields = (b, existing) => {
+    const phone = toText(b.phone === undefined ? existing.phone : b.phone, 'phone', { max: 40 });
+    if (phone && !/^[0-9+()\-.\s]{5,40}$/.test(phone)) fail('phone may hold digits, spaces and + ( ) - . only');
+    return {
+      name: toText(b.name === undefined ? existing.name : b.name, 'name', { required: true, max: 120 }),
+      phone,
+      location: toText(b.location === undefined ? existing.location : b.location, 'location', { max: 120 }),
+      bio: toText(b.bio === undefined ? existing.bio : b.bio, 'bio', { max: 1000 }),
+    };
+  };
+  const myRecord = async (who) => {
+    const m = await one('SELECT * FROM team_members WHERE id = ?', who.id);
+    return { ...withoutSub(m), events: await eventRows('e.team_member_id = ?', m.id) };
+  };
+  route('GET', '/api/me', async ({ query }) => {
+    const who = await actor(query.get('team_member_id'), 'team_member_id');
+    if (!who) fail('Choose who you are first');
+    return myRecord(who);
+  });
+  route('PATCH', '/api/me', async ({ body }) => {
+    const who = await actor(body.team_member_id, 'team_member_id');
+    if (!who) fail('Choose who you are first');
+    const m = await one('SELECT * FROM team_members WHERE id = ?', who.id);
+    const f = selfFields(body, m);
+    const changed = Object.keys(f).filter((k) => (f[k] ?? null) !== (m[k] ?? null));
+    if (changed.length) {
+      await run(`UPDATE team_members SET name = ?, phone = ?, location = ?, bio = ?, updated_at = ${NOW} WHERE id = ?`, f.name, f.phone, f.location, f.bio, m.id);
+      await logEvent(m.id, 'profile_updated', { actor: m.id, detail: `Changed ${changed.join(', ')}` });
+    }
+    return myRecord(m);
+  });
 
   route('POST', '/api/team', async ({ body }) => {
     adminOnly();
@@ -226,6 +347,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     try {
       const id = await insert('INSERT INTO team_members (name,email,role,focus_segment,weekly_target,active,is_admin) VALUES (?,?,?,?,?,?,?)',
         f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin);
+      await logEvent(id, 'member_added', { actor: me()?.id ?? null, detail: [f.role, f.is_admin ? 'admin' : null].filter(Boolean).join('; ') || null });
       return { status: 201, body: withoutSub(await one('SELECT * FROM team_members WHERE id = ?', id)) };
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
@@ -247,6 +369,8 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
       jurisdictions: await all('SELECT id, name FROM jurisdictions WHERE owner_id = ? ORDER BY name', m.id),
       open_tasks: await all(`SELECT t.*, s.name AS stakeholder_name FROM tasks t LEFT JOIN stakeholders s ON s.id = t.stakeholder_id
                         WHERE t.assigned_to = ? AND t.done = 0 ORDER BY t.due_date IS NULL, t.due_date`, m.id),
+      // The access log only for admins and the member themselves; null tells the screen to hide it.
+      events: canSeeAccess(m.id) ? await eventRows('e.team_member_id = ?', m.id) : null,
     };
   });
 
@@ -262,8 +386,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     // A changed email is a different person: the sign-in binding is cleared and rebinds on their first sign-in.
     const sub = (f.email ?? '').toLowerCase() === (m.email ?? '').toLowerCase() ? m.auth_sub : null;
     try {
-      await run('UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=?, access_until=? WHERE id=?',
+      await run(`UPDATE team_members SET name=?, email=?, role=?, focus_segment=?, weekly_target=?, active=?, is_admin=?, auth_sub=?, access_until=?, updated_at=${NOW} WHERE id=?`,
         f.name, f.email, f.role, f.focus_segment, f.weekly_target, f.active, f.is_admin, sub, f.access_until, m.id);
+      const said = describeChange(m, f);
+      if (said) await logEvent(m.id, 'member_updated', { actor: me()?.id ?? null, detail: said });
     } catch (e) {
       if (isUniqueViolation(e)) fail('That email is already on the team');
       throw e;
@@ -1108,6 +1234,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
                      WHERE h.stakeholder_id = ? ORDER BY h.changed_at DESC, h.id DESC`, s.id),
       tasks: await all(`SELECT t.*, m.name AS assigned_name FROM tasks t LEFT JOIN team_members m ON m.id = t.assigned_to
                    WHERE t.stakeholder_id = ? ORDER BY t.done, t.due_date IS NULL, t.due_date`, s.id),
+      meetings: await all(`SELECT g.id, g.title, g.occurred_at, g.source, g.status, (g.transcript IS NOT NULL) AS has_transcript,
+                     EXISTS (SELECT 1 FROM activities a WHERE a.meeting_id = g.id AND a.stakeholder_id = ?) AS logged
+                     FROM meeting_stakeholders ms JOIN meetings g ON g.id = ms.meeting_id
+                    WHERE ms.stakeholder_id = ? ORDER BY g.occurred_at DESC LIMIT 100`, s.id, s.id),
     };
   });
 
@@ -1347,7 +1477,7 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
                            GROUP BY channel ORDER BY touches DESC, channel`))
       .map((c) => ({ ...c, label: CHANNELS[c.channel] ?? c.channel, positive_rate: c.touches ? c.positive / c.touches : 0 }));
 
-    const team = (await all(`SELECT m.id, m.name, m.role, m.weekly_target,
+    const team = (await all(`SELECT m.id, m.name, m.role, m.weekly_target, m.last_seen_at, m.last_sign_in_at, m.sign_in_count, m.created_at,
           (SELECT COUNT(*) FROM activities a WHERE a.team_member_id = m.id AND a.occurred_at >= ${weekOf()}) AS this_week,
           (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id) AS owned,
           (SELECT COUNT(*) FROM stakeholders s WHERE s.owner_id = m.id AND s.stage IN ('supportive','committed','acted')) AS wins,
@@ -1363,6 +1493,10 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
         if (m.workload !== null && m.workload >= 4) flags.push('Stretched');
         if (!m.last_checkin || (Date.now() - new Date(m.last_checkin)) / 86_400_000 > 21) flags.push('Check-in due');
         if (m.overdue > 0) flags.push(`${m.overdue} overdue`);
+        // Only where sign-in is on: with it off nobody signs in, and the flag would be noise.
+        const seen = m.last_seen_at ?? m.last_sign_in_at;
+        if (me() && !seen) flags.push('Never signed in');
+        else if (me() && (Date.now() - parseTs(seen)) / 86_400_000 > 30) flags.push('Not seen for 30 days');
         return { ...m, flags };
       });
 
@@ -1477,9 +1611,18 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
   // ----- dispatcher -----
   // Who is signed in. Called by the server once a token is verified; null claims means sign-in is off.
   route('GET', '/api/session', () => ({ auth: Boolean(me()), user: me() && publicMember(me()) }));
+  // The browser calls this just before signing out of Neon Auth. Clearing last_seen_at makes the next
+  // sign-in count as a new visit even within the visit gap.
+  route('POST', '/api/session/sign-out', async () => {
+    if (!me()) return { ok: true };
+    await run('UPDATE team_members SET last_seen_at = NULL WHERE id = ?', me().id);
+    await logEvent(me().id, 'signed_out', { actor: me().id });
+    return { ok: true };
+  });
 
   registerNotion({ route, db, one, all, run, me, member, adminOnly, toText, fetch });
   registerBoards({ route, db, one, all, run, insert, tx, me, member, actor, adminOnly, fetch, playbookPlan: SURVEY_CAMPAIGN.plan });
+  registerMeetings({ route, db, one, all, run, insert, tx, me, member, adminOnly, toText, dispatch, summariser, fetch });
 
   const handle = (method, pathname, query, body, user = null, headers = {}) => signedIn.run(user, () => dispatch(method, pathname, query, body, headers));
   async function dispatch(method, pathname, query, body, headers) {
@@ -1524,22 +1667,25 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
     }
   };
 
-  handle.identify = async (claims) => {
+  handle.identify = async (claims, meta = {}) => {
     const sub = String(claims.sub);
     const fast = await one('SELECT * FROM team_members WHERE auth_sub = ?', sub);
     if (fast) {
-      if (!fast.active) fail('Your team membership is inactive. Ask an admin.', 403);
-      if (accessEnded(fast)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
+      if (!fast.active) await refuse(fast, 'Your team membership is inactive. Ask an admin.', meta);
+      if (accessEnded(fast)) await refuse(fast, 'Your guest access from open sign-up has ended. Ask an admin to add you to the team.', meta);
+      await touch(fast, meta);
       return fast;
     }
     const email = String(claims.email ?? '').trim().toLowerCase();
     if (!email) fail('Your account has no email address', 403);
     if (!(await emailVerified(claims))) fail('Verify your email address before signing in', 403);
-    return tx(async () => {
+    // Refusals are logged after the transaction, which a refusal rolls back.
+    let refusal = null;
+    const out = await tx(async () => {
       await run('SELECT pg_advisory_xact_lock(7340222)');
       const hasAdmin = (await one('SELECT COUNT(*) AS n FROM team_members WHERE is_admin = 1 AND active = 1')).n > 0;
       let m = await one('SELECT * FROM team_members WHERE lower(email) = ?', email);
-      if (m?.auth_sub && m.auth_sub !== sub) fail('This email is already linked to another sign-in. Ask an admin.', 403);
+      if (m?.auth_sub && m.auth_sub !== sub) { refusal = [m, 'This email is already linked to another sign-in. Ask an admin.']; return null; }
       const name = toText(claims.name, 'name', { max: 120 }) ?? email.split('@')[0];
       if (!m && hasAdmin) {
         // Open sign-up: a verified stranger joins as a guest whose access ends with the window.
@@ -1547,18 +1693,47 @@ export function createApi(db, { mailer = createMailer(), fetch } = {}) {
         if (!until) fail(`${email} is not on the campaign team. Ask an admin to add you.`, 403);
         const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub, access_until) VALUES (?,?,?,0,?,?)',
           name, email, 'Guest (open sign-up)', sub, until);
+        await firstVisit({ id }, 'joined_guest', `Access until ${until.slice(0, 10)}`, meta);
         return one('SELECT * FROM team_members WHERE id = ?', id);
       }
       if (!m) {
         const id = await insert('INSERT INTO team_members (name, email, role, is_admin, auth_sub) VALUES (?,?,?,1,?)', name, email, 'Admin', sub);
+        await firstVisit({ id }, 'first_sign_in', 'First on a team with no admin, so made admin', meta);
         return one('SELECT * FROM team_members WHERE id = ?', id);
       }
-      if (!m.active) fail('Your team membership is inactive. Ask an admin.', 403);
-      if (accessEnded(m)) fail('Your guest access from open sign-up has ended. Ask an admin to add you to the team.', 403);
+      if (!m.active) { refusal = [m, 'Your team membership is inactive. Ask an admin.']; return null; }
+      if (accessEnded(m)) { refusal = [m, 'Your guest access from open sign-up has ended. Ask an admin to add you to the team.']; return null; }
       await run('UPDATE team_members SET auth_sub = ?, is_admin = ? WHERE id = ?', sub, hasAdmin ? m.is_admin : 1, m.id);
+      await firstVisit(m, 'first_sign_in', hasAdmin ? null : 'No active admin, so made admin', meta);
       return one('SELECT * FROM team_members WHERE id = ?', m.id);
     });
+    if (refusal) await refuse(refusal[0], refusal[1], meta);
+    return out;
   };
+
+  // Password events that happen in Neon Auth, seen by the server as it forwards the request
+  // (src/server.js). Only successful calls arrive here, and only members are logged: a reset asked
+  // for an email that is not on the team leaves no trace. Never throws into the sign-in flow.
+  const RESET_REQUESTS = new Set(['email-otp/request-password-reset', 'forget-password/email-otp', 'request-password-reset', 'forget-password']);
+  handle.authEvent = async (path, reqBody, resBody, meta = {}) => {
+    try {
+      const byEmail = (e) => (e ? one('SELECT * FROM team_members WHERE lower(email) = ?', String(e).trim().toLowerCase()) : null);
+      if (RESET_REQUESTS.has(path) || (path === 'email-otp/send-verification-otp' && reqBody?.type === 'forget-password')) {
+        const m = await byEmail(reqBody?.email);
+        if (m && !(await recentEvent(m.id, 'password_reset_requested', 2))) await logEvent(m.id, 'password_reset_requested', { detail: 'From the sign-in screen', meta });
+      } else if (path === 'email-otp/reset-password' || path === 'reset-password') {
+        const m = await byEmail(reqBody?.email ?? resBody?.user?.email);
+        if (m) await logEvent(m.id, 'password_reset', { actor: m.id, meta });
+      } else if (path === 'change-password') {
+        const u = resBody?.user;
+        const m = (u?.id && await one('SELECT * FROM team_members WHERE auth_sub = ?', String(u.id))) || await byEmail(u?.email);
+        if (m) await logEvent(m.id, 'password_changed', { actor: m.id, detail: reqBody?.revokeOtherSessions ? 'Other devices signed out' : null, meta });
+      }
+    } catch (e) {
+      console.error('Could not log a sign-in event', e);
+    }
+  };
+  handle.loggedAuthPath = (path) => RESET_REQUESTS.has(path) || ['email-otp/send-verification-otp', 'email-otp/reset-password', 'reset-password', 'change-password'].includes(path);
   return handle;
 }
 

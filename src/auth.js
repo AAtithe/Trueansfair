@@ -99,7 +99,9 @@ export function createAuth({
 
   // Forward /api/auth/<path> to <base>/<path>. Only the headers Better Auth needs go upstream;
   // Set-Cookie comes back host-only so the session cookie belongs to this app's domain.
-  async function proxy(req, res, path, search, body) {
+  // onDone(status, json) runs before the response is written, so a serverless function cannot be
+  // frozen before it finishes; the server uses it to log password events (src/server.js).
+  async function proxy(req, res, path, search, body, onDone) {
     if (!/^[A-Za-z0-9/_.-]*$/.test(path) || path.includes('..')) throw new AuthError('Not found', 404);
     const headers = {};
     for (const h of ['content-type', 'cookie', 'origin', 'user-agent', 'accept', 'x-forwarded-for']) {
@@ -120,9 +122,32 @@ export function createAuth({
     }
     const cookies = (upstream.headers.getSetCookie?.() ?? []).map((c) => c.replace(/;\s*Domain=[^;]*/gi, ''));
     if (cookies.length) out['set-cookie'] = cookies;
+    const payload = Buffer.from(await upstream.arrayBuffer());
+    if (onDone) {
+      let json = null;
+      try { json = JSON.parse(payload.toString('utf8')); } catch { /* not JSON */ }
+      await onDone(upstream.status, json);
+    }
     res.writeHead(upstream.status, out);
-    res.end(Buffer.from(await upstream.arrayBuffer()));
+    res.end(payload);
   }
 
-  return { enabled: true, verify, proxy, origin };
+  // An admin's "Send password reset": Neon Auth emails the member a one-time code (Email OTP,
+  // type forget-password), which they enter on the sign-in screen with a new password. Neon Auth
+  // answers the same whether or not the email has an account, so this says nothing about who exists.
+  // appOrigin is this app's own address: Better Auth checks Origin on calls that change state.
+  async function sendPasswordReset(email, appOrigin) {
+    const r = await fetchImpl(`${base}/email-otp/send-verification-otp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', ...(appOrigin ? { origin: appOrigin } : {}) },
+      body: JSON.stringify({ email, type: 'forget-password' }),
+    });
+    if (!r.ok) {
+      const data = await r.json().catch(() => null);
+      throw new AuthError(`Neon Auth did not send the reset code (${r.status}${data?.message ? `: ${data.message}` : ''})`, 502);
+    }
+    return true;
+  }
+
+  return { enabled: true, verify, proxy, origin, sendPasswordReset };
 }

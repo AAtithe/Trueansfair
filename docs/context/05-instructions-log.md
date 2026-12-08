@@ -41,7 +41,7 @@ What the founder asked for, in order. Key words quoted.
 37. "can you add in an AI chat bot now with a space bar opening in the bottom?" Built as the campaign assistant bar.
 38. "add a research agent and a notionconnector. these shoud all be able to read and write". Built as Research mode and the Notion connector; CRM and Notion writes allowed within the controls in decisions.
 39. "make it so that notion can be linked by users and then we can pull it all in, i dont want it via vercel". "API key linked" (the Anthropic key is set). Built as the Notion screen: per-member linking and sync into a team library.
-40. "when thats all done, raise PR, test and merge when tests passed". PR into the production branch `claude/jolly-fermat-ql8lsc`.
+40. "when thats all done, raise PR, test and merge when tests passed". PR #2 into the production branch `claude/jolly-fermat-ql8lsc`: 56 tests pass from a clean install, merged 4 December 2026, production live on schema version 8.
 41. Ben refused as "not on the campaign team" when registering (expected: add him on the Team screen first).
 42. "Raise PR run test merge and approved": nothing left to merge; tests run on production (56 pass).
 43. "Can you make it so that anybody with any email can log in for the next 2 weeks?" Built as open sign-up until 18 December 2026.
@@ -52,5 +52,24 @@ What the founder asked for, in order. Key words quoted.
 48. "No I'd like you to build it on bot intregate", clarified: "I don't want it on their apps, I want it in here, not integrated". monday.com mirror removed; Projects stays in the CRM only, linked to stakeholders.
 49. "Yes please", to linking board items to follow-ups, outreach messages and milestones as well. Built.
 50. "push it to production and test live". Merged into the production branch with Projects renumbered to schema version 10.
-51. "how can i give you all the information from a notion project?" Answer: connect the Notion connector, or export as Markdown and upload.
-52. "Notion connected, read the True and Fair project". Read through the connector; summarised in `07-notion-workspace.md`, with facts, decisions and open questions in the other context files. "Pr raised?": no; none asked for.
+51. "retire main and push the release note to production". "this also looks crap on mobile and doesnt work, overhaul so works on mobile".
+52. Confirmed: Ben added as admin.
+53. "push it to production" (the second-admin record).
+54. Mobile overhaul from 51 built and shipped as 0.15.1; `main` retirement left to the founder (this session cannot delete branches).
+55. "the response doesnt come back in text box, run playwright and test it again, must look much better". Fixed and restyled as 0.15.2, tested end to end in Playwright on phone and desktop with a stand-in model.
+56. "add in the ability to integrate Fireflies, Granola, any other meeting notes so that meeting notes can be centrally integrated, tracked, and linked back". Then, while building: "Also zoom, teams and google" and "Also to build own notetaker". Built as the Meetings screen (0.15.0): Fireflies, Granola, Zoom, Teams, Google Meet, a webhook for other tools, pasted notes, and our own notetaker in the browser and as a bot.
+57. "Raise PR, test, then merge when all passes". Production had moved on to Projects at schema version 10, so meetings became schema version 11 and release 0.16.0; meetings closed to guests, as the inbox and Notion library are.
+58. "Merge to main". `main` is retired by decision 54 and production is `claude/jolly-fermat-ql8lsc`, the repository default, so meetings (PR #5) merges there.
+59. "Still doesn't work properly, can't scroll up and down, check desktop too. Add deep playwright as standard test for mobile and Felton" ("Felton" read as desktop). Fixed as 0.16.1; browser tests on phone and desktop added to `npm test`.
+60. "Improve", after Projects went live. Taken as improving Projects: stuck needs a blocker, a full activity log, admin-only deletion of items with history, board filters, and My work grouped by due date (0.17.0).
+61. "Let's also improve visuals". Taken as the Projects screens: colours in the house palette, board cards, timeline by status, dashboard headline, two-column item panel (0.17.0).
+62. "Great, please merge". 0.17.0 (Projects controls, filters and visual pass) fast-forwarded into production.
+63. "Can we group side bar, improve navigation to make it easier to use and understand the functions" and "Build in how too helper" ("how too" read as "how to"). Built as 0.18.0: the sidebar in seven groups by job, a bar on every screen saying where it sits with a guide for that screen (also on the ? key), and a How to screen with task guides, a first-week plan and a daily routine.
+64. "Does the guide function like a click through demo?" Answered no: written steps only. Recommended demos for the three tasks with a sequence and a blocking control.
+65. "Build click-through demos for those three". Built as 0.19.0: send a letter, move to Acted, log a meeting.
+66. "Merge to production". Production had released its own 0.17.0 (Projects) meanwhile, so these became 0.18.0 and 0.19.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
+67. "on team section, tell me lsat logged in, let me passwrod reset, allow change of own profile etc, go deep and log". Built as 0.20.0: last signed in and last active, an access log, admin-sent and self-service password reset, and My profile.
+68. "Merge to production". Production had released 0.18.0 and 0.19.0 (grouped menu, How to, demos) meanwhile, so this became 0.20.0, merged with production and fast-forwarded into `claude/jolly-fermat-ql8lsc`.
+69. "how can i give you all the information from a notion project?" Answer: connect the Notion connector, or export as Markdown and upload.
+70. "Notion connected, read the True and Fair project". Read through the connector; summarised in `07-notion-workspace.md`, with facts, decisions and open questions in the other context files. "Pr raised?": no; none asked for.
+71. "raise PR, test and merge". Production had released 0.15.1 to 0.20.0 meanwhile, so the Notion record became 0.20.1, merged with production, tested and merged into `claude/jolly-fermat-ql8lsc`.

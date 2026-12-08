@@ -2,12 +2,102 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
-## 0.15.1 (8 December 2026): the team's Notion workspace in the record
+## 0.20.1 (8 December 2026): the team's Notion workspace in the record
 
 - New context file `docs/context/07-notion-workspace.md`: the Notion "True & Fair" workspace read through the connector. Strategy (three asks to regulators, accounting integrity frame), the four document templates, workflows and agents, the 1 to 4 rating scale with all 27 jurisdictions, Australia in detail, and where it conflicts with this record.
 - Evidence: the Bompas KC opinion, the true and fair override, the Hutley SC opinion and the SVI practitioner guide, all marked unverified.
 - Open questions: eleven gaps found in Notion (tier 1 over its own cap, Document B marked stale, unchecked ratings, unreviewed alerts, coalition names).
 - The assistant now reads the Notion summary with the other context files.
+## 0.20.0 (5 December 2026): team access record, password resets and own profile
+
+Schema version 12 (additive; version 11 upgrades in place). Release to production before any preview: previews do not upgrade the shared database.
+
+- Last signed in and last active for every member. The Team screen has an Access table (status, last signed in, last active, number of sign-ins) and each card says when the person last signed in. A request after 30 minutes of quiet counts as a new visit and is logged as a sign-in; ordinary requests write nothing. Team pulse flags "Never signed in" and "Not seen for 30 days" where sign-in is on.
+- Access log (new table `member_events`): sign-ins with IP address and device, first sign-ins and guest joins, refused sign-ins with the reason (inactive, guest access ended, email linked to another account), sign-outs, password reset codes sent by an admin, resets requested and completed from the sign-in screen, password changes, profile edits, members added, and every admin change to a membership in words ("role Analyst to Lead; admin rights granted") with the admin who made it. Admins see the whole log on the Team screen and each member's on their page; a member sees their own; nobody else sees anyone's. IP and device are blanked after 12 months; the event stays.
+- Password reset. Sign-in screen: "Forgot your password?" sends a code (Neon Auth Email OTP) and "Set a new password" takes the code and a new password, then signs in. Admins: "Send password reset" on a member's page emails them a code. Nobody, admin included, sees or sets another person's password. Two clicks within two minutes are refused.
+- My profile (`#/profile`, in the menu and beside Sign out). Each member edits their own name, phone, location and a short note on what they do on the campaign, changes their password (with "Sign out my other devices") and reads their own sign-in record. Email, role, focus, target, admin rights and access stay admin-only, enforced in the API. Guests never see phone or email.
+- Member pages show the profile, last signed in, last active and sign-in count; Edit and Send password reset show to admins only.
+- Browser tests now cover the member page and My profile on phone and desktop (21 screens).
+- My profile is in the menu under Delivery, after Team, with its own screen guide; How to has three new guides: reset a password, change your profile or password, and check who has signed in.
+
+## 0.19.0 (5 December 2026): click-through demos for three tasks
+
+- Click-through demos for the three tasks where people get stuck: Prepare and send a letter, Move a stakeholder to Acted, and Log a meeting. Each step outlines the real control on the real screen, says what it does and why, and moves on when you press it or press Next. On a phone the explanation docks at the bottom of the screen.
+- The demo never presses anything for you. Nothing is sent, moved or logged unless you do it yourself, so a demo can be run on a live record safely.
+- Start a demo from the Click-through demos card at the top of How to, Show me on the three task guides, or the screen guide on Pending messages, Stakeholders and Meetings. End it with End demo or Escape. It carries on across screens and pop-up forms.
+- Where a step does not apply it is skipped (no bracketed fields left, no action items). Where the screen has nothing to work on it says so: nothing due today points you to Upcoming; no meetings yet points you to Add notes; a stakeholder already at Acted shows its evidence card.
+- Pop-up forms on desktop now stay within the screen with Save or Close always visible at the bottom, as on phones.
+- Fixed: the bar at the top of each screen (0.18.0) could fail to draw on the very first screen after loading, showing "Something went wrong". The browser tests now fail any screen that shows that message.
+- Browser tests run all three demos from start to finish on phone and desktop, and check that each step finds its control and keeps its explanation on screen.
+
+## 0.18.0 (5 December 2026): grouped menu and a How to helper
+
+- The sidebar is in seven groups by job: Start here (Overview, How to), The case (Playbook, Survey and evidence, Legal route), The route (Milestones, Jurisdictions, Pipeline), Relationships (Stakeholders, Engagement log, Meetings), Outreach (Pending messages, Replies), Delivery (Follow-ups, Projects, Team), Library and data (Notion, Import and export). Hover a screen or a group heading for what it is for.
+- The route screen is listed as Milestones in the menu, under the group The route.
+- Every screen opens with a slim bar showing where it sits (for example "Relationships / Stakeholders") and How this screen works. The guide says what the screen is for, when to use it, how to work it, and the rules the CRM enforces there, with links to the task guides for that screen. On a keyboard, press ? for the same guide.
+- New How to screen (`#/help`): 16 task guides (add a stakeholder, log a call, move to Acted, send a letter, deal with a reply, get meeting notes in, close a milestone, track a regulator, use the assistant and more), searchable in plain words; a first-week plan; a daily routine; and a map of every screen by group. Links of the form `#/help?guide=send` open one guide.
+- On phones the screen guide opens at its top, not scrolled to its last link.
+- The Projects guide includes the 0.17.0 rules: Stuck needs a named blocker, filters apply to every view, deleting an item with history is admin only.
+- Menu and guides come from one file, `public/help.js`.
+- Browser tests cover the How to screen on phone and desktop, the seven groups, the bar and guide on a screen, the ? key, and search.
+
+## 0.17.0 (5 December 2026): Projects, sharper controls, filters and a visual pass
+
+No schema change; works on schema version 11.
+
+- Visuals. Status and group colours keep Monday's meanings (grey, amber, red, green) in deeper tones that sit with the navy, brass and paper of the rest of the CRM. Priority is a tinted chip rather than a solid block, so status leads the eye.
+- Board cards show % done, the status bar, counts and the owner. Totals across boards are coloured tiles that stay two by two on a phone. My work is a list that reads on a phone, not a cramped table.
+- Main table: stakeholder as a one-line chip, updates as a count badge.
+- Timeline: bars coloured by status, overdue bars ringed in red, months labelled in full (Dec 2026), today marked and labelled, and a key.
+- Dashboard: a progress headline (% done and the status bar), status cards with a coloured top edge; empty groups left out.
+- Item panel: details on the left, updates and activity on the right on wide screens. Each update shows its author's initials; logged changes read one per line with dates as "3 Dec 2026".
+
+- Stuck needs a blocker. Setting an item to Stuck asks what is blocking it, and the reason goes into the item's updates. The API refuses Stuck without one, from the screens and the assistant alike.
+- Full activity log. Every change to owner, due date, priority, group or name now writes a line to the item's updates, with who made it, not only status changes. Notes edits log nothing.
+- Deleting an item with a history (any update) is admin only. Everyone else marks it done. A fresh item with no history can still be deleted by anyone, to clear typos.
+- Board filters: search (name, notes, stakeholder, owner), person (Me, Unassigned or a member), status (including Overdue) and Hide done. They apply to all four views and hold while you work on the board; "Showing N of M items" says when a filter is on.
+- Phones: board tables scroll sideways instead of squeezing the item column to nothing (the general phone table rule had overridden the board table's width).
+- My work is grouped by when items are due: Overdue, Today, This week, Next week, Later, No date, with weeks ending Sunday. Previously a flat list cut at 12.
+## 0.16.1 (4 December 2026): scrolling fixed; browser tests on phone and desktop as standard
+
+- Fixed: on phones the assistant conversation grew taller than the screen instead of scrolling, so you could not scroll up to earlier messages and the top ran off screen. The conversation now scrolls up and down inside its box on phone and desktop, with the text box fixed at the bottom.
+- Fixed: the phone menu now closes the moment you tap a link.
+- New standard test suite in a real browser, on a phone and a desktop, run with every `npm test`:
+  - every one of the 19 screens fits the width and has no script errors;
+  - every long screen scrolls down and back up, by finger swipe on the phone and mouse wheel on desktop;
+  - the assistant reply appears inside the conversation, never over the text box, is formatted, and the conversation scrolls to the first message and back to the last;
+  - the page scrolls again once the assistant is closed;
+  - the phone menu reaches its last link, navigates and closes;
+  - pop-up forms keep Save on screen; desktop keeps the sidebar and the bar beside it.
+## 0.16.0 (4 December 2026): meeting notes in one register, and our own notetaker
+
+- New Meetings screen (`#/meetings`). Notes from Fireflies, Granola, Zoom, Microsoft Teams and Google Meet, from any other tool through a webhook (Otter, Fathom, tl;dv, Zapier, Make), and pasted notes, land in one register: title, date, attendees, summary, action items, transcript and a link back to the tool.
+- Only campaign meetings are kept: an attendee who is a campaign contact or from a stakeholder's domain, a stakeholder named in the title, or a campaign keyword. Client and internal meetings are read during sync and never stored.
+- Each meeting is linked to its stakeholders automatically, with the reason shown; link or remove by hand. Review it, then log it to the engagement log with an outcome (one entry per stakeholder, dated the day of the meeting, same stage rules as Log engagement) and tick action items to make follow-ups. Engagement entries and follow-ups link back to the meeting; the stakeholder record has a Meetings card.
+- Our own notetaker. Record a meeting: the browser transcribes live (Chrome, Edge) and Claude writes the summary and action items. Send the notetaker bot: it joins a Zoom, Teams or Google Meet call as "True and Fair notetaker" (Recall.ai), and the notes are written when the call ends.
+- Each member links their own tools on the screen. Admin set-up for Zoom, Google and the bot is on the same screen; Teams uses the Microsoft 365 app. Steps in `docs/meetings-setup.md`. Keys never leave the server; the webhook key is stored only as a hash.
+- Linked tools sync daily (`/api/meetings/cron`, 06:47 UTC).
+- The assistant can read meetings, add notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools or send the bot.
+- Schema version 11: `meetings`, `meeting_stakeholders`, `meeting_links`, `meeting_bots`, `meeting_oauth_states`, and `meeting_id` on activities and tasks. Versions 4 to 10 upgrade in place.
+- Guests cannot open meetings, link tools or add notes: transcripts and attendee lists are free text that cannot be redacted, the same reason the inbox and Notion library are closed to them.
+- On phones the Meetings forms stack in one column, under the 0.15.1 phone layout.
+- Built from each vendor's documentation and tested against stand-ins (16 new tests). Not yet tested against live accounts: see `docs/context/04-open-questions.md`.
+
+## 0.15.2 (4 December 2026): assistant replies show in the conversation
+
+- Fixed: replies from the assistant did not appear in the conversation. Each reply was tagged with the same style name as the bar itself, so it was drawn fixed to the bottom of the screen, on top of the text box, instead of in the conversation. Replies now sit in the conversation on phone and desktop.
+- Replies are formatted: headings, bold, bullet and numbered lists, quotes and clickable links. Tool use shows as small progress lines ("Reading CRM", "Searching the web") above the answer.
+- A typing indicator shows while the assistant works; the conversation scrolls to the latest line as the reply streams in.
+- Your messages and the assistant's are clearly told apart, on a shaded conversation background.
+
+## 0.15.1 (4 December 2026): works on phones
+
+- Fixed the fault behind "looks crap on mobile": on narrow screens one wide table or chart widened the whole page (up to 1,400 pixels on a 390-pixel phone), so the browser zoomed everything out. The page now stays the width of the phone on all 18 screens; wide tables scroll sideways inside their card.
+- Phones get a slim top bar with a Menu button. The 16 screens open as a full-height list and the menu closes when you pick one. Desktop keeps the sidebar.
+- The assistant bar sits at the bottom of the phone. Tapping it opens the conversation full screen, sized to stay above the on-screen keyboard. On desktop, Space still opens it.
+- Fields and buttons are at least 44 pixels high, and fields use 16-point text so iPhones do not zoom in when you tap one.
+- Forms in pop-ups fit the screen, with Cancel and Save always visible at the bottom.
+- Tidied for small screens: stats strips in two columns, stage stepper as a three-column grid, screen tabs as a sideways strip, the legal chain in one column, toasts full width.
 
 ## 0.15.0 (4 December 2026): Projects, Monday-style boards in the CRM
 
@@ -40,6 +130,8 @@ Newest first. Each entry says what changed and why. Context and reasoning live i
 - Schema version 9: `team_members.access_until`.
 
 ## 0.13.0 (4 December 2026): members link their own Notion; pull it into the CRM
+
+- Released with 0.12.0 through PR #2 into the production branch, after a clean-install test run (56 pass). Production upgraded to schema version 8; health reports the assistant on; Notion and assistant endpoints refuse unsigned requests. The PR's Vercel preview failed by design: previews may not upgrade the shared database.
 
 - New Notion screen. Each member links their own Notion inside the CRM. Nothing is set up in Vercel; `NOTION_TOKEN` and `NOTION_PARENT_PAGE_ID` are gone.
 - Two ways to link. Connect Notion: the member clicks, picks pages on Notion's own screen, and comes back linked. It needs a one-off admin set-up on the same screen (the campaign's public Notion integration: client ID and secret, stored in the database). Integration secret: works with no admin set-up; the member pastes an internal integration secret, checked with Notion before it is saved.

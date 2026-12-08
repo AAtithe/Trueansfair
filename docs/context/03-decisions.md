@@ -9,6 +9,83 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Notion ratings are treated as analytical only. A regulator is still put on notice only with a final legal opinion supporting a breach.
 - Nothing was written back to Notion. Why: the instruction was to read it.
 
+## 5 December 2026 (team access record, password reset, own profile)
+
+- Founder: "on team section, tell me last logged in, let me password reset, allow change of own profile etc, go deep and log".
+- A sign-in is a visit, not a request. Neon Auth tokens last 15 minutes and the app refreshes them silently, so the server never sees a single "sign-in" moment. A request after 30 minutes of quiet is logged as a new sign-in; signing out clears the clock. Why: logging every request floods the log and costs a database write per click; this records what a manager wants to know (when did they last come in, from where) at one write per visit. Cost: someone who leaves a tab open all day shows one sign-in.
+- Password reset by code, never by an admin setting a password. Admins trigger the same emailed code the member can request themselves. Why: a password an admin has set is a password two people know, and the log could not then prove who acted. It also works without the Better Auth admin plugin, which Neon Auth does not expose.
+- Password events are logged by the server as it forwards the call to Neon Auth, only when Neon Auth accepts it, and only for emails on the team. Why: the reset and change happen in Neon Auth, not the CRM; the proxy is the one place that sees them. Strangers asking for resets leave no trace, so the log cannot be used to fill the database.
+- Refused sign-ins are logged once per member and reason every ten minutes. Why: an inactive member retrying, or another account using a member's email, is the signal worth seeing; repeated retries are noise.
+- The access log is visible to admins and to the member themselves only. Why: it holds IP addresses and devices, which are personal data under UK GDPR. IP and device are blanked after 12 months and the event kept: enough to investigate a suspected misuse, not a permanent location history. Inferred retention period, not taken from a firm policy; see open questions.
+- Own profile covers name, phone, location and a short note. Email stays admin-only because it is the sign-in identity (a change clears the binding). Role, focus and weekly target stay admin-only because they are accountability set by the manager, not self-description.
+- Admin changes to a membership are logged in words with the admin's name. Why: when someone gains admin rights or is deactivated, the record should say who did it without asking.
+
+## 5 December 2026 (click-through demos)
+
+- Demos for three tasks only: send a letter, move to Acted, log a meeting. Why: each is a sequence across a screen or a pop-up, ending in a control the CRM can refuse. Simple tasks stay as written steps: a demo costs upkeep every time its screen changes.
+- The demo outlines real controls on real screens, not a recording or a sandbox. Why: people learn the screen they will use, and nothing drifts from the real layout without the browser tests failing.
+- The demo never presses a control itself. The user presses it, or presses Next to read on. Why: the controls send mail, change stages and write the engagement log; a demo that acted would put false records in a live database shared with production. Steps that open the next screen or form (opening a record, pressing Acted) must be pressed to carry on.
+- Built in the CRM (`public/tour.js`), no outside tour library. Why: no build step and no new dependency, matching the rest of the front end.
+- Desktop pop-up forms got the phones' fixed height and sticky Save row, because the screen guide outgrew a 900-pixel screen once it carried the demo button.
+
+## 5 December 2026 (navigation and How to)
+
+- The sidebar is grouped by the job a screen does, not by data type: Start here, The case, The route, Relationships, Outreach, Delivery, Library and data. Why: a new member asks "where do I send a letter" or "where do I log a call", not "which table holds activities". Order inside each group follows the order of work (stakeholders, then the log, then meetings).
+- "The route" in the menu is now labelled Milestones, under a group called The route that also holds Jurisdictions and Pipeline. Why: the old label named the screen after the whole strategy, which made it unclear what the screen held. The screen title is unchanged.
+- One source for the menu and the guides (`public/help.js`). The sidebar is built from it, so a new screen cannot appear in the menu without a guide slot, and the guides cannot drift from the menu.
+- Help sits where the work is: a slim bar at the top of each screen names its group and opens that screen's guide (purpose, when to use it, steps, the rules the CRM enforces). The ? key does the same on a keyboard. A separate How to screen holds task guides searchable by plain words. Why: people look for help at the moment they are stuck on a screen; a manual on a separate page is read once and forgotten.
+- Guides name buttons exactly as the app shows them and state the enforced controls (evidence for Acted, bracketed fields, final opinion before notice). Nothing in the guides is new policy; each rule restates a control already enforced in the API.
+- Rejected: collapsible menu groups. With 19 screens all groups fit open, and collapsed groups hide screens from people who do not yet know they exist.
+
+## 5 December 2026 (Projects visuals)
+
+- Founder: "Let's also improve visuals", read as the Projects screens.
+- Keep Monday's colour meanings, change the tones. Why: the team reads grey, amber, red, green without training, but the neon originals clashed with the house palette and made the boards look like a different product. White text stays readable on every status colour.
+- Priority is a tinted chip, status a solid block. Why: status is what a reviewer acts on; two solid colour columns side by side competed for attention.
+- The timeline colours bars by status, not group. Why: the group is already the row heading; colour should carry the one thing a timeline is read for, whether work is on track.
+- Logged changes are one per line with British dates. Why: an audit trail is read line by line; house style is British.
+
+## 4 December 2026 (Projects improvements)
+
+- Founder: "Improve", after Projects went live. Read as improving Projects, the work just shipped. Chosen to close gaps in control and daily use rather than add surface.
+- A stuck item needs a named blocker, enforced in the API. Why: "Stuck" with no reason tells nobody what to fix; the blocker is the useful fact. It follows the CRM's existing pattern that state changes carry evidence (acted, milestones, legal steps). Only the move into Stuck needs it; edits to an item already stuck do not.
+- The update thread is the audit trail: owner, due date, priority, group and name changes are logged with the member who made them. Why: when a deadline slips, the record should show who moved it and when, without asking. Notes are not logged; they change too often to be signal.
+- An item with any update is deleted only by an admin. Why: once work has a history it is part of the campaign record, the same reasoning as archiving boards. Fresh items stay deletable by anyone so typos do not need an admin.
+- Filters are kept in the browser for the session, not in the URL or the database. Why: they are a personal view, not shared state.
+- My work buckets use weeks ending Sunday. Why: the team plans by the working week; Monday's own My work uses the same buckets.
+## 4 December 2026 (browser tests)
+
+- Browser tests run inside `npm test`, not as a separate optional step. Why: the founder asked for them as standard, and the last three faults (page width, reply placement, conversation scrolling) were all visible only in a browser.
+- They skip, rather than fail, where Playwright is not installed, so the API tests still run anywhere. Playwright is not added as a dependency: this environment has its own copy and a second install would not find the browser.
+- Phone scrolling is tested with raw touch events. Chromium's synthetic scroll gesture does nothing in a headless browser, which first produced false failures.
+- "Felton" in the instruction is read as "desktop" (inferred from context; see open questions if wrong).
+## 4 December 2026 (meeting notes)
+
+- One register for every meeting, whatever recorded it. Each source (Fireflies, Granola, Zoom, Teams, Google Meet, webhook, paste, our notetaker) is normalised into the same record: title, date, attendees, summary, action items, transcript, link back to the tool. Why: "centrally integrated, tracked, and linked back". The tool stays the original; the CRM holds a copy and the link.
+- Only campaign meetings are stored. A meeting from a linked tool is kept when an attendee is a campaign contact (email, or full name where the tool gives no email, as Google Meet does), an attendee's domain is a stakeholder's website domain, a stakeholder is named in the title, or the title carries a campaign keyword. Everything else is read in passing and never written. Why: the team's tools also record client work for the firm; client data must not enter a campaign database that guests can see. Same principle as Replies, which keeps only campaign threads. Cost: a campaign meeting with nobody known and a bland title is missed; add it by paste or webhook, or add the contact first.
+- Keywords are narrow on purpose ("true and fair campaign", "IOSCO", "IFRS Foundation", "Conceptual Framework", "Trueblood", "investor expectations survey", "paragraph 1.3"). Plain "IFRS" and "true and fair" were rejected: the firm's client meetings say both.
+- Pasted notes and our own notetaker are always kept: a member chose to add them.
+- A meeting never moves a stakeholder by itself. Matching links it; a member reviews it and logs it with an outcome, through the same rules as Log engagement. Why: the transcript is evidence; deciding what it means is judgement. Action items become follow-ups only when ticked.
+- Each member links their own tool, as with Notion. Fireflies and Granola keys, and Google refresh tokens, are stored in the database and never returned. Zoom and Teams use one campaign app (Zoom Server-to-Server OAuth saved by an admin on the screen; Teams through the existing Microsoft 365 app), and the member's link names their account. The webhook key is stored only as a SHA-256 hash.
+- Our own notetaker comes in two forms. In the browser: live transcription through the browser's speech recognition (Chrome, Edge), then Claude writes the summary and action items; no new service, good for rooms. As a bot: joins Zoom, Teams and Google Meet calls as "True and Fair notetaker" through Recall.ai, chosen over building our own meeting bot because joining three platforms' calls reliably is a product in itself. (Unverified: a Recall.ai workspace is connected to the Claude environment used to build this; whether it is the firm's account is not checked.) Cost: Recall charges per recorded hour.
+- Summaries of raw transcripts use the assistant's Anthropic key and model. Without the key, transcripts are stored and the summary is left for a person.
+- The assistant can read meetings, add pasted notes, link stakeholders, log a meeting and create follow-ups from it. It cannot link tools, create webhook keys or send the bot.
+- Guests cannot open meetings at all. Why: transcripts and attendee lists are free text and cannot be redacted field by field, the same reason the inbox and Notion library are closed to them; and a guest linking their own tool would feed the shared register.
+- Meetings is schema version 11 and release 0.16.0. Why: Projects reached production first as version 10.
+
+## 4 December 2026 (assistant replies)
+
+- Assistant message classes are `from-user` and `from-bot`, never `assistant`. Why: `assistant` is the fixed bar container's class; reusing it pinned every reply to the bottom of the screen.
+- Replies are rendered from light markdown into HTML on the page, with all text escaped first. Why: readable answers without letting model output or fetched web text inject markup.
+- End-to-end checks use a stand-in model that streams with delays, because this session has no Anthropic key. A live check in production still needs a signed-in member.
+
+## 4 December 2026 (phones)
+
+- Phones (900 pixels and under) get a top bar and a Menu button instead of the sidebar. Why: 16 links wrapped across the top took most of the first screen before any content.
+- Wide tables scroll sideways inside their card rather than being rebuilt as stacked cards. Why: it fixes every table at once with no change to the screen code, and keeps the columns the team already reads. Stacked cards for the busiest tables (stakeholders, engagement log) remain an option if sideways scrolling proves awkward in use.
+- The assistant opens full screen on phones; on a phone the bar itself is the way in, as there is no Space key.
+- Phone rules are kept last in the stylesheet. Why: the earlier phone block sat above the rules it meant to override, which is why the assistant bar sat 248 pixels off screen on phones.
+
 ## 4 December 2026 (Projects, in the CRM only)
 
 - Founder: "I don't want it on their apps, I want it in here, not integrated". Projects are Monday-style boards held in the CRM. No monday.com account, token, mirror or app. This reverses the first build, which mirrored boards to monday.com; that code was removed before release and never reached production.
@@ -23,6 +100,7 @@ Newest first. Each says what was decided, why, and what it rules out.
 - Guests see and use Projects like the rest of the CRM, under the same rule: contact fields are blanked in every response. No extra restriction. Why: boards hold work, not contact details; keeping one guest rule is easier to reason about than one per screen.
 - Boards are archived, not deleted, and only by an admin. Why: items and their updates are part of the campaign record.
 - The assistant may add and update items and post updates, not delete items or archive boards.
+
 ## 4 December 2026 (guests and contact details)
 
 - Guests see no contact details, at the founder's instruction. Done by blanking named fields in every API response rather than route by route. Why: a new screen or assistant tool cannot leak a field it forgot, and the assistant goes through the same API.
@@ -33,6 +111,11 @@ Newest first. Each says what was decided, why, and what it rules out.
 
 - Open sign-up for two weeks, as the founder instructed, with four limits: email still verified, guests never admin, a fixed end date in code (18 December 2026, 23:59 UTC) rather than a promise to switch it off, and guest access ending on that date too, not just new sign-ups. Why: "log in for the next 2 weeks" means access for two weeks, not a permanent account opened in that window.
 - Guests see everything a member sees, including contact names, emails and phone numbers. Not restricted, because the instruction was full login; the exposure is recorded as an open question.
+
+## 4 December 2026 (one release branch)
+
+- `claude/jolly-fermat-ql8lsc` is the only release branch: Vercel deploys production from it and it is the repository default. `main` is to be retired (founder's instruction). Why: two release branches invite a change merged into the wrong one.
+- Changes reach production through a pull request merged by API; this session cannot push to the production branch directly.
 
 ## 4 December 2026 (release of assistant and Notion)
 

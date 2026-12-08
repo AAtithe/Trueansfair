@@ -25,6 +25,8 @@ Vercel, with the Neon integration supplying `DATABASE_URL`, `DATABASE_URL_UNPOOL
 
 Neon Auth, email and password with an emailed verification code. The browser talks to `/api/auth/*` on this app, which forwards to Neon Auth. Every other API call carries a 15-minute token checked against Neon Auth's public keys. Access needs a verified email that matches an active team member; the first verified sign-in on a database with no admin becomes admin. Locally, sign-in is off unless `NEON_AUTH_BASE_URL` is set, and the "Working as" picker stands in for it. On Vercel, sign-in is mandatory.
 
+Forgotten passwords are reset on the sign-in screen with an emailed code; an admin can send a member a code from their Team page but never sees or sets the password. Each member edits their own name, phone, location and note on My profile and changes their password there. Sign-ins (one per visit after 30 minutes quiet), refused sign-ins, password events and membership changes go to the access log (`member_events`), visible to admins and to the member themselves.
+
 ## What it tracks
 
 - The route: milestones from proof points to the amendment. Milestones with a metric update themselves; closing one needs an evidence link.
@@ -39,4 +41,4 @@ Neon Auth, email and password with an emailed verification code. The browser tal
 
 Jurisdictions, regulator names, statutory remits and milestones are reference data; check them before use. Team members and stakeholders marked (demo) are fictional. Playbook content lives in `public/playbook.js`. A weekly watch agent records IFRS and IOSCO developments in `docs/watch-log.md`.
 
-Schema version 9 (version 4 was the first Postgres schema; 5 adds sign-in; 9 adds time-limited guest access). A database at another version is refused rather than overwritten.
+Schema version 12 (version 4 was the first Postgres schema; 5 adds sign-in; 9 adds time-limited guest access; 10 Projects; 11 meetings; 12 the team access record and own profile). A database at another version is refused rather than overwritten.
