@@ -2,6 +2,12 @@
 
 Newest first. Each says what was decided, why, and what it rules out.
 
+## 9 December 2026 (SVI agents on the to-do list)
+
+- SVI's three agents go on the master to-do list as build work, in SVI's order: monitoring, then the pack generator, then the civil society stack, each tested before the next. Why: the briefs and workflows are the only development work in Notion, and the first list carried only Agent 1's alerts.
+- Recommended, not yet decided: Agent 1 stays in Notion; Agents 2 and 3 are built in the CRM. Why: Agent 1 is live and SVI owns it; the CRM already holds the inputs Agents 2 and 3 need and already enforces the human send that SVI's workflows call non-negotiable. Rules out building the same agent twice in two tools.
+- The Notion sample template (Mobile App Launch and the rest) stays out of the mirror. Rechecked: no campaign content.
+
 ## 8 December 2026 (merge with the parallel Notion record)
 
 - Two sessions brought Notion in on 7 and 8 December 2026: one wrote a summary (`07-notion-workspace.md`, released as 0.20.1), the other a verbatim mirror (`docs/notion/`) with its own summary (`07-notion.md`), checks and the Australian stakeholders. Both are kept. Why: the summary holds the ratings table and the stance on how the routes fit; the mirror keeps every word so nothing is lost; deleting either loses work. The mirror is source material, not fact: anything quoted goes through `02-evidence.md`, which carries the corrections.

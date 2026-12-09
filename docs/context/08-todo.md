@@ -12,7 +12,8 @@ Owners are suggestions: Founder, SVI (Jeremy, Ewa and team), Admin (a CRM admin)
 - [ ] Founder: set the follow-up cadence by audience: regulators three weeks (SVI Workflow 1), investors 14 days (CRM). Build changes the CRM default once decided.
 - [ ] Founder: give owners to the Australian Tier 1 and Tier 2 stakeholders now in the CRM (AUASB, AICD, Treasury, Centre for Policy Development; ACSI, APRA, ASX, ASFI, BRLF, Governance Institute, IGCC, Law Council, RIAA). Nobody owns any of the 65.
 - [ ] Founder: name who reviews SVI's weekly monitoring alerts and how fast. Ten Australian alerts from October are still at New.
-- [ ] Founder: merge the pull request into production so the 65 Australian stakeholders and the three new segments go live.
+- [x] Founder: merge the pull request into production so the 65 Australian stakeholders and the three new segments go live. Done 8 December 2026: PR #12 merged (https://github.com/AAtithe/Trueansfair/pull/12).
+- [ ] Founder: decide where each SVI agent runs (see "Agent build" below). Recommendation: Agent 1 stays a Notion Custom Agent (it is live and SVI owns it) and the CRM reads its alerts; Agents 2 and 3 are built in the CRM, because the CRM already holds the stakeholders, jurisdictions and drafts, and already enforces the human send (only a ready message, from the member's own mailbox, never twice).
 
 - [ ] Founder: Tier 1 is seven jurisdictions against SVI's own cap of four or five. Which five?
 
@@ -43,6 +44,33 @@ Owners are suggestions: Founder, SVI (Jeremy, Ewa and team), Admin (a CRM admin)
 - [ ] Confirm External Reporting Australia actually started on 1 December 2026.
 - [ ] The Accounting Paradox: confirm the publication date and ISBN on the publisher's page.
 - [ ] Existing open items carried from `04-open-questions.md`: Allianz, Aviva, CalPERS quote checks; ABP, AP4, tier 2 and tier 3 facts; investor targets; second-wave funding; recording consent; Neon and mail set-up.
+
+## Agent build (from Notion: Agent Briefs and Workflows)
+
+Notion's development work is SVI's three agents, built in order, each tested before the next. Source: `docs/notion/campaign-plan/agent-briefs.md` and the three agent pages, `workflows.md`. The Projects, Tasks, Docs and Meetings databases ("Mobile App Launch", "Website Redesign", "Define MVP feature scope") are Notion's sample template from 15 July 2026, checked again on 9 December 2026: three projects and three tasks, none about the campaign. Nothing to carry over.
+
+Agent 1, Monitoring (live in Notion since 16 October 2026, Australia only):
+- [ ] SVI: finish the test plan. Step 1 (sample alert on the ASIC 2023 greenwashing speech) and step 3 (manual cross-check of each body's website after two weeks of live running) have no recorded result. Ten alerts sit at New, so step 2 has run but nobody has reviewed it.
+- [ ] SVI: the spec's own open questions: who reviews alerts and how fast; ERA and other scope additions; how often to watch legislative reform consultations.
+- [ ] SVI: expand beyond Australia only once validated; it needs new Stakeholders records and an instruction update, not a new database.
+- [ ] Build: bring alerts into the CRM (already listed below) so an alert can start Workflow 1 against the stakeholder record.
+
+Agent 2, Jurisdiction pack generator (not started; build after Agent 1 is validated):
+- [ ] Build: in the CRM assistant, a pack action on a stakeholder: Section 2 of Document A, a two-page carrier briefing, and a draft email saved as a Pending message (never sent by the agent). Inputs: the jurisdiction record, the target person, the carrier, the trigger alert, Document A sections 1, 3, 4 and 5. Needs the jurisdiction fields below first.
+- [ ] Build: the quality checks as rules on the draft: cites the body's own statute; no climate-advocacy words (climate emergency, net zero, ESG, sustainability transition) without the accounting completeness ground; ask small enough to need no ministerial sign-off; Section 2 ratings match the jurisdiction record.
+- [ ] SVI: test on Australia and ASIC, then three to five bodies across securities regulator, FRC equivalent and professional body. An SVI reader scores each cold: would send, would edit, would rewrite. Target: would edit.
+- [ ] Founder: Document A sections 1, 3, 4 and 5 must reflect the agreed target line before any pack is generated.
+
+Agent 3, Civil society stack (not started; build third):
+- [ ] Build: profiling brief per organisation (current work, consultations in the last 90 days, senior staff statements, active, adjacent or distant) stored on the stakeholder record. Test on five Australian Tier 1 and Tier 2 organisations first.
+- [ ] Build: message matching to one of four asks (roundtable, consultation submission, survey distribution, use of the legal argument), with the same framing check as Agent 2. Tier 1 sent personally; Tier 2 and 3 may send a lightly edited draft (SVI Workflow 2, step A3).
+- [ ] Build: the weekly coalition dashboard (contacted, responded, amplifying, gone quiet, submitted in the last 30 days) as a CRM screen or a section of Pipeline, and the alignment flag that lines organisations up against an open consultation (Workflow 2, B2 and B3). Needs Agent 1's alerts in the CRM.
+- [ ] SVI: run the whole stack for four weeks before using it on a live consultation window.
+
+Workflow steps the CRM should carry whichever way the agents are built:
+- [ ] Build: follow-up prompt after outreach at three weeks for regulators and civil society (Workflows 1 and 2), against the CRM's 14 days for investors, once the founder sets the cadence.
+- [ ] Build: log public signals of engagement (speeches, submissions, working group updates) against the stakeholder record.
+- [ ] Build: Tier 1 cap check: warn when more than five jurisdictions are Tier 1 (Workflow 3, step 5).
 
 ## Build (next sessions)
 

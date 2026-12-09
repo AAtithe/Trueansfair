@@ -88,3 +88,4 @@ What the founder asked for, in order. Key words quoted.
 84. "add the Australian stakeholders into the CRM". The 65 Notion organisations load on each deploy from `src/notion-stakeholders.js` (0.21.0).
 85. "raise PR". Production had released its own Notion record (0.20.1) meanwhile; merged it in, kept both summaries, renumbered the mirror (now 0.20.5), and raised the pull request into `claude/jolly-fermat-ql8lsc`.
 86. "merge when all tests have passed". Production had released 0.20.2, 0.20.3 and 0.20.4 meanwhile; merged them in, the mirror became 0.20.5, tested, then PR #12 merged into `claude/jolly-fermat-ql8lsc`.
+87. "what about the app development work and other items listed in notion?" The Projects and Tasks pages about app development are Notion's sample template (checked 9 December 2026); the real development work is SVI's three agents, now on the to-do list with their test plans (0.21.1).

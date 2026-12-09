@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed and why. Context and reasoning live in `docs/context/`.
 
+## 0.21.1 (9 December 2026): SVI's agent build programme on the to-do list
+
+Content only; no code or schema change.
+
+- `docs/context/08-todo.md` gains an "Agent build" section: SVI's three agents (monitoring, jurisdiction pack generator, civil society stack) with their test plans, the build items for each, and the workflow steps the CRM should carry. One founder decision added: where each agent runs.
+- The "app development" pages in Notion (Mobile App Launch, Website Redesign, Define MVP feature scope) were checked again and are Notion's sample template, not campaign work; recorded so nobody chases them.
+- The merge item is ticked: PR #12 is in production.
+
 ## 0.21.0 (8 December 2026): Australian stakeholders from Notion, second pass, link map
 
 Release to production to load the stakeholders; no schema change.
